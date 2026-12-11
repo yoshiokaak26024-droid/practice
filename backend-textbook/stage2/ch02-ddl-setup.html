@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第2章：テーブル作成（DDL）と実習DBの構築｜バックエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-chapter-id="s2-ch02">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 2</span>
+        <span>バックエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル</div>
+        <ul class="nav-list">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第2段階：SQL・DBの基礎</div>
+        <ul id="stage2-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-primary">第2段階</span>
+            <span class="pill">第2章 / 全7章</span>
+            <span class="pill">目安：30分</span>
+          </div>
+          <h1>第2章：テーブル作成（DDL）と実習DBの構築</h1>
+          <p class="lead">
+            データベースやテーブルという「器（入れ物）」を作る SQL（DDL）を学び、この教材全体で使う実習データベース <code>library_practice</code> を手元の MySQL に構築します。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li>DDL（器を定義するSQL）と DML（中身を操作するSQL）の違いがわかる</li>
+            <li><code>CREATE DATABASE</code>・<code>CREATE TABLE</code>・<code>ALTER TABLE</code>・<code>DROP TABLE</code> の基本構文を読める・書ける</li>
+            <li>実習用DB <code>library_practice</code> を構築し、DBeaver や WSL ターミナルからテーブル定義を確認できる</li>
+          </ul>
+        </div>
+
+        <!-- 1. DDLとDML -->
+        <h2 id="ddl-vs-dml">1. SQL の2大分類：DDL と DML</h2>
+        <p>
+          SQL の命令は、大きく分けて「箱（テーブル構造）を作る命令」と「中身（データ）を操作する命令」の2種類があります。
+        </p>
+
+        <div class="grid-2">
+          <div class="card">
+            <h4>DDL（データ定義言語）＝ 箱を作る</h4>
+            <ul>
+              <li><code>CREATE</code>：DB・テーブルを作る</li>
+              <li><code>ALTER</code>：テーブルの列や制約を変更する</li>
+              <li><code>DROP</code>：DB・テーブルごと削除する</li>
+            </ul>
+            <p style="font-size:0.86rem; color:var(--text-muted); margin-bottom:0;">← この章で学ぶ範囲</p>
+          </div>
+          <div class="card">
+            <h4>DML（データ操作言語）＝ 中身を触る</h4>
+            <ul>
+              <li><code>SELECT</code>：データを取り出す</li>
+              <li><code>INSERT</code>：データを追加する</li>
+              <li><code>UPDATE</code>：データを書き換える</li>
+              <li><code>DELETE</code>：データを消す</li>
+            </ul>
+            <p style="font-size:0.86rem; color:var(--text-muted); margin-bottom:0;">← 第3〜4章で学ぶ範囲</p>
+          </div>
+        </div>
+
+        <!-- 2. CREATE TABLE の読み方 -->
+        <h2 id="create-table">2. CREATE TABLE 文の構文を分解して読む</h2>
+        <p>
+          実習で使う3つのテーブル（<code>members</code>・<code>books</code>・<code>loans</code>）の定義を見ながら、1行ずつの意味を理解しましょう。
+        </p>
+
+        <h3>親テーブル①：会員（<code>members</code>）</h3>
+        <div class="code-block">
+          <div class="code-header">
+            <span>SQL（MySQL）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-sql">CREATE TABLE members (
+  id INT AUTO_INCREMENT PRIMARY KEY,               -- 自動採番の主キー
+  name VARCHAR(100) NOT NULL,                      -- 氏名（空欄禁止）
+  email VARCHAR(255) NOT NULL UNIQUE,              -- メール（空欄禁止＋重複禁止）
+  plan VARCHAR(20) NOT NULL DEFAULT 'standard',    -- 会員プラン（省略時は 'standard'）
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP -- 登録日時を自動記録
+);</code></pre>
+        </div>
+
+        <h3>子テーブル：貸出（<code>loans</code>）— 外部キーの書き方</h3>
+        <div class="code-block">
+          <div class="code-header">
+            <span>SQL（MySQL）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-sql">CREATE TABLE loans (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  member_id INT NOT NULL,          -- 借りた会員のID（外部キー）
+  book_id INT NOT NULL,            -- 借りた本のID（外部キー）
+  loaned_date DATE NOT NULL,       -- 貸出日
+  due_date DATE NOT NULL,          -- 返却期限日
+  returned_at DATE NULL,           -- 実際の返却日（未返却なら NULL）
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+  -- 外部キー制約：親テーブル（members / books）の id と紐づける
+  CONSTRAINT fk_loans_member
+    FOREIGN KEY (member_id) REFERENCES members(id)
+    ON DELETE RESTRICT,
+  CONSTRAINT fk_loans_book
+    FOREIGN KEY (book_id) REFERENCES books(id)
+    ON DELETE RESTRICT
+);</code></pre>
+        </div>
+
+        <div class="callout callout-info">
+          <div class="callout-title">ポイント：テーブルを作る順番に注意！</div>
+          <p>
+            <code>loans</code> は <code>members</code> と <code>books</code> を外部キーで参照しています。そのため、<strong>必ず親テーブル（<code>members</code>, <code>books</code>）を先に作ってから、子テーブル（<code>loans</code>）を作る</strong>必要があります。逆の順番で実行するとエラーになります。
+          </p>
+        </div>
+
+        <div class="callout callout-pg">
+          <div class="callout-title">PostgreSQL との違いメモ：AUTO_INCREMENT の書き方</div>
+          <p>
+            PostgreSQL では <code>AUTO_INCREMENT</code> というキーワードが存在せず、代わりに <code>SERIAL</code> または標準 SQL の <code>GENERATED ALWAYS AS IDENTITY</code> を使います。それ以外の <code>NOT NULL</code>・<code>UNIQUE</code>・<code>REFERENCES</code> などは完全に同じです！
+          </p>
+          <div class="code-block" style="margin:10px 0 0;">
+            <div class="code-header">
+              <span>PostgreSQL での書き方例</span>
+              <button class="copy-btn" type="button">コピー</button>
+            </div>
+            <pre><code class="lang-sql">CREATE TABLE members (
+  id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  name VARCHAR(100) NOT NULL,
+  email VARCHAR(255) NOT NULL UNIQUE,
+  plan VARCHAR(20) NOT NULL DEFAULT 'standard',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);</code></pre>
+          </div>
+        </div>
+
+        <!-- 3. ALTER TABLE と DROP TABLE -->
+        <h2 id="alter-drop">3. テーブルの変更（ALTER）と削除（DROP）</h2>
+        <p>
+          テーブルを作ったあとに「やっぱり電話番号カラムを足したい」「作り直したい」というときに使う基本コマンドです。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>SQL（MySQL）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-sql">-- カラムを追加する
+ALTER TABLE members ADD COLUMN phone VARCHAR(20);
+
+-- カラムを削除する
+ALTER TABLE members DROP COLUMN phone;
+
+-- テーブルごと削除する（※中身のデータもすべて消えるので要注意！）
+DROP TABLE IF EXISTS sample_temp;</code></pre>
+        </div>
+
+        <div class="callout callout-danger">
+          <div class="callout-title">注意：DROP TABLE と DELETE の違い</div>
+          <ul>
+            <li><code>DELETE FROM テーブル名;</code> → 中の行（データ）だけを消す。テーブルという箱は残る。</li>
+            <li><code>DROP TABLE テーブル名;</code> → テーブルという<strong>箱ごと完全に消滅</strong>させる。</li>
+          </ul>
+        </div>
+
+        <!-- 4. 実習DB構築ハンズオン -->
+        <h2 id="hands-on-setup">4. ハンズオン：実習用DB（<code>library_practice</code>）を作ろう</h2>
+        <p>
+          この教材フォルダの中に、そのまま実行できる構築スクリプト <code>stage2/setup.sql</code> を用意してあります。以下の<strong>どちらか簡単な方法</strong>で MySQL に読み込んでください（何度やり直しても安全な作りになっています）。
+        </p>
+
+        <h3>方法A：WSL の bash から1行で読み込む（一番確実・1秒で完了）</h3>
+        <p>WSL のターミナルを開いて、以下のコマンドを実行します（パスワードは <code>dev</code> ユーザーのものを入力）。</p>
+        <div class="code-block">
+          <div class="code-header">
+            <span>bash（WSL）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code>sudo service mysql start
+mysql -u dev -p &lt; ~/projects/practice/backend-textbook/stage2/setup.sql</code></pre>
+        </div>
+        <p>
+          最後に <code>members: 5</code>、<code>books: 7</code>、<code>loans: 8</code> と表示されれば成功です！
+          DBeaver を使っている場合は、左側の「データベース」を右クリック → <strong>「更新（F5）」</strong>を押すと <code>library_practice</code> が現れます。
+        </p>
+
+        <h3>方法B：DBeaver の SQL エディタにコピペして実行する</h3>
+        <p>
+          以下の SQL をコピーして DBeaver の新しい SQL スクリプトに貼り付け、<strong>スクリプト全体を実行（<code>Alt + X</code>）</strong>してください。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>SQL（setup.sql 全文）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-sql">DROP DATABASE IF EXISTS library_practice;
+CREATE DATABASE library_practice DEFAULT CHARACTER SET utf8mb4;
+USE library_practice;
+
+CREATE TABLE members (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(100) NOT NULL,
+  email VARCHAR(255) NOT NULL UNIQUE,
+  plan VARCHAR(20) NOT NULL DEFAULT 'standard',
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE books (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  title VARCHAR(200) NOT NULL,
+  author VARCHAR(100) NOT NULL,
+  category VARCHAR(50) NOT NULL,
+  published_year INT,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE loans (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  member_id INT NOT NULL,
+  book_id INT NOT NULL,
+  loaned_date DATE NOT NULL,
+  due_date DATE NOT NULL,
+  returned_at DATE NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_loans_member FOREIGN KEY (member_id) REFERENCES members(id) ON DELETE RESTRICT,
+  CONSTRAINT fk_loans_book FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE RESTRICT
+);
+
+INSERT INTO members (name, email, plan) VALUES
+  ('佐藤 健太', 'sato@example.com', 'standard'),
+  ('鈴木 花子', 'suzuki@example.com', 'premium'),
+  ('高橋 翔太', 'takahashi@example.com', 'standard'),
+  ('田中 美咲', 'tanaka@example.com', 'premium'),
+  ('伊藤 大輔', 'ito@example.com', 'standard');
+
+INSERT INTO books (title, author, category, published_year) VALUES
+  ('データベース設計の教科書', '山田 太郎', '技術書', 2023),
+  ('SQL実践トレーニング', '木村 次郎', '技術書', 2024),
+  ('夜の図書館と秘密の鍵', '森本 彩', '小説', 2022),
+  ('ゼロからわかるWebの仕組み', '中村 誠', '技術書', 2021),
+  ('世界史を動かした珈琲', '小林 陽子', '歴史', 2020),
+  ('週末に作る簡単パスタ', '斉藤 蓮', '料理', 2024),
+  ('はじめての天文観測', '星野 結衣', '科学', 2023);
+
+INSERT INTO loans (member_id, book_id, loaned_date, due_date, returned_at) VALUES
+  (1, 1, '2026-11-20', '2026-12-04', '2026-12-02'),
+  (1, 2, '2026-12-01', '2026-12-15', NULL),
+  (2, 3, '2026-11-25', '2026-12-09', NULL),
+  (2, 5, '2026-12-03', '2026-12-17', NULL),
+  (2, 1, '2026-11-01', '2026-11-15', '2026-11-14'),
+  (3, 4, '2026-11-22', '2026-12-06', NULL),
+  (3, 6, '2026-12-05', '2026-12-19', NULL),
+  (4, 2, '2026-11-10', '2026-11-24', '2026-11-20');</code></pre>
+        </div>
+
+        <!-- 5. 確認コマンド -->
+        <h2 id="inspect-tables">5. 作ったテーブルの構造を確認する</h2>
+        <p>DB ができたら、次の確認コマンドを DBeaver（または mysql CLI）で実行してみましょう。</p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>SQL（構造確認）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-sql">-- 操作対象のデータベースを切り替える
+USE library_practice;
+
+-- テーブル一覧を見る
+SHOW TABLES;
+
+-- 各テーブルのカラム・型・NULL可否・キーを確認する
+DESCRIBE members;
+DESCRIBE loans;</code></pre>
+        </div>
+
+        <div class="callout callout-pg">
+          <div class="callout-title">PostgreSQL との違いメモ：一覧確認コマンド</div>
+          <p>
+            <code>SHOW TABLES;</code> や <code>DESCRIBE</code> は MySQL 独自の便利コマンドです。PostgreSQL の CLI（<code>psql</code>）では代わりに <code>\dt</code>（テーブル一覧）、<code>\d テーブル名</code>（テーブル構造）を使います。DBeaver などの GUI ツールならどちらも左のツリーから同じように見られます。
+          </p>
+        </div>
+
+        <!-- 6. 練習問題 -->
+        <h2 id="exercise">6. ミニ演習：自分で1つテーブルを作ってみよう</h2>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習：図書館の「お知らせ（notices）」テーブルを作る</span>
+            <span class="pill pill-accent">手を動かす</span>
+          </div>
+          <p>
+            <code>library_practice</code> データベース内に、次の仕様を満たす <code>notices</code> テーブルを作成する <code>CREATE TABLE</code> 文を書いて実行してみましょう（終わったら <code>DROP TABLE notices;</code> で消して戻してOKです）。
+          </p>
+          <ul>
+            <li><code>id</code>：整数の自動採番・主キー</li>
+            <li><code>title</code>：最大200文字の文字列・空欄禁止</li>
+            <li><code>body</code>：長文テキスト・空欄禁止</li>
+            <li><code>published_date</code>：日付型・空欄許可（下書き時は <code>NULL</code>）</li>
+            <li><code>created_at</code>：作成日時・空欄禁止・初期値は現在日時</li>
+          </ul>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="ex2-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを隠す">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="ex2-ans" data-label-show="模範解答を見る" data-label-hide="模範解答を隠す">模範解答を見る</button>
+          </div>
+          <div id="ex2-hint" class="reveal-panel">
+            使うデータ型は順に <code>INT AUTO_INCREMENT PRIMARY KEY</code>、<code>VARCHAR(200) NOT NULL</code>、<code>TEXT NOT NULL</code>、<code>DATE NULL</code>、<code>TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP</code> です。
+          </div>
+          <div id="ex2-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0;">
+              <div class="code-header">
+                <span>模範解答</span>
+                <button class="copy-btn" type="button">コピー</button>
+              </div>
+              <pre><code class="lang-sql">CREATE TABLE notices (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  title VARCHAR(200) NOT NULL,
+  body TEXT NOT NULL,
+  published_date DATE NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 確認
+DESCRIBE notices;
+
+-- 確認後、不要なら削除
+DROP TABLE notices;</code></pre>
+            </div>
+          </div>
+        </div>
+
+        <!-- Chapter Footer -->
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第2章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch01-rdb-basics.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第1章：RDBの基本概念・型・制約</span>
+          </a>
+          <a class="nav-next" href="./ch03-select-where-order.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第3章：SELECT・WHERE・ORDER BY</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

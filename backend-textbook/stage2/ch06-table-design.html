@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第6章：テーブル設計・正規化・ER図｜バックエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-chapter-id="s2-ch06">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 2</span>
+        <span>バックエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル</div>
+        <ul class="nav-list">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第2段階：SQL・DBの基礎</div>
+        <ul id="stage2-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-primary">第2段階</span>
+            <span class="pill">第6章 / 全7章</span>
+            <span class="pill">目安：40分</span>
+          </div>
+          <h1>第6章：テーブル設計・正規化・ER図の書き方</h1>
+          <p class="lead">
+            第2段階の最終ゴールである「自分でアプリのテーブルを設計し、ER図とテーブル定義書を書ける」力を身につけます。難しい理論語を暗記するのではなく、「なぜこう分けるとバグが減るのか」を具体例で理解しましょう。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li>1つの大きな表に全部詰め込むと何が困るのか（更新異常・削除異常・挿入異常）を説明できる</li>
+            <li>正規化（第1〜第3正規形）の基本的な考え方を理解し、テーブルを適切に分割できる</li>
+            <li>1対1・<strong>1対多</strong>・多対多の違いを区別できる</li>
+            <li>ER図（カラスの足記法）を読み書きし、テーブル定義書をまとめられる</li>
+          </ul>
+        </div>
+
+        <!-- 1. なぜテーブルを分けるのか -->
+        <h2 id="why-split">1. なぜ1つの表に全部入れてはいけないのか？</h2>
+        <p>
+          もし図書館の貸出データを、Excel のように<strong>たった1枚のテーブル</strong>にすべて詰め込んだらどうなるでしょうか？
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>貸出ID</th>
+                <th>会員名</th>
+                <th>会員メール</th>
+                <th>借りた本（複数）</th>
+                <th>著者</th>
+                <th>返却期限</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>1</td>
+                <td>佐藤 健太</td>
+                <td>sato@example.com</td>
+                <td>DB設計の教科書, SQL実践</td>
+                <td>山田 太郎, 木村 次郎</td>
+                <td>2026-12-04</td>
+              </tr>
+              <tr>
+                <td>2</td>
+                <td>鈴木 花子</td>
+                <td>suzuki@example.com</td>
+                <td>夜の図書館</td>
+                <td>森本 彩</td>
+                <td>2026-12-09</td>
+              </tr>
+              <tr>
+                <td>3</td>
+                <td>鈴木 花子</td>
+                <td>suzuki@example.com</td>
+                <td>世界史を動かした珈琲</td>
+                <td>小林 陽子</td>
+                <td>2026-12-17</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>この1枚の表には、アプリ開発で致命的な<strong>3つの問題（異常）</strong>が潜んでいます。</p>
+
+        <div class="grid-3">
+          <div class="card">
+            <h4>① 更新異常（直し忘れ）</h4>
+            <p style="font-size:0.88rem; margin-bottom:0;">
+              鈴木さんのメールアドレスが変わったとき、過去100件の貸出レコードすべてを書き換えないと<strong>新旧メールが混在して矛盾</strong>が起きる。
+            </p>
+          </div>
+          <div class="card">
+            <h4>② 挿入異常（登録できない）</h4>
+            <p style="font-size:0.88rem; margin-bottom:0;">
+              まだ1冊も本を借りていない新会員（伊藤さん）や、まだ誰も借りていない新刊本を<strong>そもそも表に登録できない</strong>。
+            </p>
+          </div>
+          <div class="card">
+            <h4>③ 削除異常（巻き添え消滅）</h4>
+            <p style="font-size:0.88rem; margin-bottom:0;">
+              貸出ID=2の履歴を削除したら、<strong>『夜の図書館』という本の情報まで図書館から消滅</strong>してしまう。
+            </p>
+          </div>
+        </div>
+
+        <p>
+          これらを防ぐために、「<strong>1つの事実は1か所だけに保存する（Single Source of Truth）</strong>」よう表を整理する手順が<strong>正規化（Normalization）</strong>です。
+        </p>
+
+        <!-- 2. 正規化ステップ -->
+        <h2 id="normalization">2. 実務で押さえる正規化3ステップ（1NF → 2NF → 3NF）</h2>
+        <p>
+          Web開発の現場では、<strong>第3正規形（3NF）</strong>まで整えればほぼ完璧です。3ステップはとてもシンプルです。
+        </p>
+
+        <h3>第1正規形（1NF）：1つのセルには1つの値だけ入れる</h3>
+        <ul>
+          <li><strong>ダメな例</strong>：「借りた本」カラムに <code>'DB設計の教科書, SQL実践'</code> とカンマ区切りで複数入れる。これだと検索も削除もできなくなる。</li>
+          <li><strong>直す</strong>：1冊の貸出につき1行に分ける（繰り返し項目をなくす）。</li>
+        </ul>
+
+        <h3>第2正規形（2NF）＆ 第3正規形（3NF）：主役が違う情報を別テーブルへ切り出す</h3>
+        <p>
+          テーブルの「主役（主キー）」ごとに情報を分離します。迷ったら<strong>「このカラムは誰の持ち物？」</strong>と問いかけるのが一番わかりやすいコツです。
+        </p>
+        <ul>
+          <li><code>name</code> や <code>email</code> は「貸出」ではなく<strong>「会員（<code>members</code>）」の持ち物</strong> → <code>members</code> テーブルへ！</li>
+          <li><code>title</code> や <code>author</code> は「貸出」ではなく<strong>「本（<code>books</code>）」の持ち物</strong> → <code>books</code> テーブルへ！</li>
+          <li><code>loaned_date</code> や <code>due_date</code>・<code>returned_at</code> は<strong>「貸出イベント（<code>loans</code>）」の持ち物</strong> → <code>loans</code> テーブルに残し、会員と本は <code>member_id</code>・<code>book_id</code> で参照する！</li>
+        </ul>
+
+        <div class="callout callout-tip">
+          <div class="callout-title">初心者でも迷わないテーブル分割の合言葉</div>
+          <p>
+            <strong>「モノ（名詞）ごとに1テーブル」＋「出来事・登録データごとに1テーブル」</strong>。<br>
+            例：会員（<code>members</code>）、本（<code>books</code>）、貸出（<code>loans</code>）。それぞれが独立した寿命（いつ生まれ、いつ変更・削除されるか）を持っています。
+          </p>
+        </div>
+
+        <!-- 3. カーディナリティ -->
+        <h2 id="cardinality">3. テーブル同士の関係（1対1・1対多・多対多）</h2>
+        <p>
+          2つのテーブルの結びつき方には3パターンあります。Webアプリで一番よく登場するのは<strong>1対多</strong>です。
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>関係</th>
+                <th>具体例</th>
+                <th>テーブルの作り方</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>1 対 1</strong></td>
+                <td>会員 1人 ↔ 会員プロフィール詳細 1件</td>
+                <td>片方に <code>UNIQUE</code> な外部キーを置く（多くの場合は同じテーブルにまとめても OK）</td>
+              </tr>
+              <tr>
+                <td><strong>1 対 多（最重要！）</strong></td>
+                <td>会員 1人 ↔ 貸出 複数件<br>ユーザー 1人 ↔ 管理アイテム 複数件</td>
+                <td><strong>「多」側（子テーブル）に、親の主キーを指す外部キー（<code>member_id</code> 等）を置く</strong></td>
+              </tr>
+              <tr>
+                <td><strong>多 対 多</strong></td>
+                <td>本 複数冊 ↔ タグ 複数個（1冊の本に複数タグ、1つのタグに複数本）</td>
+                <td>RDB では直接繋げないため、間に<strong>中間テーブル</strong>（例：<code>book_tags(book_id, tag_id)</code>）を作って「1対多 × 2」に分解する</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- 4. ER図の読み方・書き方 -->
+        <h2 id="er-diagram">4. ER図（カラスの足記法）の読み方・書き方</h2>
+        <p>
+          テーブルの構造とリレーションを図にしたものが <strong>ER図（Entity Relationship Diagram）</strong> です。実務で最もよく使われる<strong>IE記法（カラスの足：Crow's Foot）</strong>の記号だけ覚えましょう。
+        </p>
+
+        <div class="grid-3">
+          <div class="card" style="text-align:center;">
+            <svg viewBox="0 0 180 50" width="160" height="44">
+              <line x1="20" y1="25" x2="160" y2="25" stroke="currentColor" stroke-width="2.5"/>
+              <line x1="140" y1="12" x2="140" y2="38" stroke="currentColor" stroke-width="2.5"/>
+              <line x1="150" y1="12" x2="150" y2="38" stroke="currentColor" stroke-width="2.5"/>
+            </svg>
+            <h4 style="margin:6px 0 4px;">必ず1（<code>||</code>）</h4>
+            <p style="font-size:0.84rem; color:var(--text-muted); margin:0;">必ず1件の親に紐づく（NOT NULL）</p>
+          </div>
+          <div class="card" style="text-align:center;">
+            <svg viewBox="0 0 180 50" width="160" height="44">
+              <line x1="20" y1="25" x2="160" y2="25" stroke="currentColor" stroke-width="2.5"/>
+              <circle cx="128" cy="25" r="7" fill="var(--surface)" stroke="currentColor" stroke-width="2.5"/>
+              <line x1="140" y1="25" x2="162" y2="11" stroke="currentColor" stroke-width="2.5"/>
+              <line x1="140" y1="25" x2="162" y2="39" stroke="currentColor" stroke-width="2.5"/>
+            </svg>
+            <h4 style="margin:6px 0 4px;">0以上・多（<code>o&lt;</code>）</h4>
+            <p style="font-size:0.84rem; color:var(--text-muted); margin:0;">0件でも複数件でもOK（例：会員の貸出）</p>
+          </div>
+          <div class="card" style="text-align:center;">
+            <svg viewBox="0 0 180 50" width="160" height="44">
+              <line x1="20" y1="25" x2="160" y2="25" stroke="currentColor" stroke-width="2.5"/>
+              <line x1="132" y1="12" x2="132" y2="38" stroke="currentColor" stroke-width="2.5"/>
+              <line x1="140" y1="25" x2="162" y2="11" stroke="currentColor" stroke-width="2.5"/>
+              <line x1="140" y1="25" x2="162" y2="39" stroke="currentColor" stroke-width="2.5"/>
+            </svg>
+            <h4 style="margin:6px 0 4px;">1以上・多（<code>|&lt;</code>）</h4>
+            <p style="font-size:0.84rem; color:var(--text-muted); margin:0;">最低1件以上の子を持つ</p>
+          </div>
+        </div>
+
+        <h3>完成例：図書館貸出管理システム（<code>library_practice</code>）の ER 図</h3>
+        <div class="diagram-box">
+          <svg viewBox="0 0 820 270" width="100%" style="max-width:800px; height:auto;" aria-label="図書館システムのER図">
+            <!-- members -->
+            <rect x="15" y="35" width="215" height="190" rx="8" fill="none" stroke="#2563eb" stroke-width="2"/>
+            <rect x="15" y="35" width="215" height="34" rx="8" fill="#2563eb"/>
+            <text x="122" y="57" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="700">members（会員）</text>
+            <text x="28" y="92" fill="#d97706" font-size="12.5" font-weight="700">PK  id : INT</text>
+            <line x1="15" y1="104" x2="230" y2="104" stroke="#cbd5e1"/>
+            <text x="28" y="126" fill="currentColor" font-size="12.5">name : VARCHAR(100) NN</text>
+            <text x="28" y="148" fill="currentColor" font-size="12.5">email : VARCHAR(255) UQ</text>
+            <text x="28" y="170" fill="currentColor" font-size="12.5">plan : VARCHAR(20)</text>
+            <text x="28" y="192" fill="currentColor" font-size="12.5">created_at : TIMESTAMP</text>
+
+            <!-- loans -->
+            <rect x="300" y="20" width="225" height="225" rx="8" fill="none" stroke="#0d9488" stroke-width="2"/>
+            <rect x="300" y="20" width="225" height="34" rx="8" fill="#0d9488"/>
+            <text x="412" y="42" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="700">loans（貸出）</text>
+            <text x="313" y="77" fill="#d97706" font-size="12.5" font-weight="700">PK  id : INT</text>
+            <line x1="300" y1="89" x2="525" y2="89" stroke="#cbd5e1"/>
+            <text x="313" y="111" fill="#2563eb" font-size="12.5" font-weight="700">FK  member_id : INT NN</text>
+            <text x="313" y="133" fill="#2563eb" font-size="12.5" font-weight="700">FK  book_id : INT NN</text>
+            <text x="313" y="155" fill="currentColor" font-size="12.5">loaned_date : DATE NN</text>
+            <text x="313" y="177" fill="currentColor" font-size="12.5">due_date : DATE NN</text>
+            <text x="313" y="199" fill="currentColor" font-size="12.5">returned_at : DATE NULL</text>
+            <text x="313" y="221" fill="currentColor" font-size="12.5">created_at : TIMESTAMP</text>
+
+            <!-- books -->
+            <rect x="595" y="35" width="210" height="190" rx="8" fill="none" stroke="#4f46e5" stroke-width="2"/>
+            <rect x="595" y="35" width="210" height="34" rx="8" fill="#4f46e5"/>
+            <text x="700" y="57" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="700">books（書籍）</text>
+            <text x="608" y="92" fill="#d97706" font-size="12.5" font-weight="700">PK  id : INT</text>
+            <line x1="595" y1="104" x2="805" y2="104" stroke="#cbd5e1"/>
+            <text x="608" y="126" fill="currentColor" font-size="12.5">title : VARCHAR(200) NN</text>
+            <text x="608" y="148" fill="currentColor" font-size="12.5">author : VARCHAR(100) NN</text>
+            <text x="608" y="170" fill="currentColor" font-size="12.5">category : VARCHAR(50)</text>
+            <text x="608" y="192" fill="currentColor" font-size="12.5">published_year : INT</text>
+            <text x="608" y="214" fill="currentColor" font-size="12.5">created_at : TIMESTAMP</text>
+
+            <!-- Relation 1: members ||--o< loans -->
+            <line x1="230" y1="107" x2="300" y2="107" stroke="#2563eb" stroke-width="2.2"/>
+            <line x1="240" y1="97" x2="240" y2="117" stroke="#2563eb" stroke-width="2.2"/>
+            <line x1="247" y1="97" x2="247" y2="117" stroke="#2563eb" stroke-width="2.2"/>
+            <circle cx="278" cy="107" r="5" fill="var(--surface)" stroke="#2563eb" stroke-width="2.2"/>
+            <line x1="286" y1="107" x2="300" y2="97" stroke="#2563eb" stroke-width="2.2"/>
+            <line x1="286" y1="107" x2="300" y2="117" stroke="#2563eb" stroke-width="2.2"/>
+            <text x="265" y="90" text-anchor="middle" fill="#475569" font-size="11" font-weight="700">1 : 0..N</text>
+
+            <!-- Relation 2: loans >o--|| books -->
+            <line x1="525" y1="129" x2="595" y2="129" stroke="#4f46e5" stroke-width="2.2"/>
+            <line x1="585" y1="119" x2="585" y2="139" stroke="#4f46e5" stroke-width="2.2"/>
+            <line x1="578" y1="119" x2="578" y2="139" stroke="#4f46e5" stroke-width="2.2"/>
+            <circle cx="547" cy="129" r="5" fill="var(--surface)" stroke="#4f46e5" stroke-width="2.2"/>
+            <line x1="539" y1="129" x2="525" y2="119" stroke="#4f46e5" stroke-width="2.2"/>
+            <line x1="539" y1="129" x2="525" y2="139" stroke="#4f46e5" stroke-width="2.2"/>
+            <text x="560" y="112" text-anchor="middle" fill="#475569" font-size="11" font-weight="700">0..N : 1</text>
+          </svg>
+          <div class="diagram-caption">読み方：「1人の会員は 0件以上の貸出を持つ」「1冊の本は 0件以上の貸出履歴を持つ」「1件の貸出は必ず1人の会員・1冊の本に属する」</div>
+        </div>
+
+        <div class="callout callout-tip">
+          <div class="callout-title">Markdown で手軽に ER 図を描く方法（Mermaid）</div>
+          <p>
+            ドキュメント（<code>.md</code>）の中にテキストで ER 図を書ける <strong>Mermaid 記法</strong>（GitHub でも自動で図として表示されます！）を覚えておくと、自分の設計書づくりがとても楽になります。
+          </p>
+          <div class="code-block" style="margin:10px 0 0;">
+            <div class="code-header">
+              <span>Mermaid ER 図の書き方例</span>
+              <button class="copy-btn" type="button">コピー</button>
+            </div>
+            <pre><code>erDiagram
+  members ||--o{ loans : "借りる"
+  books   ||--o{ loans : "貸し出される"
+
+  members {
+    int id PK
+    varchar name
+    varchar email UK
+    timestamp created_at
+  }
+  loans {
+    int id PK
+    int member_id FK
+    int book_id FK
+    date due_date
+    date returned_at
+  }</code></pre>
+          </div>
+        </div>
+
+        <!-- 5. 命名規則とテーブル定義書 -->
+        <h2 id="naming-and-spec">5. 実務の命名規則とテーブル定義書テンプレート</h2>
+        <p>
+          テーブルやカラムの名前をルールに沿って統一しておくと、JavaScript / PostgreSQL へ移行したときのバグが激減します。
+        </p>
+
+        <ul>
+          <li><strong>小文字のスネークケース（<code>snake_case</code>）を使う</strong>：PostgreSQL は大文字を自動で小文字に変換する仕様があるため、<code>dueDate</code> のようなキャメルケースは避け、<code>due_date</code>・<code>created_at</code> に統一する。</li>
+          <li><strong>テーブル名は英語の複数形</strong>：<code>members</code>, <code>books</code>, <code>loans</code>（予約語 <code>user</code> や <code>order</code> との衝突も防げる！）。</li>
+          <li><strong>主キーは <code>id</code>、外部キーは <code>単数形_id</code></strong>：例 <code>member_id</code>, <code>book_id</code>。</li>
+          <li><strong>日付・日時カラムは名前に意味を持たせる</strong>：日付のみなら <code>*_date</code>、日時なら <code>*_at</code>（<code>created_at</code>, <code>updated_at</code>）。</li>
+        </ul>
+
+        <h3>テーブル定義書の書き方サンプル（<code>loans</code> テーブル）</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>カラム名</th>
+                <th>データ型</th>
+                <th>NULL</th>
+                <th>キー / 制約</th>
+                <th>デフォルト</th>
+                <th>説明</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>id</code></td>
+                <td><code>INT</code></td>
+                <td>不可</td>
+                <td>PK / AUTO_INCREMENT</td>
+                <td>自動採番</td>
+                <td>貸出ID</td>
+              </tr>
+              <tr>
+                <td><code>member_id</code></td>
+                <td><code>INT</code></td>
+                <td>不可</td>
+                <td>FK → <code>members.id</code></td>
+                <td>-</td>
+                <td>借りた会員のID</td>
+              </tr>
+              <tr>
+                <td><code>book_id</code></td>
+                <td><code>INT</code></td>
+                <td>不可</td>
+                <td>FK → <code>books.id</code></td>
+                <td>-</td>
+                <td>借りた本のID</td>
+              </tr>
+              <tr>
+                <td><code>loaned_date</code></td>
+                <td><code>DATE</code></td>
+                <td>不可</td>
+                <td>NOT NULL</td>
+                <td>-</td>
+                <td>貸出日</td>
+              </tr>
+              <tr>
+                <td><code>due_date</code></td>
+                <td><code>DATE</code></td>
+                <td>不可</td>
+                <td>NOT NULL</td>
+                <td>-</td>
+                <td>返却期限日</td>
+              </tr>
+              <tr>
+                <td><code>returned_at</code></td>
+                <td><code>DATE</code></td>
+                <td>可</td>
+                <td>-</td>
+                <td><code>NULL</code></td>
+                <td>返却日（未返却時は NULL）</td>
+              </tr>
+              <tr>
+                <td><code>created_at</code></td>
+                <td><code>TIMESTAMP</code></td>
+                <td>不可</td>
+                <td>NOT NULL</td>
+                <td><code>CURRENT_TIMESTAMP</code></td>
+                <td>作成日時</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- 6. 理解度チェック -->
+        <h2 id="quiz">6. 理解度チェッククイズ</h2>
+
+        <div class="quiz-box" data-explain="PostgreSQL では引用符なしの大文字が小文字に変換されるため、snake_case（例：due_date）＋複数形テーブル名が最も安全で実務標準です。また user は SQL の予約語と衝突しやすいので users にします。">
+          <div class="quiz-q">Q1. 将来 PostgreSQL へ移行することも見据えたテーブル・カラムの命名として最も適切なのはどれ？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. テーブル <code>Member</code>、カラム <code>createdAt</code></button>
+            <button class="quiz-opt" type="button" data-correct="true">B. テーブル <code>members</code>、カラム <code>created_at</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">C. テーブル <code>会員テーブル</code>、カラム <code>作成日</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">D. テーブル <code>order</code>、カラム <code>Order-Date</code></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="1つのセルにカンマ区切りで複数データを入れると第1正規形に違反します。別テーブル（多対多なら中間テーブル）に分けるのが正解です。">
+          <div class="quiz-q">Q2. 書籍テーブルの <code>tags</code> カラムに <code>'SQL,入門,おすすめ'</code> とカンマ区切りで保存するのは、なぜ避けるべき？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. MySQL ではカンマ文字を保存できないから</button>
+            <button class="quiz-opt" type="button" data-correct="true">B. 第1正規形に違反し、特定タグでの正確な検索・集計・削除が困難になるから</button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>VARCHAR</code> は日本語を保存できないから</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <!-- Chapter Footer -->
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第6章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch05-join.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第5章：テーブル結合（JOIN）</span>
+          </a>
+          <a class="nav-next" href="./ch07-practice-and-cheat.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第7章：総合演習＆チートシート</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

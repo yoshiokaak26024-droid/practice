@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第4章：INSERT・UPDATE・DELETE｜バックエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-chapter-id="s2-ch04">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 2</span>
+        <span>バックエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル</div>
+        <ul class="nav-list">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第2段階：SQL・DBの基礎</div>
+        <ul id="stage2-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-primary">第2段階</span>
+            <span class="pill">第4章 / 全7章</span>
+            <span class="pill">目安：30分</span>
+          </div>
+          <h1>第4章：データの登録・更新・削除（INSERT / UPDATE / DELETE）</h1>
+          <p class="lead">
+            Webアプリの <code>POST</code>（追加）・<code>PUT/PATCH</code>（更新）・<code>DELETE</code>（削除）の裏側で動く書き込み系 SQL を学びます。事故を防ぐ実務の安全確認手順や、制約違反エラーの読み方も体験しましょう。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li><code>INSERT INTO</code> で単一レコード・複数レコードを追加できる</li>
+            <li><code>UPDATE</code> と <code>DELETE</code> を安全に実行できる（<code>WHERE</code> 忘れ事故の防止）</li>
+            <li><code>UNIQUE</code> 制約や <code>FOREIGN KEY</code> 制約に違反したとき、DBがどうデータを守るかを体験して理解できる</li>
+          </ul>
+        </div>
+
+        <!-- 1. CRUD と HTTP メソッドの対応 -->
+        <h2 id="crud-mapping">1. CRUD と REST API（第1段階）との対応関係</h2>
+        <p>
+          第1段階で作った Express のエンドポイントは、第3段階でまさにこの章の SQL に置き換わります。
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>CRUD</th>
+                <th>操作の意味</th>
+                <th>HTTP メソッド</th>
+                <th>SQL 命令</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>C</strong>reate</td>
+                <td>新規登録</td>
+                <td><code>POST</code></td>
+                <td><code>INSERT</code></td>
+              </tr>
+              <tr>
+                <td><strong>R</strong>ead</td>
+                <td>取得・一覧</td>
+                <td><code>GET</code></td>
+                <td><code>SELECT</code></td>
+              </tr>
+              <tr>
+                <td><strong>U</strong>pdate</td>
+                <td>更新・編集</td>
+                <td><code>PUT</code> / <code>PATCH</code></td>
+                <td><code>UPDATE</code></td>
+              </tr>
+              <tr>
+                <td><strong>D</strong>elete</td>
+                <td>削除</td>
+                <td><code>DELETE</code></td>
+                <td><code>DELETE</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- 2. INSERT -->
+        <h2 id="insert">2. INSERT（データの登録）</h2>
+        <p>
+          基本形は <code>INSERT INTO テーブル名 (列1, 列2, ...) VALUES (値1, 値2, ...);</code> です。
+          <code>AUTO_INCREMENT</code> が付いた <code>id</code> や、<code>DEFAULT</code> が設定された <code>plan</code>・<code>created_at</code> は省略すれば自動で値が入ります。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>SQL（INSERT の基本）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-sql">USE library_practice;
+
+-- 1件追加（id と plan と created_at は自動設定されるので省略できる）
+INSERT INTO members (name, email)
+VALUES ('渡辺 結愛', 'watanabe@example.com');
+
+-- 追加されたか確認（id=6, plan='standard' で入っているはず！）
+SELECT * FROM members WHERE email = 'watanabe@example.com';
+
+-- 複数件をまとめて追加（カンマ区切り）
+INSERT INTO books (title, author, category, published_year) VALUES
+  ('やさしいHTTP入門', '林 健一', '技術書', 2024),
+  ('森のパン屋さん', '加藤 凛', '小説', 2023);</code></pre>
+        </div>
+
+        <div class="callout callout-pg">
+          <div class="callout-title">PostgreSQL との違いメモ：追加直後の ID を返す <code>RETURNING</code></div>
+          <p>
+            PostgreSQL には <code>INSERT INTO members (name, email) VALUES (...) RETURNING id, created_at;</code> という超便利な構文があり、登録した行の <code>id</code> を1回のクエリで受け取れます（MySQL では <code>LAST_INSERT_ID()</code> を別途呼びます）。第3段階で <code>POST</code> API を作るときにとても役立ちます。
+          </p>
+        </div>
+
+        <!-- 3. UPDATE -->
+        <h2 id="update">3. UPDATE（データの更新）</h2>
+        <p>
+          すでに存在する行の値を書き換える命令です。基本形は <code>UPDATE テーブル名 SET 列1 = 値1, 列2 = 値2 WHERE 条件;</code> です。
+        </p>
+
+        <div class="callout callout-danger">
+          <div class="callout-title">最重要ルール：UPDATE と DELETE は「先に SELECT で対象を確認」する！</div>
+          <p>
+            もし <code>WHERE</code> 句を書き忘れて <code>UPDATE members SET plan = 'premium';</code> を実行すると、<strong>テーブル内の全会員が書き換わってしまいます</strong>（本番環境で最も恐れられる事故の1つです）。
+          </p>
+          <p>
+            実務では必ず <strong>①まず同じ <code>WHERE</code> 条件で <code>SELECT</code> を実行して対象行を目視確認 → ②問題なければ <code>UPDATE</code> / <code>DELETE</code> を実行</strong> という2ステップを徹底します。
+          </p>
+        </div>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>SQL（安全な UPDATE の手順）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-sql">-- 例：貸出 id=2 の本が 2026-12-11 に返却されたことにする
+
+-- ステップ1：まず同じ WHERE 条件で対象が1件だけか確認！
+SELECT * FROM loans WHERE id = 2;
+
+-- ステップ2：確認できたら UPDATE を実行
+UPDATE loans
+SET returned_at = '2026-12-11'
+WHERE id = 2;
+
+-- ステップ3：更新結果を確認
+SELECT * FROM loans WHERE id = 2;</code></pre>
+        </div>
+
+        <!-- 4. DELETE -->
+        <h2 id="delete">4. DELETE（データの削除）</h2>
+        <p>
+          不要な行を削除する命令です。基本形は <code>DELETE FROM テーブル名 WHERE 条件;</code> です。こちらも必ず主キー <code>id</code> などを指定して、対象を絞り込んで実行します。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>SQL（安全な DELETE の手順）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-sql">-- 先ほど追加したテスト会員を削除してみる
+
+-- ステップ1：対象を確認
+SELECT * FROM members WHERE email = 'watanabe@example.com';
+
+-- ステップ2：DELETE 実行
+DELETE FROM members WHERE email = 'watanabe@example.com';
+
+-- ステップ3：消えたことを確認（0件になる）
+SELECT * FROM members WHERE email = 'watanabe@example.com';</code></pre>
+        </div>
+
+        <!-- 5. 制約エラーを体験する -->
+        <h2 id="constraints-in-action">5. 実験：制約違反エラーをわざと起こしてみよう</h2>
+        <p>
+          第1章で学んだ「DB がデータを守ってくれる仕組み」を、実際にエラーを出して体感しておきましょう。エラーメッセージを読めるようになると、第3段階のデバッグが圧倒的に楽になります。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>SQL（3つの制約エラー実験）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-sql">-- 実験① UNIQUE 制約違反：すでに存在するメールアドレスで登録しようとする
+-- → Duplicate entry 'sato@example.com' for key 'members.email'
+INSERT INTO members (name, email) VALUES ('偽の佐藤', 'sato@example.com');
+
+-- 実験② FOREIGN KEY 制約違反（登録時）：存在しない会員 id=999 で貸出を登録しようとする
+-- → Cannot add or update a child row: a foreign key constraint fails
+INSERT INTO loans (member_id, book_id, loaned_date, due_date)
+VALUES (999, 1, '2026-12-11', '2026-12-25');
+
+-- 実験③ FOREIGN KEY 制約違反（削除時）：貸出履歴が残っている会員 id=1 を消そうとする
+-- → Cannot delete or update a parent row: a foreign key constraint fails
+DELETE FROM members WHERE id = 1;</code></pre>
+        </div>
+
+        <div class="callout callout-info">
+          <div class="callout-title"><code>ON DELETE RESTRICT</code> と <code>ON DELETE CASCADE</code> の使い分け</div>
+          <ul>
+            <li><strong><code>ON DELETE RESTRICT</code></strong>（今回の設定）：子データが残っている親は削除できない。貸出履歴や注文履歴など<strong>「うっかり消してはいけない業務データ」</strong>に向いている。</li>
+            <li><strong><code>ON DELETE CASCADE</code></strong>：親を削除すると、紐づく子データも<strong>自動でまとめて削除</strong>される。ユーザーが退会したときに本人のメモやアイテムも丸ごと消したいケースに向いている。</li>
+          </ul>
+        </div>
+
+        <!-- 6. 演習＆クイズ -->
+        <h2 id="practice">6. 理解度チェック＆ハンズオン演習</h2>
+
+        <div class="quiz-box" data-explain="WHERE 句を書かずに DELETE FROM loans; を実行すると、テーブル自体は残りますが、中に入っている全レコードが削除されます。">
+          <div class="quiz-q">Q1. 誤って <code>WHERE</code> 句を付けずに <code>DELETE FROM loans;</code> を実行するとどうなる？（セーフモードOFF時）</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. 文法エラーになって何も起きない</button>
+            <button class="quiz-opt" type="button" data-correct="false">B. 先頭の1行だけが削除される</button>
+            <button class="quiz-opt" type="button" data-correct="true">C. <code>loans</code> テーブルのすべての行が削除される</button>
+            <button class="quiz-opt" type="button" data-correct="false">D. <code>loans</code> テーブルという箱ごと消滅する</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">ハンズオン演習：一連の貸出〜返却〜削除をやってみよう</span>
+            <span class="pill pill-accent">実践</span>
+          </div>
+          <ol>
+            <li>会員 <code>id = 5</code>（伊藤 大輔）が、書籍 <code>id = 7</code>（はじめての天文観測）を <code>2026-12-11</code> に借り、返却期限が <code>2026-12-25</code> のレコードを <code>loans</code> に <code>INSERT</code> してください。</li>
+            <li>その新しく追加された貸出レコードの <code>due_date</code> を <code>2026-12-28</code> に延長（<code>UPDATE</code>）してください。</li>
+            <li>最後に、そのテスト用レコードを <code>DELETE</code> して元に戻してください（演習のあと元データに戻したい場合は、いつでも <code>setup.sql</code> を再実行すれば初期化できます）。</li>
+          </ol>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="ex4-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを隠す">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="ex4-ans" data-label-show="模範解答を見る" data-label-hide="模範解答を隠す">模範解答を見る</button>
+          </div>
+          <div id="ex4-hint" class="reveal-panel">
+            まず <code>INSERT INTO loans (member_id, book_id, loaned_date, due_date) VALUES (5, 7, '2026-12-11', '2026-12-25');</code> を実行し、<code>SELECT * FROM loans WHERE member_id = 5;</code> で発行された <code>id</code> を確認してから <code>UPDATE</code> / <code>DELETE</code> しましょう。
+          </div>
+          <div id="ex4-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0;">
+              <div class="code-header">
+                <span>模範解答</span>
+                <button class="copy-btn" type="button">コピー</button>
+              </div>
+              <pre><code class="lang-sql">-- 1. 登録（returned_at は未返却なので省略 → NULL になる）
+INSERT INTO loans (member_id, book_id, loaned_date, due_date)
+VALUES (5, 7, '2026-12-11', '2026-12-25');
+
+-- 発行された id を確認（例：id = 9）
+SELECT * FROM loans WHERE member_id = 5;
+
+-- 2. 返却期限を延長（id は確認した番号に合わせる）
+UPDATE loans
+SET due_date = '2026-12-28'
+WHERE member_id = 5 AND book_id = 7;
+
+-- 3. 削除して元に戻す
+DELETE FROM loans
+WHERE member_id = 5 AND book_id = 7;</code></pre>
+            </div>
+          </div>
+        </div>
+
+        <!-- Chapter Footer -->
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第4章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch03-select-where-order.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第3章：SELECT・WHERE・ORDER BY</span>
+          </a>
+          <a class="nav-next" href="./ch05-join.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第5章：テーブル結合（JOIN）</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

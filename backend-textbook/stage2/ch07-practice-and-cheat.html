@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第7章：総合演習＆SQL・PostgreSQLチートシート｜バックエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-chapter-id="s2-ch07">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 2</span>
+        <span>バックエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル</div>
+        <ul class="nav-list">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第2段階：SQL・DBの基礎</div>
+        <ul id="stage2-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-accent">第2段階・仕上げ</span>
+            <span class="pill">第7章 / 全7章</span>
+            <span class="pill">目安：60分</span>
+          </div>
+          <h1>第7章：総合ハンズオン演習＆チートシート</h1>
+          <p class="lead">
+            第1〜6章で学んだ知識を「読む」から「自力で書ける」へ定着させる総仕上げです。まずは DBeaver で <code>library_practice</code> に対して全10問を解き、次に別テーマのテーブル設計に挑みましょう。
+          </p>
+        </header>
+
+        <div class="callout callout-info">
+          <div class="callout-title">演習前の準備（データを初期状態に戻したいとき）</div>
+          <p>
+            途中の章でデータを書き換えていた場合は、<code>mysql -u dev -p &lt; ~/projects/practice/backend-textbook/stage2/setup.sql</code>（または DBeaver で <code>setup.sql</code> を再実行）すれば、いつでも初期状態（会員5名・書籍7冊・貸出8件）に戻せます。
+          </p>
+        </div>
+
+        <!-- Part 1: SQL 総合演習 -->
+        <h2 id="sql-drills">1. SQL 総合ハンズオン演習（全10問）</h2>
+        <p>まず自分で DBeaver に SQL を書いて実行し、期待件数と合っているか確認してから模範解答を開きましょう。</p>
+
+        <!-- Q1 -->
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">問題1（初級）：技術書の一覧を出版年が新しい順に表示</span>
+            <span class="pill">期待：3件</span>
+          </div>
+          <p><code>books</code> テーブルから、<code>category</code> が <code>'技術書'</code> の本について <code>title</code>, <code>author</code>, <code>published_year</code> を取得し、<code>published_year</code> が新しい順（降順）に並べてください。</p>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="q1-hint" data-label-show="ヒント" data-label-hide="ヒントを閉じる">ヒント</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="q1-ans" data-label-show="模範解答" data-label-hide="解答を閉じる">模範解答</button>
+          </div>
+          <div id="q1-hint" class="reveal-panel"><code>WHERE category = '技術書'</code> と <code>ORDER BY published_year DESC</code> を使います。</div>
+          <div id="q1-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>解答</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-sql">SELECT title, author, published_year
+FROM books
+WHERE category = '技術書'
+ORDER BY published_year DESC;</code></pre></div>
+          </div>
+        </div>
+
+        <!-- Q2 -->
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">問題2（初級）：タイトル部分一致検索</span>
+            <span class="pill">期待：3件</span>
+          </div>
+          <p><code>books</code> テーブルから、タイトルに <code>'の'</code> が含まれ、かつ <code>published_year</code> が <code>2022</code> 年以上の本（<code>id</code>, <code>title</code>, <code>published_year</code>）を取得してください。</p>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="q2-hint" data-label-show="ヒント" data-label-hide="ヒントを閉じる">ヒント</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="q2-ans" data-label-show="模範解答" data-label-hide="解答を閉じる">模範解答</button>
+          </div>
+          <div id="q2-hint" class="reveal-panel"><code>title LIKE '%の%'</code> と <code>AND published_year &gt;= 2022</code> を組み合わせます。</div>
+          <div id="q2-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>解答</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-sql">SELECT id, title, published_year
+FROM books
+WHERE title LIKE '%の%'
+  AND published_year &gt;= 2022;</code></pre></div>
+          </div>
+        </div>
+
+        <!-- Q3 -->
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">問題3（初級）：未返却の貸出を期限が近い順に全件表示</span>
+            <span class="pill">期待：5件</span>
+          </div>
+          <p><code>loans</code> テーブルから、まだ返却されていない（<code>returned_at</code> が <code>NULL</code>）レコードの <code>id</code>, <code>member_id</code>, <code>book_id</code>, <code>due_date</code> を、<code>due_date</code> が早い順（昇順）に取得してください。</p>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="q3-hint" data-label-show="ヒント" data-label-hide="ヒントを閉じる">ヒント</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="q3-ans" data-label-show="模範解答" data-label-hide="解答を閉じる">模範解答</button>
+          </div>
+          <div id="q3-hint" class="reveal-panel"><code>= NULL</code> ではなく <code>IS NULL</code> を使う点に注意！</div>
+          <div id="q3-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>解答</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-sql">SELECT id, member_id, book_id, due_date
+FROM loans
+WHERE returned_at IS NULL
+ORDER BY due_date ASC;</code></pre></div>
+          </div>
+        </div>
+
+        <!-- Q4 -->
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">問題4（初級）：期限が近い未返却の上位2件だけ取得</span>
+            <span class="pill">期待：2件</span>
+          </div>
+          <p>問題3の結果から、もっとも返却期限が迫っている上位2件だけを取得してください。</p>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="q4-hint" data-label-show="ヒント" data-label-hide="ヒントを閉じる">ヒント</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="q4-ans" data-label-show="模範解答" data-label-hide="解答を閉じる">模範解答</button>
+          </div>
+          <div id="q4-hint" class="reveal-panel">末尾に <code>LIMIT 2</code> を追加します。</div>
+          <div id="q4-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>解答</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-sql">SELECT id, member_id, book_id, due_date
+FROM loans
+WHERE returned_at IS NULL
+ORDER BY due_date ASC
+LIMIT 2;</code></pre></div>
+          </div>
+        </div>
+
+        <!-- Q5 -->
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">問題5（中級）：3テーブル結合で「延滞中リスト」を作る</span>
+            <span class="pill">期待：2件</span>
+          </div>
+          <p>基準日を <code>'2026-12-10'</code> として、<strong>未返却かつ <code>due_date &lt; '2026-12-10'</code></strong> の貸出について、「会員名（<code>members.name</code>）」「会員メール（<code>members.email</code>）」「書籍タイトル（<code>books.title</code>）」「返却期限（<code>loans.due_date</code>）」を返却期限が古い順に表示してください。</p>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="q5-hint" data-label-show="ヒント" data-label-hide="ヒントを閉じる">ヒント</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="q5-ans" data-label-show="模範解答" data-label-hide="解答を閉じる">模範解答</button>
+          </div>
+          <div id="q5-hint" class="reveal-panel"><code>loans l</code> に <code>members m</code> と <code>books b</code> を <code>INNER JOIN</code> してから <code>WHERE l.returned_at IS NULL AND l.due_date &lt; '2026-12-10'</code> で絞ります。</div>
+          <div id="q5-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>解答</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-sql">SELECT
+  m.name AS member_name,
+  m.email,
+  b.title AS book_title,
+  l.due_date
+FROM loans l
+INNER JOIN members m ON l.member_id = m.id
+INNER JOIN books b ON l.book_id = b.id
+WHERE l.returned_at IS NULL
+  AND l.due_date &lt; '2026-12-10'
+ORDER BY l.due_date ASC;</code></pre></div>
+          </div>
+        </div>
+
+        <!-- Q6 -->
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">問題6（中級）：特定ユーザー自身の現在貸出中リスト（API模擬）</span>
+            <span class="pill">期待：2件</span>
+          </div>
+          <p>会員 <code>id = 2</code>（鈴木 花子）がログインしていると想定して、<strong>その会員自身の未返却の本だけ</strong>について <code>loans.id</code>, <code>books.title</code>, <code>loans.due_date</code> を返却期限が近い順に表示してください。</p>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="q6-hint" data-label-show="ヒント" data-label-hide="ヒントを閉じる">ヒント</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="q6-ans" data-label-show="模範解答" data-label-hide="解答を閉じる">模範解答</button>
+          </div>
+          <div id="q6-hint" class="reveal-panel"><code>WHERE l.member_id = 2 AND l.returned_at IS NULL</code> で自分のデータだけに絞り込みます。</div>
+          <div id="q6-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>解答</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-sql">SELECT
+  l.id AS loan_id,
+  b.title,
+  l.due_date
+FROM loans l
+INNER JOIN books b ON l.book_id = b.id
+WHERE l.member_id = 2
+  AND l.returned_at IS NULL
+ORDER BY l.due_date ASC;</code></pre></div>
+          </div>
+        </div>
+
+        <!-- Q7 -->
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">問題7（中級）：LEFT JOIN で「一度も借りたことがない会員」を探す</span>
+            <span class="pill">期待：1件</span>
+          </div>
+          <p><code>members</code> テーブルと <code>loans</code> テーブルを <code>LEFT JOIN</code> して、まだ1度も本を借りていない会員（<code>id</code>, <code>name</code>, <code>email</code>）を抽出してください。</p>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="q7-hint" data-label-show="ヒント" data-label-hide="ヒントを閉じる">ヒント</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="q7-ans" data-label-show="模範解答" data-label-hide="解答を閉じる">模範解答</button>
+          </div>
+          <div id="q7-hint" class="reveal-panel"><code>FROM members m LEFT JOIN loans l ON m.id = l.member_id</code> の後ろに <code>WHERE l.id IS NULL</code> を書きます。</div>
+          <div id="q7-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>解答（伊藤 大輔 が1件ヒット）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-sql">SELECT m.id, m.name, m.email
+FROM members m
+LEFT JOIN loans l ON m.id = l.member_id
+WHERE l.id IS NULL;</code></pre></div>
+          </div>
+        </div>
+
+        <!-- Q8 -->
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">問題8（中級）：会員ごとの「現在の未返却冊数」を 0冊も含めて集計</span>
+            <span class="pill">期待：5件</span>
+          </div>
+          <p>全会員5名それぞれについて、<strong>現在借りている（未返却の）冊数</strong>を集計し、冊数が多い順・同じなら <code>m.id</code> 昇順で表示してください（未返却が0冊の会員も <code>0</code> として残すこと！）。</p>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="q8-hint" data-label-show="ヒント" data-label-hide="ヒントを閉じる">ヒント</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="q8-ans" data-label-show="模範解答" data-label-hide="解答を閉じる">模範解答</button>
+          </div>
+          <div id="q8-hint" class="reveal-panel">
+            ちょっと応用！<code>WHERE l.returned_at IS NULL</code> ではなく、<code>LEFT JOIN loans l ON m.id = l.member_id AND l.returned_at IS NULL</code> のように <strong><code>ON</code> 句に条件を書く</strong>と、0冊の会員（田中さん・伊藤さん）が消えずに残ります！
+          </div>
+          <div id="q8-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>解答</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-sql">SELECT
+  m.id,
+  m.name,
+  COUNT(l.id) AS active_loans
+FROM members m
+LEFT JOIN loans l
+  ON m.id = l.member_id
+  AND l.returned_at IS NULL
+GROUP BY m.id, m.name
+ORDER BY active_loans DESC, m.id ASC;</code></pre></div>
+          </div>
+        </div>
+
+        <!-- Q9 -->
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">問題9（実践）：新しい本を登録し、すぐ貸出レコードを作る</span>
+            <span class="pill">INSERT 2連発</span>
+          </div>
+          <p>
+            ① <code>books</code> に新しい本（タイトル：<code>'PostgreSQL入門ガイド'</code>、著者：<code>'青木 真'</code>、カテゴリ：<code>'技術書'</code>、出版年：<code>2025</code>）を追加してください。<br>
+            ② その本に振られた <code>id</code> を <code>SELECT</code> で確認し、会員 <code>id = 5</code>（伊藤さん）が <code>2026-12-11</code>〜<code>2026-12-25</code> で借りたレコードを <code>loans</code> に登録してください。
+          </p>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="q9-hint" data-label-show="ヒント" data-label-hide="ヒントを閉じる">ヒント</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="q9-ans" data-label-show="模範解答" data-label-hide="解答を閉じる">模範解答</button>
+          </div>
+          <div id="q9-hint" class="reveal-panel">まず <code>books</code> へ <code>INSERT</code> → <code>SELECT id FROM books WHERE title = 'PostgreSQL入門ガイド';</code> でID確認（初期状態なら 8）→ <code>loans</code> へ <code>INSERT</code>。</div>
+          <div id="q9-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>解答</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-sql">-- ① 本を登録
+INSERT INTO books (title, author, category, published_year)
+VALUES ('PostgreSQL入門ガイド', '青木 真', '技術書', 2025);
+
+-- ID を確認（初期状態からなら id = 8）
+SELECT id, title FROM books WHERE title = 'PostgreSQL入門ガイド';
+
+-- ② 貸出を登録（book_id は確認した番号を指定）
+INSERT INTO loans (member_id, book_id, loaned_date, due_date)
+VALUES (5, 8, '2026-12-11', '2026-12-25');</code></pre></div>
+          </div>
+        </div>
+
+        <!-- Q10 -->
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">問題10（実践）：認可チェックを意識した UPDATE / DELETE</span>
+            <span class="pill">第3段階の予習</span>
+          </div>
+          <p>
+            「ログイン中の会員 <code>id = 5</code> が、自分の貸出レコードだけを更新・削除できる」という仕様を SQL の <code>WHERE</code> 句で表現してみましょう。<br>
+            問題9で作った貸出レコードに対して、<strong><code>WHERE id = (そのID) AND member_id = 5</code></strong> のように<strong>自分の <code>member_id</code> も条件に含めて</strong>返却日（<code>returned_at = '2026-12-12'</code>）を <code>UPDATE</code> し、最後に同じ安全条件で <code>DELETE</code> してください。
+          </p>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="q10-hint" data-label-show="ヒント" data-label-hide="ヒントを閉じる">ヒント</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="q10-ans" data-label-show="模範解答" data-label-hide="解答を閉じる">模範解答</button>
+          </div>
+          <div id="q10-hint" class="reveal-panel">第3段階のセキュリティ（認可）でも、<code>DELETE FROM テーブル WHERE id = ? AND user_id = ?</code> のように「所有者IDも一緒に条件に入れる」のが鉄則です！</div>
+          <div id="q10-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>解答</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-sql">-- 対象IDを確認（例：id = 9）
+SELECT * FROM loans WHERE member_id = 5;
+
+-- 自分のレコードに限定して返却日を更新（他人のIDを渡されても0件更新で安全）
+UPDATE loans
+SET returned_at = '2026-12-12'
+WHERE id = 9 AND member_id = 5;
+
+-- 確認後、テストデータを削除
+DELETE FROM loans
+WHERE id = 9 AND member_id = 5;
+
+DELETE FROM books
+WHERE title = 'PostgreSQL入門ガイド';</code></pre></div>
+          </div>
+        </div>
+
+        <!-- Part 2: ミニ設計チャレンジ（別題材） -->
+        <h2 id="design-challenge">2. テーブル設計チャレンジ（別題材で練習！）</h2>
+        <p>
+          自分のアプリの設計に入る前に、まずは別テーマで「要件文 → テーブル定義・ER図」を起こす練習をしてみましょう。紙やメモ帳にテーブル名・カラム・型・制約を書き出してから解答例と見比べてください。
+        </p>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">設計問題：大学のサークル備品・点検期限管理アプリ</span>
+            <span class="pill pill-primary">設計演習</span>
+          </div>
+          <p><strong>要件：</strong></p>
+          <ul>
+            <li>サークル部員はメールアドレスとパスワード（ハッシュ保存）でログインできる。同じメールアドレスでの重複登録は禁止したい。</li>
+            <li>各部員は自分が担当する備品（例：テント、ランタン等）を複数登録でき、備品名・保管場所・<strong>次回点検期限（日付）</strong>・登録日時を記録する。</li>
+            <li>ログイン中の部員は、自分の備品を点検期限が近い順に見られる。</li>
+            <li>部員が引退してアカウントを削除したら、その部員に紐づく備品レコードもまとめて消えてよい。</li>
+          </ul>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="des-hint" data-label-show="設計のヒント" data-label-hide="ヒントを閉じる">設計のヒント</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="des-ans" data-label-show="解答例と解説を見る" data-label-hide="解答例を閉じる">解答例と解説を見る</button>
+          </div>
+          <div id="des-hint" class="reveal-panel">
+            テーブルは2つ（「部員」と「備品」）で1対多です。子テーブル側に外部キーを置き、「親削除で子も消す」ルールには <code>ON DELETE CASCADE</code> を使います。
+          </div>
+          <div id="des-ans" class="reveal-panel">
+            <p><strong>テーブル構成（1対多）：</strong> <code>club_members</code> (1) ── (0..N) <code>equipments</code></p>
+            <div class="code-block" style="margin:8px 0 12px;">
+              <div class="code-header"><span>解答例（DDL）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-sql">CREATE TABLE club_members (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  email VARCHAR(255) NOT NULL UNIQUE,
+  password_hash VARCHAR(255) NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE equipments (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  member_id INT NOT NULL,
+  name VARCHAR(100) NOT NULL,
+  storage_location VARCHAR(100),
+  inspection_due_date DATE NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_equipments_member
+    FOREIGN KEY (member_id) REFERENCES club_members(id)
+    ON DELETE CASCADE
+);</code></pre>
+            </div>
+            <p style="font-size:0.9rem; margin:0;">
+              <strong>解説ポイント：</strong>
+              ① パスワードは平文ではなく <code>password_hash</code> として長めの <code>VARCHAR(255)</code> を確保する。
+              ② 保管場所 <code>storage_location</code> は任意入力にできるよう <code>NOT NULL</code> を外した（要件次第で必須にしてもOK）。
+              ③ <code>ON DELETE CASCADE</code> により部員削除時の連動削除を DB レベルで保証している。
+            </p>
+          </div>
+        </div>
+
+        <!-- Part 3: 自分のアプリ設計セルフチェック（コピペ防止ワークシート） -->
+        <h2 id="own-app-worksheet">3. 自分のアプリへ応用しよう（設計セルフチェック）</h2>
+        <p>
+          ここまで来たら、いよいよ<strong>自分のアプリ（賞味期限管理アプリ）のテーブル定義書と ER 図</strong>を自力で書いてみましょう（たとえばリポジトリの <code>docs/</code> 配下に <code>db-design.md</code> を作るのがおすすめです）。書き終えたら、以下の観点でセルフチェックしてみてください。
+        </p>
+
+        <ul class="checklist">
+          <li>
+            <input type="checkbox" id="ws-1" data-check-id="ws-1">
+            <label for="ws-1">テーブル名はすべて<strong>小文字・英語の複数形</strong>になっているか？（予約語と衝突していないか）</label>
+          </li>
+          <li>
+            <input type="checkbox" id="ws-2" data-check-id="ws-2">
+            <label for="ws-2">カラム名はすべて<strong>小文字のスネークケース（<code>snake_case</code>）</strong>に統一されているか？（PostgreSQL でもそのまま動くか）</label>
+          </li>
+          <li>
+            <input type="checkbox" id="ws-3" data-check-id="ws-3">
+            <label for="ws-3">すべてのテーブルに<strong>主キー（<code>id</code>）</strong>があり、子テーブルに<strong>外部キー</strong>が定義されているか？</label>
+          </li>
+          <li>
+            <input type="checkbox" id="ws-4" data-check-id="ws-4">
+            <label for="ws-4">メールアドレスに <strong><code>UNIQUE</code> ＋ <code>NOT NULL</code></strong>、パスワード用に <strong>ハッシュ保存カラム</strong>が用意されているか？</label>
+          </li>
+          <li>
+            <input type="checkbox" id="ws-5" data-check-id="ws-5">
+            <label for="ws-5">日付カラムが <code>VARCHAR</code> ではなく <strong><code>DATE</code> 型</strong>になっているか？（<code>ORDER BY ... ASC</code> で正しく並ぶか）</label>
+          </li>
+          <li>
+            <input type="checkbox" id="ws-6" data-check-id="ws-6">
+            <label for="ws-6">親ユーザーを削除したときの挙動（<code>ON DELETE CASCADE</code> にするか <code>RESTRICT</code> にするか）を意図を持って決めたか？</label>
+          </li>
+          <li>
+            <input type="checkbox" id="ws-7" data-check-id="ws-7">
+            <label for="ws-7">ER 図（カラスの足記法または Mermaid）とテーブル定義表をドキュメントにまとめ、実際に手元の DB で <code>CREATE TABLE</code> がエラーなく通るか確認したか？</label>
+          </li>
+        </ul>
+
+        <!-- Part 4: SQL & PostgreSQL チートシート -->
+        <h2 id="cheatsheet">4. SQL ＆ MySQL ⇄ PostgreSQL チートシート</h2>
+        <p>困ったときにいつでも戻って見返せる早見表です。</p>
+
+        <h3>基本 SQL 構文まとめ</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>やりたいこと</th>
+                <th>構文テンプレート</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>取得・絞り込み・並び替え</td>
+                <td><code>SELECT 列1, 列2 FROM 表 WHERE 条件 ORDER BY 列 ASC LIMIT 件数;</code></td>
+              </tr>
+              <tr>
+                <td>NULL チェック</td>
+                <td><code>WHERE 列 IS NULL</code> / <code>WHERE 列 IS NOT NULL</code>（<code>= NULL</code> は NG）</td>
+              </tr>
+              <tr>
+                <td>1件登録</td>
+                <td><code>INSERT INTO 表 (列1, 列2) VALUES (値1, 値2);</code></td>
+              </tr>
+              <tr>
+                <td>更新（必ず先にSELECT確認）</td>
+                <td><code>UPDATE 表 SET 列1 = 新値 WHERE id = 1;</code></td>
+              </tr>
+              <tr>
+                <td>削除（必ず先にSELECT確認）</td>
+                <td><code>DELETE FROM 表 WHERE id = 1;</code></td>
+              </tr>
+              <tr>
+                <td>内部結合（一致のみ）</td>
+                <td><code>SELECT ... FROM 子 c INNER JOIN 親 p ON c.親_id = p.id;</code></td>
+              </tr>
+              <tr>
+                <td>左外部結合（左を全件残す）</td>
+                <td><code>SELECT ... FROM 親 p LEFT JOIN 子 c ON p.id = c.親_id;</code></td>
+              </tr>
+              <tr>
+                <td>件数集計</td>
+                <td><code>SELECT グループ列, COUNT(対象列) FROM 表 GROUP BY グループ列;</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>MySQL → PostgreSQL 移行時の差分メモ</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>項目</th>
+                <th>MySQL</th>
+                <th>PostgreSQL</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>自動採番（主キー）</td>
+                <td><code>INT AUTO_INCREMENT PRIMARY KEY</code></td>
+                <td><code>INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY</code>（または <code>SERIAL PRIMARY KEY</code>）</td>
+              </tr>
+              <tr>
+                <td>文字列の比較・LIKE</td>
+                <td>デフォルトで大文字・小文字を区別しない</td>
+                <td>厳密に区別する（無視したい部分一致は <code>ILIKE</code>）</td>
+              </tr>
+              <tr>
+                <td>INSERT 後のID取得</td>
+                <td><code>LAST_INSERT_ID()</code></td>
+                <td><code>INSERT INTO ... VALUES (...) RETURNING id;</code></td>
+              </tr>
+              <tr>
+                <td>現在日付</td>
+                <td><code>CURDATE()</code> / <code>CURRENT_DATE</code></td>
+                <td><code>CURRENT_DATE</code></td>
+              </tr>
+              <tr>
+                <td>プレースホルダ（第3段階）</td>
+                <td><code>?</code>（<code>mysql2</code> パッケージ）</td>
+                <td><code>$1, $2, ...</code>（<code>pg</code> パッケージ）</td>
+              </tr>
+              <tr>
+                <td>識別子のクォート</td>
+                <td>バッククォート <code>`table`</code></td>
+                <td>ダブルクォート <code>"table"</code>（小文字 snake_case なら両方不要！）</td>
+              </tr>
+              <tr>
+                <td>CLI の一覧確認</td>
+                <td><code>SHOW TABLES;</code> / <code>DESCRIBE 表;</code></td>
+                <td><code>\dt</code> / <code>\d 表</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Chapter Footer -->
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第7章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch06-table-design.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第6章：テーブル設計・正規化・ER図</span>
+          </a>
+          <a class="nav-next" href="../index.html">
+            <span class="nav-dir">お疲れさまでした！ →</span>
+            <span class="nav-title">学習ポータルで進捗を確認する</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第3章：SELECT・WHERE・ORDER BY｜バックエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-chapter-id="s2-ch03">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 2</span>
+        <span>バックエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル</div>
+        <ul class="nav-list">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第2段階：SQL・DBの基礎</div>
+        <ul id="stage2-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-primary">第2段階</span>
+            <span class="pill">第3章 / 全7章</span>
+            <span class="pill">目安：35分</span>
+          </div>
+          <h1>第3章：データ取得の基礎（SELECT / WHERE / ORDER BY）</h1>
+          <p class="lead">
+            Webアプリの「一覧表示」「検索・絞り込み」「期限順の並び替え」の正体である <code>SELECT</code> 文を徹底的に身につけます。<code>library_practice</code> を DBeaver で開いて、すべてのコードを手で動かしながら読み進めましょう。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li><code>SELECT</code> で必要なカラムだけ指定して取得できる</li>
+            <li><code>WHERE</code> 句で条件絞り込み（比較・<code>AND/OR</code>・<code>IN</code>・<code>LIKE</code>・<code>BETWEEN</code>・<code>IS NULL</code>）ができる</li>
+            <li><code>ORDER BY due_date ASC</code> のように、日付や数値を昇順・降順に並び替えられる</li>
+            <li><code>LIMIT</code> と <code>COUNT(*)</code> を使った件数取得の基本がわかる</li>
+          </ul>
+        </div>
+
+        <!-- 1. SELECT の基本 -->
+        <h2 id="select-basic">1. SELECT 文の基本形</h2>
+        <p>
+          データを取り出すときの基本形は <code>SELECT 取得したい列 FROM テーブル名;</code> です。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>SQL（基本の SELECT）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-sql">USE library_practice;
+
+-- 全カラムを取得（確認用には便利だが、アプリ本番では列名を明示するのが原則）
+SELECT * FROM books;
+
+-- 必要なカラムだけ指定する（推奨）
+SELECT id, title, author FROM books;
+
+-- AS で結果の列名に別名（エイリアス）をつける
+SELECT title AS 書籍名, published_year AS 出版年 FROM books;
+
+-- DISTINCT で重複を取り除く（どんなカテゴリがあるか一覧で見る）
+SELECT DISTINCT category FROM books;</code></pre>
+        </div>
+
+        <div class="callout callout-tip">
+          <div class="callout-title">なぜアプリ本番では <code>SELECT *</code> を避けるのか？</div>
+          <p>
+            たとえばユーザーテーブルに <code>password_hash</code>（パスワードのハッシュ値）が入っているとき、<code>SELECT *</code> を使うと<strong>うっかりパスワード関連の情報までフロントエンドに返してしまう事故</strong>の原因になります。「必要な列だけ書く」習慣を今のうちにつけておくと安全です。
+          </p>
+        </div>
+
+        <!-- 2. WHERE による絞り込み -->
+        <h2 id="where-clause">2. WHERE 句による条件絞り込み</h2>
+        <p>
+          テーブルの全件ではなく、「特定の条件に一致する行だけ」を取り出すのが <code>WHERE</code> 句です。
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>演算子</th>
+                <th>意味</th>
+                <th>使用例</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>=</code> / <code>!=</code>（または <code>&lt;&gt;</code>）</td>
+                <td>等しい / 等しくない</td>
+                <td><code>WHERE category = '技術書'</code></td>
+              </tr>
+              <tr>
+                <td><code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code>, <code>&gt;=</code></td>
+                <td>大小比較（数値・日付）</td>
+                <td><code>WHERE due_date &lt; '2026-12-10'</code></td>
+              </tr>
+              <tr>
+                <td><code>AND</code> / <code>OR</code> / <code>NOT</code></td>
+                <td>かつ / または / 否定</td>
+                <td><code>WHERE category = '技術書' AND published_year &gt;= 2023</code></td>
+              </tr>
+              <tr>
+                <td><code>IN (...)</code></td>
+                <td>複数の候補のいずれかに一致</td>
+                <td><code>WHERE category IN ('技術書', '科学')</code></td>
+              </tr>
+              <tr>
+                <td><code>BETWEEN A AND B</code></td>
+                <td>A 以上 B 以下（両端を含む）</td>
+                <td><code>WHERE due_date BETWEEN '2026-12-01' AND '2026-12-15'</code></td>
+              </tr>
+              <tr>
+                <td><code>LIKE 'パターン'</code></td>
+                <td>部分一致（<code>%</code> は任意の0文字以上）</td>
+                <td><code>WHERE title LIKE '%SQL%'</code></td>
+              </tr>
+              <tr>
+                <td><code>IS NULL</code> / <code>IS NOT NULL</code></td>
+                <td>NULL である / NULL でない</td>
+                <td><code>WHERE returned_at IS NULL</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>SQL（WHERE の実践例）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-sql">-- 1. 技術書かつ2023年以降に出版された本
+SELECT id, title, published_year
+FROM books
+WHERE category = '技術書' AND published_year &gt;= 2023;
+
+-- 2. タイトルに「データ」を含む本（部分一致検索）
+SELECT id, title
+FROM books
+WHERE title LIKE '%データ%';
+
+-- 3. 2026-12-10 より前に返却期限が来ている貸出（期限切れ候補）
+SELECT id, member_id, book_id, due_date, returned_at
+FROM loans
+WHERE due_date &lt; '2026-12-10';</code></pre>
+        </div>
+
+        <!-- 3. よくある2つの罠 -->
+        <h2 id="where-traps">3. 初心者が必ず踏む WHERE の2つの罠</h2>
+
+        <div class="callout callout-danger">
+          <div class="callout-title">罠①：<code>= NULL</code> と書いてしまう（0件になってしまう！）</div>
+          <p>
+            SQL では <code>NULL</code> は「値がない状態」なので、<code>= NULL</code> と比較しても常に「不明（偽）」になり、<strong>1件もヒットしません</strong>。必ず <code>IS NULL</code> / <code>IS NOT NULL</code> を使います。
+          </p>
+          <div class="code-block" style="margin:10px 0 0;">
+            <div class="code-header">
+              <span>NG例 と OK例</span>
+              <button class="copy-btn" type="button">コピー</button>
+            </div>
+            <pre><code class="lang-sql">-- NG：エラーにはならないが、必ず0件になってしまう！
+SELECT * FROM loans WHERE returned_at = NULL;
+
+-- OK：未返却（現在貸出中）のレコードだけを正しく取得
+SELECT * FROM loans WHERE returned_at IS NULL;
+
+-- OK：返却済みのレコードだけを取得
+SELECT * FROM loans WHERE returned_at IS NOT NULL;</code></pre>
+          </div>
+        </div>
+
+        <div class="callout callout-warn">
+          <div class="callout-title">罠②：<code>AND</code> と <code>OR</code> をカッコなしで混ぜる</div>
+          <p>
+            SQL では掛け算と足し算のように、<strong><code>AND</code> の方が <code>OR</code> より優先順位が高い</strong>です。<code>AND</code> と <code>OR</code> を混ぜるときは必ず <code>( )</code> で囲みましょう。
+          </p>
+          <div class="code-block" style="margin:10px 0 0;">
+            <div class="code-header">
+              <span>カッコを明示する習慣</span>
+              <button class="copy-btn" type="button">コピー</button>
+            </div>
+            <pre><code class="lang-sql">-- 技術書または科学の本で、かつ2023年以降のもの
+SELECT title, category, published_year
+FROM books
+WHERE (category = '技術書' OR category = '科学')
+  AND published_year &gt;= 2023;</code></pre>
+          </div>
+        </div>
+
+        <!-- 4. ORDER BY と LIMIT -->
+        <h2 id="order-limit">4. 並び替え（ORDER BY）と件数制限（LIMIT）</h2>
+        <p>
+          RDB は<strong><code>ORDER BY</code> を書かない限り、並び順を一切保証しません</strong>。画面上で「期限が近い順」「新しい順」に出したいときは必ず <code>ORDER BY</code> を書きます。
+        </p>
+
+        <ul>
+          <li><code>ASC</code>（Ascending）：<strong>昇順</strong>（小さい順・古い順・期限が近い順）。省略時のデフォルト。</li>
+          <li><code>DESC</code>（Descending）：<strong>降順</strong>（大きい順・新しい順）。</li>
+        </ul>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>SQL（ORDER BY と LIMIT の実践例）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-sql">-- 未返却の貸出を「返却期限が早い（近い）順」に並べる（超重要パターン！）
+SELECT id, member_id, book_id, due_date
+FROM loans
+WHERE returned_at IS NULL
+ORDER BY due_date ASC;
+
+-- 本を「出版年が新しい順」、同じ年なら「idが小さい順」に並べる
+SELECT id, title, published_year
+FROM books
+ORDER BY published_year DESC, id ASC;
+
+-- 返却期限がもっとも迫っている未返却の貸出を上位3件だけ取得
+SELECT id, member_id, book_id, due_date
+FROM loans
+WHERE returned_at IS NULL
+ORDER BY due_date ASC
+LIMIT 3;</code></pre>
+        </div>
+
+        <div class="callout callout-info">
+          <div class="callout-title">SQL の書く順番（固定ルール）</div>
+          <p>
+            SELECT 文の句は次の順番で書く決まりになっています。順番を入れ替えると文法エラーになります。
+          </p>
+          <p style="font-family:monospace; font-weight:700; margin-bottom:0;">
+            SELECT 列 → FROM テーブル → WHERE 条件 → GROUP BY 集約 → ORDER BY 並び替え → LIMIT 件数
+          </p>
+        </div>
+
+        <!-- 5. 基本の集計 COUNT / GROUP BY -->
+        <h2 id="aggregate">5. ちょっと便利な基本集計（COUNT / GROUP BY）</h2>
+        <p>
+          「全体で何件あるか」「会員ごとに何冊借りているか」を知りたいときは <code>COUNT(*)</code> と <code>GROUP BY</code> を使います。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>SQL（COUNT と GROUP BY）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-sql">-- 現在貸出中（未返却）の本は全部で何冊あるか？
+SELECT COUNT(*) AS active_loan_count
+FROM loans
+WHERE returned_at IS NULL;
+
+-- カテゴリごとの蔵書数を数える
+SELECT category, COUNT(*) AS book_count
+FROM books
+GROUP BY category
+ORDER BY book_count DESC;</code></pre>
+        </div>
+
+        <div class="callout callout-pg">
+          <div class="callout-title">PostgreSQL との違いメモ：文字列の大文字・小文字と LIKE</div>
+          <p>
+            MySQL のデフォルト照合順序では <code>WHERE email = 'SATO@EXAMPLE.COM'</code> や <code>LIKE '%sql%'</code> が大文字・小文字を区別しませんが、<strong>PostgreSQL は厳密に区別します</strong>。PostgreSQL で大文字・小文字を無視した部分一致検索をしたいときは <code>ILIKE</code> を使います。
+          </p>
+        </div>
+
+        <!-- 6. 演習＆クイズ -->
+        <h2 id="practice">6. 理解度チェック＆ハンズオン演習</h2>
+
+        <div class="quiz-box" data-explain="SQL で書く順番は SELECT → FROM → WHERE → ORDER BY → LIMIT です。ORDER BY は WHERE の後ろに書きます。">
+          <div class="quiz-q">Q1. 「未返却の貸出を、返却期限が早い順に3件だけ取る」SQLとして正しいのはどれ？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>SELECT * FROM loans ORDER BY due_date ASC WHERE returned_at IS NULL LIMIT 3;</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">B. <code>SELECT * FROM loans WHERE returned_at = NULL ORDER BY due_date ASC LIMIT 3;</code></button>
+            <button class="quiz-opt" type="button" data-correct="true">C. <code>SELECT * FROM loans WHERE returned_at IS NULL ORDER BY due_date ASC LIMIT 3;</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">D. <code>SELECT * FROM loans WHERE returned_at IS NULL ORDER BY due_date DESC LIMIT 3;</code></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">ハンズオン演習：DBeaver で2つのクエリを書いて実行しよう</span>
+            <span class="pill pill-accent">実践</span>
+          </div>
+          <ol>
+            <li><strong>問題A</strong>：<code>members</code> テーブルから、<code>plan</code> が <code>'premium'</code> の会員の <code>id</code>, <code>name</code>, <code>email</code> を取得してください。</li>
+            <li><strong>問題B</strong>：<code>loans</code> テーブルから、<strong>未返却（<code>returned_at</code> が <code>NULL</code>）かつ <code>due_date</code> が <code>'2026-12-10'</code> より前</strong>（＝期限切れ）のレコードを、<code>due_date</code> が古い順（昇順）に取得してください。</li>
+          </ol>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="ex3-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを隠す">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="ex3-ans" data-label-show="模範解答を見る" data-label-hide="模範解答を隠す">模範解答を見る</button>
+          </div>
+          <div id="ex3-hint" class="reveal-panel">
+            問題Bでは <code>WHERE returned_at IS NULL AND due_date &lt; '2026-12-10'</code> に続けて <code>ORDER BY due_date ASC</code> を書きます。
+          </div>
+          <div id="ex3-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0;">
+              <div class="code-header">
+                <span>模範解答</span>
+                <button class="copy-btn" type="button">コピー</button>
+              </div>
+              <pre><code class="lang-sql">-- 問題A（2件ヒット：鈴木 花子、田中 美咲）
+SELECT id, name, email
+FROM members
+WHERE plan = 'premium';
+
+-- 問題B（2件ヒット：2026-12-06、2026-12-09 の順）
+SELECT id, member_id, book_id, due_date
+FROM loans
+WHERE returned_at IS NULL
+  AND due_date &lt; '2026-12-10'
+ORDER BY due_date ASC;</code></pre>
+            </div>
+          </div>
+        </div>
+
+        <!-- Chapter Footer -->
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第3章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch02-ddl-setup.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第2章：テーブル作成（DDL）と実習DBの構築</span>
+          </a>
+          <a class="nav-next" href="./ch04-crud-write.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第4章：INSERT・UPDATE・DELETE</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

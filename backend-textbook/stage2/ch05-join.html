@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第5章：テーブル結合（JOIN）｜バックエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-chapter-id="s2-ch05">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 2</span>
+        <span>バックエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル</div>
+        <ul class="nav-list">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第2段階：SQL・DBの基礎</div>
+        <ul id="stage2-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-primary">第2段階</span>
+            <span class="pill">第5章 / 全7章</span>
+            <span class="pill">目安：35分</span>
+          </div>
+          <h1>第5章：複数テーブルの結合（INNER JOIN / LEFT JOIN）</h1>
+          <p class="lead">
+            RDB ではデータを複数のテーブルに分けて保存し、取り出すときに <code>JOIN</code> でくっつけます。多くの初学者がつまずく <code>INNER JOIN</code> と <code>LEFT JOIN</code> の違いを、インタラクティブ図解で直感的に理解しましょう。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li>親テーブルと子テーブルを <code>ON 外部キー = 主キー</code> で結合する仕組みを説明できる</li>
+            <li><code>INNER JOIN</code> と <code>LEFT JOIN</code> の結果の違い（一致しない行が消えるか・<code>NULL</code> で残るか）を説明できる</li>
+            <li>3つのテーブル（<code>loans</code>・<code>members</code>・<code>books</code>）を結合し、<code>WHERE</code> や <code>ORDER BY</code> と組み合わせたクエリを書ける</li>
+          </ul>
+        </div>
+
+        <!-- 1. なぜ JOIN が必要なのか -->
+        <h2 id="why-join">1. なぜ JOIN が必要なのか？</h2>
+        <p>
+          <code>loans</code> テーブルだけを見ると、次のように <code>member_id = 1</code>、<code>book_id = 2</code> という番号しか入っていません。
+          画面に「<strong>佐藤 健太</strong>さんが『<strong>SQL実践トレーニング</strong>』を借りている」と表示するには、<code>loans</code> を起点に <code>members</code>（名前）と <code>books</code>（書籍タイトル）を合体させる必要があります。これが <strong><code>JOIN</code>（テーブル結合）</strong> です。
+        </p>
+
+        <!-- 2. インタラクティブ JOIN シミュレーター -->
+        <h2 id="join-simulator">2. インタラクティブ図解：INNER JOIN と LEFT JOIN の違い</h2>
+        <p>
+          下のボタンを押して、結合方式によって<strong>どの行が残り、どの行が消える（または <code>NULL</code> になる）か</strong>を視覚的に確認してみましょう。注目ポイントは「一度も本を借りていない会員（id=5 伊藤 大輔）」の動きです！
+        </p>
+
+        <div class="sim-box" id="join-sim">
+          <div class="sim-tabs">
+            <button class="sim-tab active" type="button" data-join-mode="inner">INNER JOIN（両方に一致）</button>
+            <button class="sim-tab" type="button" data-join-mode="left">LEFT JOIN（左側を全件残す）</button>
+            <button class="sim-tab" type="button" data-join-mode="left-null">LEFT JOIN + IS NULL（未利用会員を抽出）</button>
+          </div>
+
+          <p id="sim-desc" style="margin-bottom:14px; font-weight:600;"></p>
+
+          <div class="grid-2" style="margin-top:0;">
+            <div>
+              <h4 style="margin-bottom:6px;">左テーブル：<code>members m</code>（一部抜粋）</h4>
+              <div class="table-wrap" style="margin:0;">
+                <table>
+                  <thead>
+                    <tr><th>m.id (PK)</th><th>m.name</th></tr>
+                  </thead>
+                  <tbody id="sim-left-body"></tbody>
+                </table>
+              </div>
+            </div>
+            <div>
+              <h4 style="margin-bottom:6px;">右テーブル：<code>loans l</code>（一部抜粋）</h4>
+              <div class="table-wrap" style="margin:0;">
+                <table>
+                  <thead>
+                    <tr><th>l.id</th><th>l.member_id (FK)</th><th>l.due_date</th></tr>
+                  </thead>
+                  <tbody id="sim-right-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <h4 style="margin:18px 0 6px;">実行される SQL</h4>
+          <div class="code-block" style="margin:0 0 16px;">
+            <div class="code-header">
+              <span id="sim-sql-label">INNER JOIN</span>
+              <button class="copy-btn" type="button">コピー</button>
+            </div>
+            <pre><code id="sim-sql-code"></code></pre>
+          </div>
+
+          <h4 style="margin:0 0 6px;">結合結果（返ってくる表）</h4>
+          <div class="table-wrap" style="margin:0;">
+            <table>
+              <thead>
+                <tr><th>m.id</th><th>m.name</th><th>l.id</th><th>l.due_date</th></tr>
+              </thead>
+              <tbody id="sim-result-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 3. INNER JOIN の基本構文 -->
+        <h2 id="inner-join">3. INNER JOIN の書き方とテーブルエイリアス</h2>
+        <p>
+          もっともよく使うのが <strong><code>INNER JOIN</code>（内部結合）</strong> です。「両方のテーブルでキーが一致する行だけ」をくっつけます。
+        </p>
+        <p>
+          また、複数テーブルを繋ぐとどちらのテーブルにも <code>id</code> や <code>created_at</code> があるため、<code>loans AS l</code>（<code>AS</code> は省略して <code>loans l</code> と書くことが多い）のように<strong>短い別名（テーブルエイリアス）</strong>を付けて <code>l.id</code>・<code>m.name</code> と区別します。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>SQL（2テーブルの INNER JOIN）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-sql">USE library_practice;
+
+-- 貸出(loans) と 会員(members) を結合し、誰がいつまで借りているかを表示
+SELECT
+  l.id AS loan_id,
+  m.name AS member_name,
+  l.loaned_date,
+  l.due_date,
+  l.returned_at
+FROM loans l
+INNER JOIN members m ON l.member_id = m.id
+ORDER BY l.due_date ASC;</code></pre>
+        </div>
+
+        <div class="callout callout-warn">
+          <div class="callout-title">よくあるエラー：<code>Column 'id' in field list is ambiguous</code></div>
+          <p>
+            <code>SELECT id FROM loans l INNER JOIN members m ...</code> のように、どちらにも存在する <code>id</code> をテーブル名なしで書くと「どっちの <code>id</code> か曖昧です（ambiguous）」というエラーになります。JOIN を使うときは必ず <strong><code>l.id</code>・<code>m.name</code> のようにエイリアスを付ける</strong>クセをつけましょう。
+          </p>
+        </div>
+
+        <!-- 4. LEFT JOIN の使いどころ -->
+        <h2 id="left-join">4. LEFT JOIN（左外部結合）の使いどころ</h2>
+        <p>
+          「<code>FROM</code> に書いた左側のテーブルは<strong>1件も落とさず残したい</strong>。右側に対応するデータがあればくっつけ、なければ <code>NULL</code> にしてほしい」というときに <strong><code>LEFT JOIN</code></strong> を使います。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>SQL（LEFT JOIN の実用例2つ）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-sql">-- 例1：全会員の「累計貸出回数」を一覧にする（0回の伊藤さんも落とさず表示！）
+-- ※ COUNT(*) ではなく COUNT(l.id) にするのが超重要（NULL は数えないため 0 になる）
+SELECT
+  m.id,
+  m.name,
+  COUNT(l.id) AS loan_count
+FROM members m
+LEFT JOIN loans l ON m.id = l.member_id
+GROUP BY m.id, m.name
+ORDER BY m.id ASC;
+
+-- 例2：まだ一度も貸出されたことがない本（books）を探す
+SELECT
+  b.id,
+  b.title,
+  b.category
+FROM books b
+LEFT JOIN loans l ON b.id = l.book_id
+WHERE l.id IS NULL;</code></pre>
+        </div>
+
+        <div class="callout callout-tip">
+          <div class="callout-title">豆知識：<code>COUNT(*)</code> と <code>COUNT(l.id)</code> の違い</div>
+          <p>
+            <code>LEFT JOIN</code> で伊藤さんの行が1行（<code>l.id = NULL</code>）で残ったとき、<code>COUNT(*)</code> は「行数そのもの」を数えるため誤って <code>1</code> になってしまいます。<code>COUNT(l.id)</code> は <strong><code>NULL</code> を除外して数える</strong>ため、正しく <code>0</code> を返します！
+          </p>
+        </div>
+
+        <!-- 5. 3テーブル結合 -->
+        <h2 id="three-tables">5. 実務で超よく書く「3テーブル結合」</h2>
+        <p>
+          <code>JOIN</code> は何度でも続けて書けます。図書館アプリの「貸出一覧画面」をそのまま再現するクエリを見てみましょう。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>SQL（loans + members + books の3テーブル結合）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-sql">-- 現在貸出中（未返却）の一覧を「会員名・書籍タイトル・返却期限」で期限が近い順に取得
+SELECT
+  l.id AS loan_id,
+  m.name AS member_name,
+  b.title AS book_title,
+  b.category,
+  l.due_date
+FROM loans l
+INNER JOIN members m ON l.member_id = m.id
+INNER JOIN books b ON l.book_id = b.id
+WHERE l.returned_at IS NULL
+ORDER BY l.due_date ASC;</code></pre>
+        </div>
+
+        <div class="callout callout-info">
+          <div class="callout-title">自分のアプリ（ログイン機能つき）ではどう活きる？</div>
+          <p>
+            第3段階で「ログイン中のユーザー（例：<code>member_id = 2</code>）のデータだけ表示する」APIを作るときも、この <code>JOIN</code>＋<code>WHERE l.member_id = 2</code>＋<code>ORDER BY l.due_date ASC</code> の形がそのまま土台になります。
+          </p>
+        </div>
+
+        <!-- 6. クイズ＆演習 -->
+        <h2 id="practice">6. 理解度チェック＆ハンズオン演習</h2>
+
+        <div class="quiz-box" data-explain="LEFT JOIN は左側（FROM members）の全行を残し、右側に一致する行がない場合は右側のカラムを NULL にして返します。">
+          <div class="quiz-q">Q1. 貸出履歴が0件の会員も含めて「全会員と、その貸出情報（なければNULL）」を取得したい場合、どれを使う？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>FROM members m INNER JOIN loans l ON m.id = l.member_id</code></button>
+            <button class="quiz-opt" type="button" data-correct="true">B. <code>FROM members m LEFT JOIN loans l ON m.id = l.member_id</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>FROM loans l LEFT JOIN members m ON l.member_id = m.id</code></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">ハンズオン演習：鈴木 花子さんの貸出履歴を一覧表示しよう</span>
+            <span class="pill pill-accent">実践</span>
+          </div>
+          <p>
+            会員のメールアドレスが <code>'suzuki@example.com'</code> の人について、<strong>「書籍タイトル（<code>title</code>）」「貸出日（<code>loaned_date</code>）」「返却期限（<code>due_date</code>）」「返却日（<code>returned_at</code>）」</strong>を、<code>loaned_date</code> が新しい順（降順）に表示する SQL を書いて DBeaver で実行してください。
+          </p>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="ex5-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを隠す">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="ex5-ans" data-label-show="模範解答を見る" data-label-hide="模範解答を隠す">模範解答を見る</button>
+          </div>
+          <div id="ex5-hint" class="reveal-panel">
+            <code>loans l</code> に <code>members m</code> と <code>books b</code> を <code>INNER JOIN</code> し、<code>WHERE m.email = 'suzuki@example.com'</code> と <code>ORDER BY l.loaned_date DESC</code> を付けます。
+          </div>
+          <div id="ex5-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0;">
+              <div class="code-header">
+                <span>模範解答（3件ヒット）</span>
+                <button class="copy-btn" type="button">コピー</button>
+              </div>
+              <pre><code class="lang-sql">SELECT
+  b.title,
+  l.loaned_date,
+  l.due_date,
+  l.returned_at
+FROM loans l
+INNER JOIN members m ON l.member_id = m.id
+INNER JOIN books b ON l.book_id = b.id
+WHERE m.email = 'suzuki@example.com'
+ORDER BY l.loaned_date DESC;</code></pre>
+            </div>
+          </div>
+        </div>
+
+        <!-- Chapter Footer -->
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第5章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch04-crud-write.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第4章：INSERT・UPDATE・DELETE</span>
+          </a>
+          <a class="nav-next" href="./ch06-table-design.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第6章：テーブル設計・正規化・ER図</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+  <script>
+    (function () {
+      const members = [
+        { id: 1, name: "佐藤 健太" },
+        { id: 2, name: "鈴木 花子" },
+        { id: 5, name: "伊藤 大輔（貸出なし）" }
+      ];
+      const loans = [
+        { id: 1, member_id: 1, due_date: "2026-12-04" },
+        { id: 2, member_id: 1, due_date: "2026-12-15" },
+        { id: 3, member_id: 2, due_date: "2026-12-09" }
+      ];
+
+      const configs = {
+        inner: {
+          label: "INNER JOIN",
+          desc: "両方のテーブルで id = member_id が一致した行だけが残ります。貸出がない「伊藤 大輔 (id=5)」は結果に含まれません。",
+          sql: `SELECT m.id, m.name, l.id AS loan_id, l.due_date\nFROM members m\nINNER JOIN loans l ON m.id = l.member_id;`,
+          leftClass: (m) => (m.id === 5 ? "hl-excluded" : "hl-match"),
+          rightClass: () => "hl-match",
+          rows: [
+            { mid: 1, mname: "佐藤 健太", lid: 1, due: "2026-12-04", cls: "hl-match" },
+            { mid: 1, mname: "佐藤 健太", lid: 2, due: "2026-12-15", cls: "hl-match" },
+            { mid: 2, mname: "鈴木 花子", lid: 3, due: "2026-12-09", cls: "hl-match" }
+          ]
+        },
+        left: {
+          label: "LEFT JOIN",
+          desc: "左テーブル（members）を全件残します。「伊藤 大輔 (id=5)」は右テーブルに一致がないため、右側が NULL で表示されます。",
+          sql: `SELECT m.id, m.name, l.id AS loan_id, l.due_date\nFROM members m\nLEFT JOIN loans l ON m.id = l.member_id;`,
+          leftClass: (m) => (m.id === 5 ? "hl-null" : "hl-match"),
+          rightClass: () => "hl-match",
+          rows: [
+            { mid: 1, mname: "佐藤 健太", lid: 1, due: "2026-12-04", cls: "hl-match" },
+            { mid: 1, mname: "佐藤 健太", lid: 2, due: "2026-12-15", cls: "hl-match" },
+            { mid: 2, mname: "鈴木 花子", lid: 3, due: "2026-12-09", cls: "hl-match" },
+            { mid: 5, mname: "伊藤 大輔（貸出なし）", lid: null, due: null, cls: "hl-null" }
+          ]
+        },
+        "left-null": {
+          label: "LEFT JOIN + WHERE l.id IS NULL",
+          desc: "LEFT JOIN で NULL になった行だけを取り出すことで、「まだ1回も本を借りていない会員」だけをピンポイント抽出できます！",
+          sql: `SELECT m.id, m.name, l.id AS loan_id, l.due_date\nFROM members m\nLEFT JOIN loans l ON m.id = l.member_id\nWHERE l.id IS NULL;`,
+          leftClass: (m) => (m.id === 5 ? "hl-null" : "hl-excluded"),
+          rightClass: () => "hl-excluded",
+          rows: [
+            { mid: 5, mname: "伊藤 大輔（貸出なし）", lid: null, due: null, cls: "hl-null" }
+          ]
+        }
+      };
+
+      const leftBody = document.getElementById("sim-left-body");
+      const rightBody = document.getElementById("sim-right-body");
+      const resultBody = document.getElementById("sim-result-body");
+      const descEl = document.getElementById("sim-desc");
+      const sqlLabel = document.getElementById("sim-sql-label");
+      const sqlCode = document.getElementById("sim-sql-code");
+      const tabs = document.querySelectorAll("[data-join-mode]");
+
+      function render(mode) {
+        const cfg = configs[mode];
+        tabs.forEach((t) => t.classList.toggle("active", t.dataset.joinMode === mode));
+        descEl.textContent = cfg.desc;
+        sqlLabel.textContent = cfg.label;
+        sqlCode.textContent = cfg.sql;
+
+        leftBody.innerHTML = members
+          .map((m) => `<tr class="${cfg.leftClass(m)}"><td>${m.id}</td><td>${m.name}</td></tr>`)
+          .join("");
+        rightBody.innerHTML = loans
+          .map((l) => `<tr class="${cfg.rightClass(l)}"><td>${l.id}</td><td>${l.member_id}</td><td>${l.due_date}</td></tr>`)
+          .join("");
+        resultBody.innerHTML = cfg.rows
+          .map(
+            (r) => `<tr class="${r.cls}">
+              <td>${r.mid}</td>
+              <td>${r.mname}</td>
+              <td>${r.lid === null ? '<span class="null-badge">NULL</span>' : r.lid}</td>
+              <td>${r.due === null ? '<span class="null-badge">NULL</span>' : r.due}</td>
+            </tr>`
+          )
+          .join("");
+      }
+
+      tabs.forEach((btn) => {
+        btn.addEventListener("click", () => render(btn.dataset.joinMode));
+      });
+      render("inner");
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第1章：RDBの基本概念・データ型・キーと制約｜バックエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-chapter-id="s2-ch01">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 2</span>
+        <span>バックエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル</div>
+        <ul class="nav-list">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第2段階：SQL・DBの基礎</div>
+        <ul id="stage2-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-primary">第2段階</span>
+            <span class="pill">第1章 / 全7章</span>
+            <span class="pill">目安：25分</span>
+          </div>
+          <h1>第1章：RDBの基本概念・データ型・キーと制約</h1>
+          <p class="lead">
+            「なぜ配列やJSONファイルではなくデータベースを使うのか？」から出発し、テーブル・カラム・レコード・NULL・データ型・主キー・外部キー・制約といった RDB の土台を確実に身につけます。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li>RDB（リレーショナルデータベース）を使う理由を自分の言葉で説明できる</li>
+            <li>テーブル・カラム・レコード・<code>NULL</code> の意味を正しく区別できる</li>
+            <li>代表的なデータ型（整数・文字列・日付・日時）の使い分けができる</li>
+            <li><strong>主キー（Primary Key）</strong>・<strong>外部キー（Foreign Key）</strong>・制約（<code>NOT NULL</code> / <code>UNIQUE</code> / <code>DEFAULT</code>）の役割を理解できる</li>
+          </ul>
+        </div>
+
+        <!-- 1. なぜRDBを使うのか -->
+        <h2 id="why-rdb">1. なぜデータベース（RDB）を使うのか？</h2>
+        <p>
+          第1段階では、Express サーバーの中の配列や <code>data.json</code> のようなファイルにデータを保存しました。小さな学習用なら動きますが、実際の Web アプリでは次の問題が起きます。
+        </p>
+
+        <div class="grid-2">
+          <div class="card">
+            <h4>配列（メモリ保存）の限界</h4>
+            <ul>
+              <li>サーバーを再起動・デプロイした瞬間に<strong>データが全消去</strong>される</li>
+              <li>メモリ容量を超える大量のデータを保持できない</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h4>JSON ファイル保存の限界</h4>
+            <ul>
+              <li>2人のユーザーが同時に書き込むと、<strong>ファイルが壊れたり片方の更新が消えたり</strong>する</li>
+              <li>「期限が近い上位10件だけ取得」でも毎回ファイル全件を読み込む必要がある</li>
+              <li>「メールアドレスの重複を禁止する」などの整合性チェックを毎回手書きする必要がある</li>
+            </ul>
+          </div>
+        </div>
+
+        <p>
+          こうした問題をすべて解決してくれる専用ソフトウェアが <strong>RDBMS（リレーショナルデータベース管理システム）</strong> です。MySQL や PostgreSQL、SQLite などがこれに当たります。
+        </p>
+
+        <div class="callout callout-info">
+          <div class="callout-title">RDB が自動で守ってくれる4つの強み</div>
+          <ul>
+            <li><strong>永続化</strong>：サーバーを再起動してもデータが安全にディスクへ残る</li>
+            <li><strong>高速な検索・並び替え</strong>：数百万件あっても条件絞り込み・並び替えが一瞬で終わる</li>
+            <li><strong>同時アクセス制御</strong>：複数ユーザーが同時に読み書きしてもデータが壊れない（トランザクション）</li>
+            <li><strong>整合性（データ品質）の保証</strong>：「存在しない会員IDの貸出」や「メール重複」を DB 側で弾いてくれる</li>
+          </ul>
+        </div>
+
+        <!-- 2. RDBの用語 -->
+        <h2 id="terminology">2. テーブル・カラム・レコード・NULL</h2>
+        <p>
+          RDB は、データを Excel の表のような「行と列の2次元表」として整理します。この教材では一貫して<strong>「街の図書館・貸出管理システム」</strong>を題材にします。
+        </p>
+
+        <div class="diagram-box">
+          <svg viewBox="0 0 760 250" width="100%" style="max-width:740px; height:auto;" aria-label="テーブルの構造図">
+            <rect x="20" y="55" width="720" height="175" rx="10" fill="none" stroke="#2563eb" stroke-width="2"/>
+            <text x="30" y="38" fill="#2563eb" font-size="16" font-weight="700">テーブル（Table）：members（会員の一覧表）</text>
+
+            <!-- Header row -->
+            <rect x="22" y="57" width="716" height="40" rx="8" fill="#dbeafe"/>
+            <text x="55" y="82" fill="#1e3a8a" font-size="14" font-weight="700">id (PK)</text>
+            <text x="175" y="82" fill="#1e3a8a" font-size="14" font-weight="700">name</text>
+            <text x="330" y="82" fill="#1e3a8a" font-size="14" font-weight="700">email</text>
+            <text x="565" y="82" fill="#1e3a8a" font-size="14" font-weight="700">plan</text>
+
+            <!-- Column highlight -->
+            <rect x="155" y="57" width="145" height="171" fill="rgba(13,148,136,0.12)" stroke="#0d9488" stroke-width="2" stroke-dasharray="5,3"/>
+            <text x="163" y="246" fill="#0d9488" font-size="13" font-weight="700">↑ カラム（列 / Column）</text>
+
+            <!-- Row 1 -->
+            <line x1="20" y1="140" x2="740" y2="140" stroke="#cbd5e1" stroke-width="1"/>
+            <text x="65" y="124" fill="currentColor" font-size="14">1</text>
+            <text x="175" y="124" fill="currentColor" font-size="14">佐藤 健太</text>
+            <text x="330" y="124" fill="currentColor" font-size="14">sato@example.com</text>
+            <text x="565" y="124" fill="currentColor" font-size="14">standard</text>
+
+            <!-- Row 2 highlighted -->
+            <rect x="22" y="141" width="716" height="42" fill="rgba(217,119,6,0.13)" stroke="#d97706" stroke-width="2"/>
+            <text x="65" y="167" fill="currentColor" font-size="14">2</text>
+            <text x="175" y="167" fill="currentColor" font-size="14">鈴木 花子</text>
+            <text x="330" y="167" fill="currentColor" font-size="14">suzuki@example.com</text>
+            <text x="565" y="167" fill="currentColor" font-size="14">premium</text>
+            <text x="505" y="246" fill="#d97706" font-size="13" font-weight="700">↑ レコード（行 / Row）＝1件のデータ</text>
+
+            <!-- Row 3 -->
+            <line x1="20" y1="184" x2="740" y2="184" stroke="#cbd5e1" stroke-width="1"/>
+            <text x="65" y="210" fill="currentColor" font-size="14">3</text>
+            <text x="175" y="210" fill="currentColor" font-size="14">高橋 翔太</text>
+            <text x="330" y="210" fill="currentColor" font-size="14">takahashi@example.com</text>
+            <text x="565" y="210" fill="currentColor" font-size="14">standard</text>
+          </svg>
+          <div class="diagram-caption">テーブルは「データの種類ごと」に作り、縦の列をカラム、横の1件分をレコードと呼びます。</div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>用語</th>
+                <th>英語</th>
+                <th>意味（イメージ）</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>データベース</strong></td>
+                <td>Database / Schema</td>
+                <td>アプリ単位の入れ物。中に複数のテーブルが入る（例：<code>library_practice</code>）</td>
+              </tr>
+              <tr>
+                <td><strong>テーブル</strong></td>
+                <td>Table</td>
+                <td>データの種類ごとの表（例：<code>members</code>, <code>books</code>, <code>loans</code>）</td>
+              </tr>
+              <tr>
+                <td><strong>カラム（列）</strong></td>
+                <td>Column</td>
+                <td>データの項目（例：<code>name</code>, <code>email</code>, <code>due_date</code>）。必ず1つのデータ型を持つ</td>
+              </tr>
+              <tr>
+                <td><strong>レコード（行）</strong></td>
+                <td>Record / Row</td>
+                <td>1件分のデータ（例：会員1人分、貸出1件分）</td>
+              </tr>
+              <tr>
+                <td><strong>NULL（ヌル）</strong></td>
+                <td>NULL</td>
+                <td><strong>「値がまだ存在しない・不明」</strong>を表す特別な状態</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout callout-warn">
+          <div class="callout-title">初心者が必ず押さえるべきポイント：NULL は 0 や空文字 '' ではない！</div>
+          <p>
+            たとえば図書館の貸出テーブルの <code>returned_at</code>（返却日）を考えてみましょう。
+          </p>
+          <ul>
+            <li>まだ本を返していない状態 → <code>NULL</code>（「返却日という値がまだない」）</li>
+            <li>数値の <code>0</code> や空文字 <code>''</code> は「0という値」「0文字という値」が入っている状態であり、<code>NULL</code> とは完全に別物です。</li>
+          </ul>
+          <p>
+            この違いは第3章の <code>WHERE returned_at IS NULL</code> で非常に重要になります。
+          </p>
+        </div>
+
+        <!-- 3. データ型 -->
+        <h2 id="data-types">3. よく使うデータ型（MySQL ＆ PostgreSQL 対応表）</h2>
+        <p>
+          Excel のセルは文字でも数字でも自由に書けてしまいますが、RDB では<strong>カラムごとに「入れてよいデータの種類（データ型）」を厳密に決めます</strong>。これにより、「日付の列にうっかり 'あいうえお' が入る」といったバグを未然に防ぎ、日付順の正しい並び替えができるようになります。
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>用途</th>
+                <th>MySQL の型</th>
+                <th>PostgreSQL の型</th>
+                <th>使用例とポイント</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>整数（ID・年・個数）</td>
+                <td><code>INT</code> / <code>BIGINT</code></td>
+                <td><code>INTEGER</code> / <code>BIGINT</code></td>
+                <td>ID や数量。迷ったら <code>INT</code>（超大規模なら <code>BIGINT</code>）</td>
+              </tr>
+              <tr>
+                <td>自動採番 ID</td>
+                <td><code>INT AUTO_INCREMENT</code></td>
+                <td><code>SERIAL</code> または<br><code>INT GENERATED ALWAYS AS IDENTITY</code></td>
+                <td>新規登録のたびに 1, 2, 3... と自動で連番が振られる</td>
+              </tr>
+              <tr>
+                <td>短い文字列</td>
+                <td><code>VARCHAR(n)</code></td>
+                <td><code>VARCHAR(n)</code></td>
+                <td>名前 <code>VARCHAR(100)</code>、メール <code>VARCHAR(255)</code>。最大文字数 <code>n</code> を指定</td>
+              </tr>
+              <tr>
+                <td>長文文字列</td>
+                <td><code>TEXT</code></td>
+                <td><code>TEXT</code></td>
+                <td>メモ欄・記事本文など文字数が読みにくい長文</td>
+              </tr>
+              <tr>
+                <td>日付（年月日のみ）</td>
+                <td><code>DATE</code></td>
+                <td><code>DATE</code></td>
+                <td><code>'2026-12-15'</code>。返却期限や誕生日など時刻が不要な日付に最適</td>
+              </tr>
+              <tr>
+                <td>日時（年月日時分秒）</td>
+                <td><code>TIMESTAMP</code> / <code>DATETIME</code></td>
+                <td><code>TIMESTAMP</code> / <code>TIMESTAMPTZ</code></td>
+                <td>作成日時 <code>created_at</code> など。<code>DEFAULT CURRENT_TIMESTAMP</code> と組み合わせる</td>
+              </tr>
+              <tr>
+                <td>真偽値（ON/OFF）</td>
+                <td><code>BOOLEAN</code>（内部的には <code>TINYINT(1)</code>）</td>
+                <td><code>BOOLEAN</code></td>
+                <td><code>TRUE</code> / <code>FALSE</code>。フラグ管理に使用</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout callout-pg">
+          <div class="callout-title">PostgreSQL との違いメモ：日付を文字列にしてはいけない理由</div>
+          <p>
+            MySQL でも PostgreSQL でも、日付は必ず <strong><code>DATE</code> 型</strong>（<code>'YYYY-MM-DD'</code> 形式）で保存します。もし <code>VARCHAR</code>（文字列）で <code>'2026/1/9'</code> と <code>'2026/1/10'</code> のように保存すると、文字列比較では <code>'10'</code> の方が <code>'9'</code> より前と誤判定されたり、日付計算ができなくなったりします。
+          </p>
+        </div>
+
+        <!-- 4. 主キーと外部キー -->
+        <h2 id="keys">4. 主キー（Primary Key）と外部キー（Foreign Key）</h2>
+        <p>
+          RDB の「リレーショナル（関係）」を支える最も重要な2つの仕組みが、<strong>主キー</strong>と<strong>外部キー</strong>です。
+        </p>
+
+        <h3>主キー（Primary Key / PK）</h3>
+        <p>
+          テーブルの中の<strong>「1件のレコードを絶対に1つに特定できるID」</strong>のことです。たとえば同じ名前の会員「佐藤 健太」さんが2人いても、<code>id = 1</code> と <code>id = 8</code> のように主キーで確実に区別できます。
+        </p>
+        <ul>
+          <li><strong>重複禁止（UNIQUE）</strong>：同じ値は2つ入れられない</li>
+          <li><strong>空欄禁止（NOT NULL）</strong>：必ず値が入る</li>
+          <li><strong>原則変更しない</strong>：メールアドレスなどは変更される可能性があるため、通常は意味を持たない連番の <code>id</code>（サロゲートキー）を主キーにするのが Web 開発の王道です</li>
+        </ul>
+
+        <h3>外部キー（Foreign Key / FK）</h3>
+        <p>
+          <strong>「別テーブルの主キーを参照して、テーブル同士を紐づけるカラム」</strong>です。
+        </p>
+
+        <div class="diagram-box">
+          <svg viewBox="0 0 760 220" width="100%" style="max-width:740px; height:auto;" aria-label="主キーと外部キーの関係">
+            <!-- members table -->
+            <rect x="20" y="25" width="260" height="170" rx="8" fill="none" stroke="#2563eb" stroke-width="2"/>
+            <rect x="20" y="25" width="260" height="34" rx="8" fill="#2563eb"/>
+            <text x="35" y="47" fill="#ffffff" font-size="14" font-weight="700">members（親テーブル・1側）</text>
+            <text x="35" y="84" fill="#d97706" font-size="13" font-weight="700">🔑 PK  id : 1</text>
+            <text x="150" y="84" fill="currentColor" font-size="13">佐藤 健太</text>
+            <line x1="20" y1="100" x2="280" y2="100" stroke="#cbd5e1"/>
+            <text x="35" y="126" fill="#d97706" font-size="13" font-weight="700">🔑 PK  id : 2</text>
+            <text x="150" y="126" fill="currentColor" font-size="13">鈴木 花子</text>
+            <line x1="20" y1="142" x2="280" y2="142" stroke="#cbd5e1"/>
+            <text x="35" y="168" fill="#d97706" font-size="13" font-weight="700">🔑 PK  id : 3</text>
+            <text x="150" y="168" fill="currentColor" font-size="13">高橋 翔太</text>
+
+            <!-- loans table -->
+            <rect x="410" y="25" width="330" height="170" rx="8" fill="none" stroke="#0d9488" stroke-width="2"/>
+            <rect x="410" y="25" width="330" height="34" rx="8" fill="#0d9488"/>
+            <text x="425" y="47" fill="#ffffff" font-size="14" font-weight="700">loans（子テーブル・多側）</text>
+            <text x="425" y="84" fill="currentColor" font-size="13">id: 101 |</text>
+            <text x="492" y="84" fill="#2563eb" font-size="13" font-weight="700">FK member_id: 1</text>
+            <text x="630" y="84" fill="currentColor" font-size="13">| book: 1</text>
+            <line x1="410" y1="100" x2="740" y2="100" stroke="#cbd5e1"/>
+            <text x="425" y="126" fill="currentColor" font-size="13">id: 102 |</text>
+            <text x="492" y="126" fill="#2563eb" font-size="13" font-weight="700">FK member_id: 1</text>
+            <text x="630" y="126" fill="currentColor" font-size="13">| book: 2</text>
+            <line x1="410" y1="142" x2="740" y2="142" stroke="#cbd5e1"/>
+            <text x="425" y="168" fill="currentColor" font-size="13">id: 103 |</text>
+            <text x="492" y="168" fill="#2563eb" font-size="13" font-weight="700">FK member_id: 2</text>
+            <text x="630" y="168" fill="currentColor" font-size="13">| book: 3</text>
+
+            <!-- Connecting arrows -->
+            <path d="M 280 78 C 345 78, 345 78, 410 78" fill="none" stroke="#2563eb" stroke-width="2"/>
+            <path d="M 280 78 C 345 78, 345 120, 410 120" fill="none" stroke="#2563eb" stroke-width="2"/>
+            <path d="M 280 120 C 345 120, 345 162, 410 162" fill="none" stroke="#0d9488" stroke-width="2"/>
+            <text x="315" y="45" fill="#475569" font-size="12" font-weight="700">1 対 多</text>
+          </svg>
+          <div class="diagram-caption">子テーブル（loans）の外部キー <code>member_id</code> が、親テーブル（members）の主キー <code>id</code> を指します。</div>
+        </div>
+
+        <p>
+          外部キー制約（<code>FOREIGN KEY</code>）を設定しておくと、次のような「おかしなデータ」を DB が自動でブロックしてくれます。
+        </p>
+        <ul>
+          <li><code>members</code> に存在しない <code>member_id = 999</code> の貸出レコードを登録しようとすると<strong>エラーで拒否</strong>される</li>
+          <li>まだ貸出レコードが残っている会員をうっかり削除しようとしたときの挙動をルール化できる（<code>ON DELETE RESTRICT</code>＝削除を拒否 / <code>ON DELETE CASCADE</code>＝紐づく子データも一緒に削除）</li>
+        </ul>
+
+        <!-- 5. 制約 -->
+        <h2 id="constraints">5. データを守る「制約（Constraint）」一覧</h2>
+        <p>
+          アプリ側のチェック（JavaScriptの <code>if</code> 文など）だけに頼ると、バグや直接のDB操作で不正データが入る危険があります。テーブル定義に<strong>制約</strong>を付けておけば、DB自身が最後の砦としてデータを守ってくれます。
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>制約名</th>
+                <th>意味</th>
+                <th>図書館システムでの使用例</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>PRIMARY KEY</code></td>
+                <td>主キー（重複禁止＋NULL禁止）</td>
+                <td>各テーブルの <code>id</code></td>
+              </tr>
+              <tr>
+                <td><code>FOREIGN KEY</code></td>
+                <td>別テーブルの主キーに存在する値のみ許可</td>
+                <td><code>loans.member_id</code> → <code>members.id</code></td>
+              </tr>
+              <tr>
+                <td><code>NOT NULL</code></td>
+                <td>空（NULL）を禁止する（必須項目）</td>
+                <td>会員の <code>name</code>、貸出の <code>due_date</code></td>
+              </tr>
+              <tr>
+                <td><code>UNIQUE</code></td>
+                <td>テーブル内で同じ値の重複を禁止する</td>
+                <td>会員の <code>email</code>（同じメールで二重登録を防ぐ）</td>
+              </tr>
+              <tr>
+                <td><code>DEFAULT 値</code></td>
+                <td>指定されなかったときの初期値を自動設定</td>
+                <td><code>plan DEFAULT 'standard'</code>、<code>created_at DEFAULT CURRENT_TIMESTAMP</code></td>
+              </tr>
+              <tr>
+                <td><code>CHECK (条件)</code></td>
+                <td>指定した条件を満たす値のみ許可</td>
+                <td><code>CHECK (published_year &gt;= 1900)</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- 6. 理解度チェッククイズ -->
+        <h2 id="quiz">6. 理解度チェッククイズ</h2>
+
+        <div class="quiz-box" data-explain="返却日（returned_at）のように『まだ返していないので値が存在しない』状態を表すのが NULL です。0 や空文字 '' は値が入っている扱いになります。">
+          <div class="quiz-q">Q1. 貸出テーブルで「まだ本が返却されていないこと」を表すのに最も適切な値はどれ？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. 文字列の <code>''</code>（空文字）</button>
+            <button class="quiz-opt" type="button" data-correct="false">B. <code>'0000-00-00'</code></button>
+            <button class="quiz-opt" type="button" data-correct="true">C. <code>NULL</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">D. 数値の <code>0</code></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="同じメールアドレスで二重登録されるのを防ぐには UNIQUE 制約（＋必須なので NOT NULL）を付けます。主キー（PRIMARY KEY）は変更されない連番 id にするのが基本です。">
+          <div class="quiz-q">Q2. 会員テーブルの <code>email</code> カラムに「同じメールアドレスの重複登録を禁止したい」場合、どの制約を付けるのが適切？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>FOREIGN KEY</code></button>
+            <button class="quiz-opt" type="button" data-correct="true">B. <code>UNIQUE</code>（および <code>NOT NULL</code>）</button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>DEFAULT</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">D. <code>AUTO_INCREMENT</code></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="1人の会員（1側）が複数の貸出（多側）を持つ関係では、必ず『多側（子テーブル：loans）』に外部キー member_id を置きます。">
+          <div class="quiz-q">Q3. 「1人の会員（members）が複数の貸出（loans）を持つ」1対多の関係で、外部キーはどちらのテーブルに置くべき？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>members</code> テーブルに <code>loan_id</code> を置く</button>
+            <button class="quiz-opt" type="button" data-correct="true">B. <code>loans</code> テーブルに <code>member_id</code> を置く</button>
+            <button class="quiz-opt" type="button" data-correct="false">C. 両方のテーブルにお互いの ID を置く</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <!-- Chapter Footer -->
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第1章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="../index.html">
+            <span class="nav-dir">← 戻る</span>
+            <span class="nav-title">学習ポータル（トップ）</span>
+          </a>
+          <a class="nav-next" href="./ch02-ddl-setup.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第2章：テーブル作成（DDL）と実習DBの構築</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>
