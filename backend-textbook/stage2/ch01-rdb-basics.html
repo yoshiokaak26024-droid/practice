@@ -425,6 +425,45 @@
           <div class="quiz-feedback"></div>
         </div>
 
+        <h2 id="hands-on">7. ハンズオン演習：1テーブル分の「型と制約」を自分で決めよう</h2>
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習：図書館の「本の予約（<code>reservations</code>）」テーブルの項目設計</span>
+            <span class="pill pill-accent">設計ワーク</span>
+          </div>
+          <p>
+            貸出中の本を会員が予約できる <code>reservations</code> テーブルを作るとします。紙やメモ帳に、次の5項目それぞれについて<strong>「英語のカラム名」「データ型」「キー・制約（PK / FK / NOT NULL / DEFAULT 等）」</strong>を書き出してみてください。
+          </p>
+          <ol>
+            <li>予約ID（自動で連番）</li>
+            <li>予約した会員のID（<code>members.id</code> を参照・必須）</li>
+            <li>予約された本のID（<code>books.id</code> を参照・必須）</li>
+            <li>予約の取り置き期限日（年月日のみ・必須）</li>
+            <li>予約ステータス（初期値は <code>'waiting'</code>・必須）</li>
+          </ol>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s2c1-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを閉じる">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s2c1-ans" data-label-show="解答例を見る" data-label-hide="解答を閉じる">解答例を見る</button>
+          </div>
+          <div id="s2c1-hint" class="reveal-panel">
+            外部キーは <code>member_id</code>・<code>book_id</code>（どちらも <code>INT NOT NULL</code>＋<code>FOREIGN KEY</code>）、年月日のみは <code>DATE</code>、初期値は <code>DEFAULT 'waiting'</code> を使います。
+          </div>
+          <div id="s2c1-ans" class="reveal-panel">
+            <div class="table-wrap" style="margin:0;">
+              <table>
+                <thead><tr><th>カラム名</th><th>データ型</th><th>キー / 制約</th></tr></thead>
+                <tbody>
+                  <tr><td><code>id</code></td><td><code>INT</code></td><td><code>PRIMARY KEY</code> / <code>AUTO_INCREMENT</code></td></tr>
+                  <tr><td><code>member_id</code></td><td><code>INT</code></td><td><code>NOT NULL</code> / <code>FOREIGN KEY → members(id)</code></td></tr>
+                  <tr><td><code>book_id</code></td><td><code>INT</code></td><td><code>NOT NULL</code> / <code>FOREIGN KEY → books(id)</code></td></tr>
+                  <tr><td><code>expires_date</code></td><td><code>DATE</code></td><td><code>NOT NULL</code></td></tr>
+                  <tr><td><code>status</code></td><td><code>VARCHAR(20)</code></td><td><code>NOT NULL</code> / <code>DEFAULT 'waiting'</code></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
         <!-- Chapter Footer -->
         <section class="chapter-complete-bar">
           <div>

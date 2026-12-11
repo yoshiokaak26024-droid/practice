@@ -119,7 +119,70 @@
           </table>
         </div>
 
-        <h2 id="checklist-s5">3. 第5段階 完了チェックリスト</h2>
+        <h2 id="hands-on">3. ハンズオン演習：頻出 TypeScript エラー3連発を直そう</h2>
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習：<code>any</code> を使わずに3つのコンパイルエラーを解消する</span>
+            <span class="pill pill-accent">エラー修正</span>
+          </div>
+          <p>
+            JS → TS 移行中に必ず出会う次の3つのコードは、すべてコンパイルエラーになります。それぞれどう書き直せばエラーゼロになるか考えてみてください。
+          </p>
+          <div class="code-block" style="margin:10px 0;">
+            <div class="code-header"><span>エラーが出る3つのスニペット</span></div>
+<pre><code class="lang-ts">// ① req.member は AuthMember | undefined なのでエラー！
+function getGreeting(member: { name: string } | null): string {
+  return `こんにちは、${member.name} さん`;
+}
+
+// ② fetch の JSON パース結果を型付けせずに戻り値にしている
+async function getMemberCount(): Promise&lt;number&gt; {
+  const res = await fetch("/api/stats");
+  const data = await res.json(); // unknown または any
+  return data.count;
+}
+
+// ③ Express で req.params.id (string) をそのまま number 引数へ渡している
+function findById(id: number) { /* ... */ }
+const rawId: string = "12";
+findById(rawId);</code></pre>
+          </div>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s5c4-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを閉じる">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s5c4-ans" data-label-show="模範解答を見る" data-label-hide="解答を閉じる">模範解答を見る</button>
+          </div>
+          <div id="s5c4-hint" class="reveal-panel">
+            ① は <code>if (!member)</code> による null チェック、② はレスポンス型 <code>type StatsResponse = { count: number }</code> を定義して <code>as StatsResponse</code>、③ は <code>Number(rawId)</code>＋<code>Number.isNaN</code> チェックで安全に変換します。
+          </div>
+          <div id="s5c4-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0;">
+              <div class="code-header"><span>エラーゼロの修正版</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-ts">// ① null チェックで型を絞り込む
+function getGreeting(member: { name: string } | null): string {
+  if (!member) return "ゲストさん、こんにちは";
+  return `こんにちは、${member.name} さん`;
+}
+
+// ② レスポンスの型を明示する
+type StatsResponse = { count: number };
+async function getMemberCount(): Promise&lt;number&gt; {
+  const res = await fetch("/api/stats");
+  const data = (await res.json()) as StatsResponse;
+  return data.count;
+}
+
+// ③ 数値変換＋NaN チェックしてから渡す
+function findById(id: number) { /* ... */ }
+const rawId: string = "12";
+const id = Number(rawId);
+if (!Number.isNaN(id)) {
+  findById(id);
+}</code></pre>
+            </div>
+          </div>
+        </div>
+
+        <h2 id="checklist-s5">4. 第5段階 完了チェックリスト</h2>
         <ul class="checklist">
           <li><input type="checkbox" id="s5-c1" data-check-id="s5-goal-1"><label for="s5-c1">フロントエンドの <code>.js / .jsx</code> が <code>.ts / .tsx</code> になり、型エラーなしで <code>npm run build</code> が通る</label></li>
           <li><input type="checkbox" id="s5-c2" data-check-id="s5-goal-2"><label for="s5-c2">バックエンドが TypeScript で <code>tsc</code> ビルド・起動でき、本番再デプロイ後も正常動作する</label></li>

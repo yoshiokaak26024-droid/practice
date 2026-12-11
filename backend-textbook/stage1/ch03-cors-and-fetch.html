@@ -216,6 +216,53 @@ export async function deleteBook(id) {
           <div class="quiz-feedback"></div>
         </div>
 
+        <h2 id="hands-on">5. ハンズオン演習：バグ3つ入りの <code>fetch</code> 関数を直そう</h2>
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習：うまく登録できない <code>createBook</code> のバグを3か所見つけて修正する</span>
+            <span class="pill pill-accent">デバッグ演習</span>
+          </div>
+          <p>
+            次のフロントエンド関数は、実行しても Express 側で正しくデータを受け取れなかったり、400 エラーを見落としたりします。<strong>バグが3か所</strong>あるので、自分のメモに正しいコードを書き直してみてください。
+          </p>
+          <div class="code-block" style="margin:10px 0;">
+            <div class="code-header"><span>バグ入りコード（3か所ミスあり）</span></div>
+<pre><code class="lang-js">export async function createBook(title, dueDate) {
+  const res = await fetch("http://localhost:3000/api/books", {
+    method: "POST",
+    body: { title, dueDate },
+  });
+  return res.json();
+}</code></pre>
+          </div>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s1c3-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを閉じる">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s1c3-ans" data-label-show="模範解答と解説を見る" data-label-hide="解答を閉じる">模範解答と解説を見る</button>
+          </div>
+          <div id="s1c3-hint" class="reveal-panel">
+            ① <code>headers</code> が抜けている、② <code>body</code> がオブジェクトのまま文字列化されていない、③ <code>res.ok</code> をチェックしていない、の3点を確認しましょう。
+          </div>
+          <div id="s1c3-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0 0 10px;">
+              <div class="code-header"><span>修正後の正しいコード</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">export async function createBook(title, dueDate) {
+  const res = await fetch("http://localhost:3000/api/books", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" }, // ① ヘッダー追加
+    body: JSON.stringify({ title, dueDate }),        // ② JSON文字列化
+  });
+
+  if (!res.ok) {                                     // ③ 4xx/5xx を検知
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || `登録失敗 (${res.status})`);
+  }
+  return res.json();
+}</code></pre>
+            </div>
+            <p style="margin:0; font-size:0.9rem;">※さらに実機確認するなら、Node.js（v18+）のターミナルから <code>node</code> で直接 <code>fetch</code> を実行して動作検証もできます。</p>
+          </div>
+        </div>
+
         <section class="chapter-complete-bar">
           <div>
             <strong>第1段階・第3章 完了チェック</strong>

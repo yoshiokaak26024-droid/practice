@@ -142,6 +142,44 @@ app.listen(PORT, () => {
           <div class="quiz-feedback"></div>
         </div>
 
+        <h2 id="hands-on">5. ハンズオン演習：環境変数の仕分け＆本番用 Cookie 設定を書いてみよう</h2>
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習：5つの設定値を「フロント（Cloudflare）」と「バック（Render）」に仕分ける</span>
+            <span class="pill pill-accent">設計＆実装演習</span>
+          </div>
+          <p>
+            図書館アプリを <code>https://library-app.pages.dev</code>（フロント）と <code>https://library-api.onrender.com</code>（バック）で公開するとき、次の5つの環境変数を<strong>どちらのサービスに設定すべきか</strong>、また <strong><code>FRONTEND_URL</code> に書く正確な文字列</strong>を答えてみてください。
+          </p>
+          <ol>
+            <li><code>VITE_API_URL</code></li>
+            <li><code>DATABASE_URL</code></li>
+            <li><code>JWT_SECRET</code></li>
+            <li><code>FRONTEND_URL</code></li>
+            <li><code>NODE_ENV</code></li>
+          </ol>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s4c2-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを閉じる">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s4c2-ans" data-label-show="模範解答を見る" data-label-hide="解答を閉じる">模範解答を見る</button>
+          </div>
+          <div id="s4c2-hint" class="reveal-panel">
+            ブラウザに公開されてよいのは <code>VITE_</code> が付く API の URL だけ！秘密情報とサーバー制御用はすべてバックエンド（Render）に置きます。また CORS の origin は末尾スラッシュ <code>/</code> なしが鉄則です。
+          </div>
+          <div id="s4c2-ans" class="reveal-panel">
+            <ul>
+              <li><strong>Cloudflare Pages（フロント）</strong>：<code>VITE_API_URL</code> = <code>https://library-api.onrender.com</code>（末尾 <code>/</code> なし）</li>
+              <li><strong>Render（バックエンド）</strong>：
+                <ul>
+                  <li><code>DATABASE_URL</code> = Neon の接続文字列</li>
+                  <li><code>JWT_SECRET</code> = 本番用の長いランダム文字列</li>
+                  <li><code>FRONTEND_URL</code> = <code>https://library-app.pages.dev</code>（末尾 <code>/</code> なし！）</li>
+                  <li><code>NODE_ENV</code> = <code>production</code></li>
+                </ul>
+              </li>
+            </ul>
+          </div>
+        </div>
+
         <section class="chapter-complete-bar">
           <div>
             <strong>第4段階・第2章 完了チェック</strong>

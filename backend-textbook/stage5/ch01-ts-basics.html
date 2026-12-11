@@ -149,6 +149,56 @@ async function fetchJson&lt;T&gt;(url: string): Promise&lt;T&gt; {
           <div class="quiz-feedback"></div>
         </div>
 
+        <h2 id="hands-on">6. ハンズオン演習：JavaScript 関数を TypeScript 化しよう</h2>
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習：貸出リストから「期限切れ件数」を数える関数に型を付ける</span>
+            <span class="pill pill-accent">型付け演習</span>
+          </div>
+          <p>
+            次の JavaScript コードに、<code>any</code> を一切使わずに <strong><code>Loan</code> 型・関数の引数と戻り値の型・<code>catch (err: unknown)</code> の型ガード</strong>を追加してみてください。
+          </p>
+          <div class="code-block" style="margin:10px 0;">
+            <div class="code-header"><span>元の JavaScript コード</span></div>
+<pre><code class="lang-js">function countOverdue(loans, today) {
+  return loans.filter((loan) => loan.returnedAt === null &amp;&amp; loan.dueDate &lt; today).length;
+}
+
+function formatError(err) {
+  return err.message;
+}</code></pre>
+          </div>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s5c1-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを閉じる">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s5c1-ans" data-label-show="模範解答を見る" data-label-hide="解答を閉じる">模範解答を見る</button>
+          </div>
+          <div id="s5c1-hint" class="reveal-panel">
+            <code>loans: Loan[]</code>、<code>today: string</code>、戻り値は <code>number</code>。<code>formatError(err: unknown): string</code> の中では <code>err instanceof Error</code> で絞り込みます。
+          </div>
+          <div id="s5c1-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0;">
+              <div class="code-header"><span>模範解答（TypeScript）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-ts">type Loan = {
+  id: number;
+  bookTitle: string;
+  dueDate: string;
+  returnedAt: string | null;
+};
+
+function countOverdue(loans: Loan[], today: string): number {
+  return loans.filter((loan) => loan.returnedAt === null &amp;&amp; loan.dueDate &lt; today).length;
+}
+
+function formatError(err: unknown): string {
+  if (err instanceof Error) {
+    return err.message;
+  }
+  return "予期せぬエラーが発生しました";
+}</code></pre>
+            </div>
+          </div>
+        </div>
+
         <section class="chapter-complete-bar">
           <div>
             <strong>第5段階・第1章 完了チェック</strong>

@@ -98,7 +98,35 @@
           </table>
         </div>
 
-        <h2 id="checklist-s4">2. 第4段階 完了チェックリスト</h2>
+        <h2 id="hands-on">2. ハンズオン演習：本番障害シナリオから原因を特定しよう</h2>
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習：公開直後に起きた3つのエラーの原因と直し方を診断する</span>
+            <span class="pill pill-accent">トラブル診断</span>
+          </div>
+          <p>あなたがデプロイした直後に次の3つの現象が起きました。上の表を見ずに、それぞれ「どこ（Cloudflare / Render / コード）をどう直せばよいか」を考えてみてください。</p>
+          <ol>
+            <li><strong>現象A</strong>：Cloudflare Pages の画面からログインボタンを押したら、DevTools の Network タブでリクエスト先 URL が <code>http://localhost:3000/api/auth/login</code> になって失敗していた（Cloudflare の管理画面には <code>VITE_API_URL</code> を入力済み）。</li>
+            <li><strong>現象B</strong>：<code>POST /api/auth/login</code> は <code>200 OK</code> だったが、ページをリロードするとすぐ未ログイン状態に戻り、<code>GET /api/auth/me</code> が <code>401</code> になる。</li>
+            <li><strong>現象C</strong>：Render のデプロイログに <code>error: no pg_hba.conf entry for host ..., no encryption</code> と出て DB 接続できない。</li>
+          </ol>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s4c4-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを閉じる">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s4c4-ans" data-label-show="診断結果を見る" data-label-hide="診断結果を閉じる">診断結果を見る</button>
+          </div>
+          <div id="s4c4-hint" class="reveal-panel">
+            A は「Vite 環境変数が反映されるタイミング」、B は「別ドメイン Cookie の3条件」、C は「Neon の SSL 接続」がキーワードです。
+          </div>
+          <div id="s4c4-ans" class="reveal-panel">
+            <ul>
+              <li><strong>現象A</strong>：<code>VITE_API_URL</code> はビルド時に埋め込まれるため、環境変数を設定したあとに Cloudflare Pages で<strong>再デプロイ（Retry deployment）</strong>が必要。</li>
+              <li><strong>現象B</strong>：Express 側の <code>app.set("trust proxy", 1)</code>、Cookie の <code>sameSite: "none"</code>＋<code>secure: true</code>、またはフロント側 <code>fetch</code> の <code>credentials: "include"</code> のいずれかが抜けている。</li>
+              <li><strong>現象C</strong>：Neon は SSL 暗号化接続が必須のため、<code>backend/db.js</code> の <code>new Pool({ ..., ssl: { rejectUnauthorized: false } })</code> を有効化する。</li>
+            </ul>
+          </div>
+        </div>
+
+        <h2 id="checklist-s4">3. 第4段階 完了チェックリスト</h2>
         <ul class="checklist">
           <li><input type="checkbox" id="s4-c1" data-check-id="s4-goal-1"><label for="s4-c1"><code>https://〜.pages.dev</code>（Cloudflare Pages）からアプリが表示される</label></li>
           <li><input type="checkbox" id="s4-c2" data-check-id="s4-goal-2"><label for="s4-c2">本番環境でユーザー登録・ログイン・データ保存とリロード後の維持ができる</label></li>

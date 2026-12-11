@@ -224,6 +224,48 @@ app.listen(PORT, () => {
           <div class="quiz-feedback"></div>
         </div>
 
+        <h2 id="hands-on">6. ハンズオン演習：1件取得 API（<code>GET /api/books/:id</code>）を書いて動かそう</h2>
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習：ID 指定で本を1件取得するエンドポイントを追加＆<code>curl</code> で確認</span>
+            <span class="pill pill-accent">手を動かす</span>
+          </div>
+          <p>
+            第3節の <code>server.js</code>（配列 <code>books</code>）に、<strong><code>GET /api/books/:id</code></strong> を追加してみてください。要件は次の3つです：
+          </p>
+          <ul>
+            <li><code>req.params.id</code> を数値に変換し、数値でなければ <code>400</code> を返す</li>
+            <li>配列 <code>books</code> から一致する本を探し、見つからなければ <code>404</code> を返す</li>
+            <li>見つかったら <code>200</code> でその1件の JSON を返す</li>
+          </ul>
+          <p>書き終えたら、手元の練習用 Express サーバーで起動し、<code>curl -i http://localhost:3000/api/books/1</code> と <code>curl -i http://localhost:3000/api/books/999</code> の両方を叩いて <code>200</code> と <code>404</code> が出るか確かめましょう。</p>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s1c2-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを閉じる">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s1c2-ans" data-label-show="模範解答を見る" data-label-hide="解答を閉じる">模範解答を見る</button>
+          </div>
+          <div id="s1c2-hint" class="reveal-panel">
+            <code>const id = Number(req.params.id);</code> のあと <code>Number.isNaN(id)</code> で400チェック、次に <code>books.find((b) =&gt; b.id === id)</code> で探します。エラー時は <code>return res.status(...).json(...)</code> の <code>return</code> を忘れずに！
+          </div>
+          <div id="s1c2-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0;">
+              <div class="code-header"><span>模範解答</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">app.get("/api/books/:id", (req, res) => {
+  const id = Number(req.params.id);
+  if (Number.isNaN(id)) {
+    return res.status(400).json({ error: "ID は数値で指定してください" });
+  }
+
+  const book = books.find((b) => b.id === id);
+  if (!book) {
+    return res.status(404).json({ error: "指定された本は見つかりません" });
+  }
+
+  res.status(200).json(book);
+});</code></pre>
+            </div>
+          </div>
+        </div>
+
         <section class="chapter-complete-bar">
           <div>
             <strong>第1段階・第2章 完了チェック</strong>

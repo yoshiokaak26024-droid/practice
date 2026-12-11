@@ -141,6 +141,65 @@ app.post("/api/loans", requireAuth, async (req, res) => {
           <div class="quiz-feedback"></div>
         </div>
 
+        <h2 id="hands-on">6. ハンズオン演習：危険な API を安全なコードへ書き直そう</h2>
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習：SQLi ＋ バリデーション不備のある書籍登録 API を修正する</span>
+            <span class="pill pill-accent">セキュリティ修正</span>
+          </div>
+          <p>
+            下のコードには<strong>「SQL インジェクション」</strong>と<strong>「入力バリデーション不足（空文字・長すぎる文字列・年号チェック漏れ）」</strong>の問題があります。安全に動くコードへ書き直してみてください。
+          </p>
+          <div class="code-block" style="margin:10px 0;">
+            <div class="code-header"><span>修正前の危険なコード</span></div>
+<pre><code class="lang-js">app.post("/api/books", async (req, res) => {
+  const { title, author, publishedYear } = req.body;
+  const sql = `INSERT INTO books (title, author, category, published_year)
+               VALUES ('${title}', '${author}', '一般', ${publishedYear}) RETURNING *`;
+  const result = await pool.query(sql);
+  res.status(201).json(result.rows[0]);
+});</code></pre>
+          </div>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s3c4-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを閉じる">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s3c4-ans" data-label-show="模範解答を見る" data-label-hide="解答を閉じる">模範解答を見る</button>
+          </div>
+          <div id="s3c4-hint" class="reveal-panel">
+            ① <code>typeof title === "string"</code>・<code>trim()</code> 後の長さ（1〜200文字）・<code>publishedYear</code> が妥当な整数か検証してダメなら <code>400</code>、② <code>VALUES ($1, $2, $3, $4)</code> のプレースホルダに書き換えます。
+          </div>
+          <div id="s3c4-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0;">
+              <div class="code-header"><span>安全な修正版</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">app.post("/api/books", async (req, res) => {
+  const { title, author, publishedYear } = req.body;
+
+  if (typeof title !== "string" || title.trim().length === 0 || title.trim().length &gt; 200) {
+    return res.status(400).json({ error: "タイトルは1〜200文字で入力してください" });
+  }
+  if (typeof author !== "string" || author.trim().length === 0 || author.trim().length &gt; 100) {
+    return res.status(400).json({ error: "著者名は1〜100文字で入力してください" });
+  }
+  if (publishedYear !== undefined &amp;&amp; (!Number.isInteger(publishedYear) || publishedYear &lt; 1900 || publishedYear &gt; 2100)) {
+    return res.status(400).json({ error: "出版年は1900〜2100の整数で指定してください" });
+  }
+
+  try {
+    const result = await pool.query(
+      `INSERT INTO books (title, author, category, published_year)
+       VALUES ($1, $2, $3, $4)
+       RETURNING id, title, author, category, published_year`,
+      [title.trim(), author.trim(), "一般", publishedYear ?? null]
+    );
+    res.status(201).json(result.rows[0]);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "登録に失敗しました" });
+  }
+});</code></pre>
+            </div>
+          </div>
+        </div>
+
         <section class="chapter-complete-bar">
           <div>
             <strong>第3段階・第4章 完了チェック</strong>

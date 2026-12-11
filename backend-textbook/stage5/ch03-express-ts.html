@@ -154,6 +154,77 @@ app.get("/api/loans", requireAuth, async (req: Request, res: Response) => {
 });</code></pre>
         </div>
 
+        <h2 id="hands-on">4. ハンズオン演習：<code>POST /api/loans</code> を TypeScript 化しよう</h2>
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習：<code>Request</code>・<code>Response</code>・<code>req.member</code>・<code>pool.query&lt;T&gt;</code> に型を付ける</span>
+            <span class="pill pill-accent">書き換え演習</span>
+          </div>
+          <p>
+            次の Express（JS）ルートを、<code>any</code> を使わずに TypeScript 版へ書き換えてみてください。ポイント：① <code>req.member</code> は <code>AuthMember | undefined</code> なのでガード節が必要、② <code>req.body</code> は <code>Partial&lt;CreateLoanBody&gt;</code> として受け取って検証、③ <code>pool.query&lt;InsertedLoanRow&gt;</code> で戻り値を型付け！
+          </p>
+          <div class="code-block" style="margin:10px 0;">
+            <div class="code-header"><span>元の JavaScript ルート</span></div>
+<pre><code class="lang-js">app.post("/api/loans", requireAuth, async (req, res) => {
+  const { bookId, dueDate } = req.body;
+  if (!Number.isInteger(bookId) || typeof dueDate !== "string") {
+    return res.status(400).json({ error: "入力が不正です" });
+  }
+  const result = await pool.query(
+    "INSERT INTO loans (member_id, book_id, loaned_date, due_date) VALUES ($1, $2, CURRENT_DATE, $3) RETURNING id, book_id, due_date",
+    [req.member.id, bookId, dueDate]
+  );
+  res.status(201).json(result.rows[0]);
+});</code></pre>
+          </div>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s5c3-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを閉じる">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s5c3-ans" data-label-show="模範解答を見る" data-label-hide="解答を閉じる">模範解答を見る</button>
+          </div>
+          <div id="s5c3-hint" class="reveal-panel">
+            先頭で <code>if (!req.member) return res.status(401).json({ error: "未認証" });</code> と書くと、以降の行では <code>req.member.id</code> が確実に <code>number</code> として通ります。
+          </div>
+          <div id="s5c3-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0;">
+              <div class="code-header"><span>模範解答（TypeScript）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-ts">type CreateLoanBody = {
+  bookId?: unknown;
+  dueDate?: unknown;
+};
+
+type InsertedLoanRow = {
+  id: number;
+  book_id: number;
+  due_date: string;
+};
+
+app.post("/api/loans", requireAuth, async (req: Request, res: Response) => {
+  if (!req.member) {
+    return res.status(401).json({ error: "未認証です" });
+  }
+
+  const { bookId, dueDate } = req.body as CreateLoanBody;
+  if (typeof bookId !== "number" || !Number.isInteger(bookId) || typeof dueDate !== "string") {
+    return res.status(400).json({ error: "入力が不正です" });
+  }
+
+  try {
+    const result = await pool.query&lt;InsertedLoanRow&gt;(
+      `INSERT INTO loans (member_id, book_id, loaned_date, due_date)
+       VALUES ($1, $2, CURRENT_DATE, $3)
+       RETURNING id, book_id, due_date`,
+      [req.member.id, bookId, dueDate]
+    );
+    res.status(201).json(result.rows[0]);
+  } catch (err: unknown) {
+    console.error(err);
+    res.status(500).json({ error: "登録に失敗しました" });
+  }
+});</code></pre>
+            </div>
+          </div>
+        </div>
+
         <section class="chapter-complete-bar">
           <div>
             <strong>第5段階・第3章 完了チェック</strong>

@@ -144,6 +144,33 @@
           <div class="quiz-feedback"></div>
         </div>
 
+        <h2 id="hands-on">5. ハンズオン演習：手元で本番ビルド（<code>dist/</code>）とプレビューを体験しよう</h2>
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習：<code>npm run build</code> と <code>npm run preview</code> で本番配信ファイルを観察する</span>
+            <span class="pill pill-accent">WSL 実機確認</span>
+          </div>
+          <p>
+            手元の Vite + React プロジェクトのディレクトリ（例：<code>my-react-app/</code>）で次のコマンドを実行し、本番公開時に Cloudflare Pages へ渡される <code>dist/</code> の中身を目で確認してみましょう。
+          </p>
+          <div class="code-block" style="margin:10px 0;">
+            <div class="code-header"><span>bash（Vite + React フォルダで実行）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code>npm run build
+ls -la dist dist/assets
+npm run preview</code></pre>
+          </div>
+          <p>確認ポイント：① <code>.jsx</code> ファイルではなく <code>index-xxxxx.js</code> のような圧縮ファイルに変わっていること、② <code>dist/</code> が <code>.gitignore</code> に入っていること（<code>git status</code> に出ないこと）を確認しましょう。</p>
+          <div class="reveal-controls">
+            <button class="btn btn-primary" type="button" data-reveal-target="s4c1-ans" data-label-show="確認ポイントの解説を見る" data-label-hide="解説を閉じる">確認ポイントの解説を見る</button>
+          </div>
+          <div id="s4c1-ans" class="reveal-panel">
+            <ul>
+              <li><strong>なぜファイル名にランダム文字列（ハッシュ）が付く？</strong>：更新したのに古いキャッシュがブラウザに残るのを防ぐため、内容が変わると自動でファイル名が変わります。</li>
+              <li><strong>なぜ <code>dist/</code> は Git に上げない？</strong>：Cloudflare Pages 側がデプロイのたびに <code>npm run build</code> で自動生成するため、リポジトリを汚さないのが原則です。</li>
+            </ul>
+          </div>
+        </div>
+
         <section class="chapter-complete-bar">
           <div>
             <strong>第4段階・第1章 完了チェック</strong>

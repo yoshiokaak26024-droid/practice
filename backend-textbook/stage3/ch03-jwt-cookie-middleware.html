@@ -211,6 +211,57 @@ app.delete("/api/loans/:id", requireAuth, async (req, res) => {
           <div class="quiz-feedback"></div>
         </div>
 
+        <h2 id="hands-on">5. ハンズオン演習：認可チェックつきの「返却 API」を書こう</h2>
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習：自分の貸出レコードだけ返却済みにできる <code>PATCH /api/loans/:id/return</code></span>
+            <span class="pill pill-accent">実装演習</span>
+          </div>
+          <p>
+            <code>requireAuth</code> ミドルウェアを使い、ログイン中の会員が<strong>自分の貸出レコードだけ</strong>の <code>returned_at</code> を今日の日付（<code>CURRENT_DATE</code>）に更新できる Express ルートを書いてみてください。
+          </p>
+          <ul>
+            <li>他人の貸出 ID や存在しない ID が渡された場合は更新せず <code>404</code> を返す</li>
+            <li>すでに返却済み（<code>returned_at IS NOT NULL</code>）のレコードも更新対象から除外できるとさらに完璧！</li>
+          </ul>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s3c3-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを閉じる">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s3c3-ans" data-label-show="模範解答を見る" data-label-hide="解答を閉じる">模範解答を見る</button>
+          </div>
+          <div id="s3c3-hint" class="reveal-panel">
+            SQL の <code>WHERE</code> 句を <code>WHERE id = $1 AND member_id = $2 AND returned_at IS NULL</code> にして、<code>$2</code> には必ず <code>req.member.id</code> を渡します。
+          </div>
+          <div id="s3c3-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0;">
+              <div class="code-header"><span>模範解答</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">app.patch("/api/loans/:id/return", requireAuth, async (req, res) => {
+  const loanId = Number(req.params.id);
+  if (Number.isNaN(loanId)) {
+    return res.status(400).json({ error: "ID が不正です" });
+  }
+
+  try {
+    const result = await pool.query(
+      `UPDATE loans
+       SET returned_at = CURRENT_DATE
+       WHERE id = $1 AND member_id = $2 AND returned_at IS NULL
+       RETURNING id, book_id, due_date, returned_at`,
+      [loanId, req.member.id]
+    );
+
+    if (result.rowCount === 0) {
+      return res.status(404).json({ error: "対象の未返却貸出が見つからないか、権限がありません" });
+    }
+    res.json(result.rows[0]);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "返却処理に失敗しました" });
+  }
+});</code></pre>
+            </div>
+          </div>
+        </div>
+
         <section class="chapter-complete-bar">
           <div>
             <strong>第3段階・第3章 完了チェック</strong>

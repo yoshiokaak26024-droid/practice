@@ -278,6 +278,40 @@
           <div class="quiz-feedback"></div>
         </div>
 
+        <h2 id="hands-on">6. ハンズオン演習：HTTP 通信を観察＆REST API を設計しよう</h2>
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習①：WSL の <code>curl -i</code> で実際の HTTP レスポンスを見る</span>
+            <span class="pill pill-accent">手を動かす</span>
+          </div>
+          <p>
+            WSL のターミナルで以下のコマンドを実行し、先頭行の<strong>ステータスコード</strong>と<strong><code>content-type</code> ヘッダー</strong>、そして下の <strong>JSON ボディ</strong>を確認してみましょう。
+          </p>
+          <div class="code-block" style="margin:10px 0;">
+            <div class="code-header"><span>bash（WSL）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code>curl -i https://jsonplaceholder.typicode.com/todos/1</code></pre>
+          </div>
+          <p>
+            次に、図書館 API に新しく<strong>「本の予約（reservations）」</strong>機能を追加すると想定し、次の3操作の「HTTP メソッド」「URL」「正常時ステータスコード」をメモに書いてみてください：
+            ① 予約一覧を取得 / ② 新規予約を登録 / ③ 予約ID 7 をキャンセル（削除）
+          </p>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s1c1-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを閉じる">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s1c1-ans" data-label-show="解答例を見る" data-label-hide="解答を閉じる">解答例を見る</button>
+          </div>
+          <div id="s1c1-hint" class="reveal-panel">
+            URL は動詞を入れず複数形の名詞 <code>/api/reservations</code> を使い、操作を <code>GET / POST / DELETE</code> で表現します。新規作成成功のステータスコードは <code>201</code> です。
+          </div>
+          <div id="s1c1-ans" class="reveal-panel">
+            <ul>
+              <li>① 予約一覧を取得：<code>GET /api/reservations</code> → <code>200 OK</code></li>
+              <li>② 新規予約を登録：<code>POST /api/reservations</code> → <code>201 Created</code></li>
+              <li>③ 予約ID 7 を削除：<code>DELETE /api/reservations/7</code> → <code>200 OK</code>（または <code>204 No Content</code>）</li>
+            </ul>
+            <p style="margin:0; font-size:0.9rem;">また <code>curl -i</code> の出力先頭には <code>HTTP/2 200</code> と <code>content-type: application/json</code>、空行を挟んで JSON ボディが表示されます。</p>
+          </div>
+        </div>
+
         <section class="chapter-complete-bar">
           <div>
             <strong>第1段階・第1章 完了チェック</strong>

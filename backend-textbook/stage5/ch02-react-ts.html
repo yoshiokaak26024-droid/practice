@@ -156,6 +156,88 @@ export function LoanForm({ onAdd }: LoanFormProps) {
           <div class="quiz-feedback"></div>
         </div>
 
+        <h2 id="hands-on">5. ハンズオン演習：<code>LoanList.jsx</code> を <code>LoanList.tsx</code> に書き換えよう</h2>
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習：一覧コンポーネントに Props 型と State 型を付ける</span>
+            <span class="pill pill-accent">書き換え演習</span>
+          </div>
+          <p>
+            次の React（JS）コンポーネントを TypeScript（<code>.tsx</code>）に書き換えてみてください。<code>loans</code>（<code>Loan[]</code>）と削除コールバック <code>onDelete</code>（<code>id</code> を受け取って <code>Promise&lt;void&gt;</code> を返す）の <code>Props</code> 型、さらに削除中 ID を保持する <code>useState</code>（数値または <code>null</code>）の型を明示しましょう。
+          </p>
+          <div class="code-block" style="margin:10px 0;">
+            <div class="code-header"><span>元の LoanList.jsx</span></div>
+<pre><code class="lang-js">import { useState } from "react";
+
+export function LoanList({ loans, onDelete }) {
+  const [deletingId, setDeletingId] = useState(null);
+
+  const handleDelete = async (id) => {
+    setDeletingId(id);
+    try {
+      await onDelete(id);
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  return (
+    &lt;ul&gt;
+      {loans.map((loan) => (
+        &lt;li key={loan.id}&gt;
+          {loan.bookTitle}（期限：{loan.dueDate}）
+          &lt;button disabled={deletingId === loan.id} onClick={() => handleDelete(loan.id)}&gt;削除&lt;/button&gt;
+        &lt;/li&gt;
+      ))}
+    &lt;/ul&gt;
+  );
+}</code></pre>
+          </div>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s5c2-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを閉じる">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s5c2-ans" data-label-show="模範解答を見る" data-label-hide="解答を閉じる">模範解答を見る</button>
+          </div>
+          <div id="s5c2-hint" class="reveal-panel">
+            <code>type LoanListProps = { loans: Loan[]; onDelete: (id: number) =&gt; Promise&lt;void&gt;; };</code> と <code>useState&lt;number | null&gt;(null)</code> を使います。
+          </div>
+          <div id="s5c2-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0;">
+              <div class="code-header"><span>模範解答（LoanList.tsx）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-ts">import { useState } from "react";
+import type { Loan } from "../types/loan";
+
+type LoanListProps = {
+  loans: Loan[];
+  onDelete: (id: number) =&gt; Promise&lt;void&gt;;
+};
+
+export function LoanList({ loans, onDelete }: LoanListProps) {
+  const [deletingId, setDeletingId] = useState&lt;number | null&gt;(null);
+
+  const handleDelete = async (id: number) =&gt; {
+    setDeletingId(id);
+    try {
+      await onDelete(id);
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  return (
+    &lt;ul&gt;
+      {loans.map((loan) =&gt; (
+        &lt;li key={loan.id}&gt;
+          {loan.bookTitle}（期限：{loan.dueDate}）
+          &lt;button disabled={deletingId === loan.id} onClick={() =&gt; handleDelete(loan.id)}&gt;削除&lt;/button&gt;
+        &lt;/li&gt;
+      ))}
+    &lt;/ul&gt;
+  );
+}</code></pre>
+            </div>
+          </div>
+        </div>
+
         <section class="chapter-complete-bar">
           <div>
             <strong>第5段階・第2章 完了チェック</strong>

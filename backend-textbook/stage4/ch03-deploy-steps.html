@@ -125,6 +125,44 @@ export const pool = new Pool({
           一度 Render と Cloudflare Pages を GitHub に繋いでしまえば、以降はコードを修正して <strong><code>git push origin main</code> するだけで自動的にビルド＆本番反映</strong>されます。これが実務でよく聞く <strong>CD（継続的デプロイ）</strong> の基本体験です。
         </p>
 
+        <h2 id="hands-on">5. ハンズオン演習：デプロイ前の「本番モード起動」ドライラン</h2>
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習：Render へ上げる前に、ローカルでヘルスチェック API と <code>PORT</code> 切替を検証する</span>
+            <span class="pill pill-accent">事前テスト</span>
+          </div>
+          <p>
+            クラウドへ上げる前に、手元の Express サーバーに <strong><code>GET /api/health</code></strong>（DB に <code>SELECT 1</code> を投げて疎通確認まで行うエンドポイント）を追加し、次のように環境変数 <code>PORT=4000</code> を渡して起動できるか確認してみましょう。
+          </p>
+          <div class="code-block" style="margin:10px 0;">
+            <div class="code-header"><span>bash（PORT の環境変数切替をローカルでテスト）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code>PORT=4000 node index.js
+# 別ターミナルから確認：
+curl -i http://localhost:4000/api/health</code></pre>
+          </div>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s4c3-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを閉じる">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s4c3-ans" data-label-show="ヘルスチェック実装例を見る" data-label-hide="実装例を閉じる">ヘルスチェック実装例を見る</button>
+          </div>
+          <div id="s4c3-hint" class="reveal-panel">
+            <code>await pool.query("SELECT 1");</code> が成功すれば <code>200</code> で <code>{ status: "ok", db: "connected" }</code>、失敗すれば <code>500</code> を返すようにしておくと、本番デプロイ直後の切り分けが一瞬で終わります。
+          </div>
+          <div id="s4c3-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0;">
+              <div class="code-header"><span>GET /api/health の実装例</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">app.get("/api/health", async (req, res) => {
+  try {
+    await pool.query("SELECT 1");
+    res.status(200).json({ status: "ok", db: "connected" });
+  } catch (err) {
+    console.error("Health check failed:", err);
+    res.status(500).json({ status: "error", db: "disconnected" });
+  }
+});</code></pre>
+            </div>
+          </div>
+        </div>
+
         <section class="chapter-complete-bar">
           <div>
             <strong>第4段階・第3章 完了チェック</strong>

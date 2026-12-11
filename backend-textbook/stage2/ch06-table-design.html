@@ -441,6 +441,60 @@
           <div class="quiz-feedback"></div>
         </div>
 
+        <h2 id="hands-on">7. ハンズオン演習：ダメな1枚表を正規化して ER 図を書こう</h2>
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習：街のカフェ注文シートを第3正規形に分解＆Mermaid ER図を作成</span>
+            <span class="pill pill-accent">手を動かす設計</span>
+          </div>
+          <p>
+            次のダメな1枚表（<code>cafe_orders</code>）を、更新異常・削除異常が起きないように<strong>3つのテーブル</strong>へ分解し、それぞれの主キー・外部キーと関係（1対多）をメモ（できれば Mermaid の <code>erDiagram</code> 形式）に書き出してみてください。
+          </p>
+          <div class="table-wrap" style="margin:10px 0;">
+            <table>
+              <thead><tr><th>注文ID</th><th>顧客名</th><th>顧客メール</th><th>注文ドリンク（複数）</th><th>単価</th><th>注文日時</th></tr></thead>
+              <tbody>
+                <tr><td>1</td><td>佐藤</td><td>sato@ex.com</td><td>ラテ, 紅茶</td><td>500, 450</td><td>2026-12-10 10:00</td></tr>
+                <tr><td>2</td><td>佐藤</td><td>sato@ex.com</td><td>ラテ</td><td>500</td><td>2026-12-11 14:30</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s2c6-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを閉じる">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s2c6-ans" data-label-show="解答例を見る" data-label-hide="解答を閉じる">解答例を見る</button>
+          </div>
+          <div id="s2c6-hint" class="reveal-panel">
+            主役ごとに分けると「顧客（<code>customers</code>）」「ドリンクメニュー（<code>drinks</code>）」「注文（<code>orders</code>）」の3つ（さらに1回の注文で複数杯買うなら「注文明細 <code>order_items</code>」を分けると完璧！）。まずは1注文1ドリンク想定の3テーブルでもOKです。
+          </div>
+          <div id="s2c6-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0 0 10px;">
+              <div class="code-header"><span>解答例（Mermaid ER図）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code>erDiagram
+  customers ||--o{ orders : "注文する"
+  drinks    ||--o{ orders : "注文される"
+
+  customers {
+    int id PK
+    varchar name
+    varchar email UK
+  }
+  drinks {
+    int id PK
+    varchar name
+    int price
+  }
+  orders {
+    int id PK
+    int customer_id FK
+    int drink_id FK
+    int quantity
+    timestamp ordered_at
+  }</code></pre>
+            </div>
+            <p style="margin:0; font-size:0.9rem;">※さらに発展：1つの会計（レシート）に複数種類のドリンクをまとめたい場合は、<code>orders</code> と <code>drinks</code> の間に中間テーブル <code>order_items(id, order_id, drink_id, quantity)</code> を挟むと多対多まで完璧に表現できます。</p>
+          </div>
+        </div>
+
         <!-- Chapter Footer -->
         <section class="chapter-complete-bar">
           <div>
