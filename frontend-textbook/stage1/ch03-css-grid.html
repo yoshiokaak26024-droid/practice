@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第3章：CSS Grid 完全攻略｜フロントエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <style>
+    .grid-stage-outer {
+      overflow-x: auto;
+    }
+    .grid-stage {
+      display: grid;
+      min-height: 170px;
+      transition: width 0.15s ease;
+      margin: 0 auto;
+    }
+    .grid-stage .demo-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      min-height: 64px;
+    }
+    .grid-note {
+      font-size: 0.88rem;
+      color: var(--text-muted);
+      margin: 10px 0 12px;
+      padding: 10px 12px;
+      background: var(--primary-soft);
+      border: 1px solid var(--primary-border);
+      border-radius: var(--radius-sm);
+    }
+  </style>
+</head>
+<body data-stage="stage1" data-chapter-id="s1-ch03">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 1</span>
+        <span>フロントエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第1段階：HTML / CSS 難所攻略</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-primary">第1段階</span>
+            <span class="pill">第3章 / 全5章</span>
+            <span class="pill">目安：40分</span>
+          </div>
+          <h1>第3章：CSS Grid 完全攻略（2次元レイアウト・fr・minmax）</h1>
+          <p class="lead">
+            カード一覧、管理画面ダッシュボード、雑誌風の複数段組み──「行と列を同時に揃えたい」場面で圧倒的な力を発揮するのが <strong>CSS Grid</strong> です。Flexbox との使い分けから、メディアクエリ不要の <code>auto-fit</code> ＋ <code>minmax()</code>、そして <code>1fr</code> がはみ出す罠まで一気に攻略します。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li>Flexbox（1次元・コンテンツ駆動）と CSS Grid（2次元・レイアウト駆動）を迷わず使い分けられる</li>
+            <li><code>fr</code>・<code>repeat()</code>・明示的／暗黙的グリッド（<code>grid-auto-rows</code>）の仕組みを説明できる</li>
+            <li><code>repeat(auto-fit, minmax(min(240px, 100%), 1fr))</code> と <code>auto-fit</code> vs <code>auto-fill</code> の違いを説明できる</li>
+            <li><code>grid-column: 1 / -1</code>・<code>grid-template-areas</code>・<code>minmax(0, 1fr)</code> を使ったはみ出し防止を書ける</li>
+          </ul>
+        </div>
+
+        <!-- 1. Flexbox vs CSS Grid -->
+        <h2 id="flex-vs-grid">1. Flexbox と CSS Grid の明確な使い分け</h2>
+        <p>
+          実務でよくある質問が「ここは Flexbox と Grid どっちで組むべき？」という疑問です。判断軸はとてもシンプルで、<strong>「1次元で中身に合わせて並べるか（Flexbox）」</strong>か、<strong>「2次元の枠組みを先に決めて流し込むか（Grid）」</strong>で決まります。
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>観点</th>
+                <th>Flexbox（1次元・コンテンツ駆動）</th>
+                <th>CSS Grid（2次元・レイアウト駆動）</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>設計の出発点</td>
+                <td>子要素（中身）のサイズから配置を決める</td>
+                <td>親コンテナの「行・列の格子」を先に定義し、子を当てはめる</td>
+              </tr>
+              <tr>
+                <td>縦横の揃い方</td>
+                <td>折り返した各行が独立するため、上下の列幅がズレやすい</td>
+                <td>全行の列幅が<strong>ピシッと垂直に揃う</strong></td>
+              </tr>
+              <tr>
+                <td>得意な UI</td>
+                <td>ナビバー、ボタングループ、タグ一覧、アイコン＋テキスト行</td>
+                <td>カード一覧グリッド、ページ全体骨格（Header/Sidebar/Main）、ダッシュボード</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout callout-tip">
+          <div class="callout-title">現場の黄金コンビ：外枠は Grid、パーツの中は Flexbox！</div>
+          <p>
+            どちらか片方だけでページ全体を作る必要はありません。<strong>「カード一覧の格子は CSS Grid、各カード内部のヘッダーやフッターボタン配置は Flexbox」</strong>のように組み合わせるのが最もシンプルで保守しやすい設計です。
+          </p>
+        </div>
+
+        <!-- 2. トラック・fr・明示的/暗黙的グリッド -->
+        <h2 id="tracks-fr">2. 明示的・暗黙的グリッドと <code>fr</code>・<code>repeat()</code></h2>
+        <p>
+          CSS Grid では、格子を区切る線を<strong>グリッドライン</strong>（左から <code>1, 2, 3...</code>、右端から逆に <code>-1, -2...</code>）、隣り合う線の間（1列分または1行分）を<strong>トラック</strong>と呼びます。
+        </p>
+
+        <div class="diagram-box">
+          <svg viewBox="0 0 640 210" width="100%" style="max-width:620px; height:auto;" role="img" aria-label="CSS Gridのグリッドライン番号とトラック構造">
+            <!-- Grid lines vertical -->
+            <line x1="70" y1="36" x2="70" y2="178" stroke="#dc2626" stroke-width="2" stroke-dasharray="5 4"/>
+            <line x1="230" y1="36" x2="230" y2="178" stroke="#dc2626" stroke-width="2" stroke-dasharray="5 4"/>
+            <line x1="390" y1="36" x2="390" y2="178" stroke="#dc2626" stroke-width="2" stroke-dasharray="5 4"/>
+            <line x1="550" y1="36" x2="550" y2="178" stroke="#dc2626" stroke-width="2" stroke-dasharray="5 4"/>
+            <!-- Top line numbers -->
+            <text x="70" y="24" text-anchor="middle" fill="#dc2626" font-size="12" font-weight="700">1 (-4)</text>
+            <text x="230" y="24" text-anchor="middle" fill="#dc2626" font-size="12" font-weight="700">2 (-3)</text>
+            <text x="390" y="24" text-anchor="middle" fill="#dc2626" font-size="12" font-weight="700">3 (-2)</text>
+            <text x="550" y="24" text-anchor="middle" fill="#dc2626" font-size="12" font-weight="700">4 (-1)</text>
+            <!-- Row 1 cells -->
+            <rect x="78" y="44" width="144" height="54" rx="6" fill="#2563eb"/>
+            <text x="150" y="76" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">1fr（トラック1）</text>
+            <rect x="238" y="44" width="304" height="54" rx="6" fill="#0d9488"/>
+            <text x="390" y="76" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">grid-column: 2 / -1（2〜4を結合）</text>
+            <!-- Row 2 cells -->
+            <rect x="78" y="112" width="464" height="54" rx="6" fill="#4f46e5"/>
+            <text x="310" y="144" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">grid-column: 1 / -1（左端から右端まで全幅）</text>
+            <!-- Bottom caption -->
+            <text x="310" y="198" text-anchor="middle" fill="#64748b" font-size="12">負のライン番号 -1 は常に「明示的グリッドの最終ライン（右端）」を指す</text>
+          </svg>
+          <div class="diagram-caption">図3-1：グリッドライン番号と <code>1 / -1</code>・<code>2 / -1</code> の範囲指定</div>
+        </div>
+
+        <ul>
+          <li><strong><code>fr</code>（fraction）単位：</strong> <code>gap</code> や固定幅（例：<code>240px</code>）を差し引いた<strong>残りスペースの配分比率</strong>を表します。<code>33.3%</code> と違って <code>gap: 16px</code> を足しても 100% を超えてはみ出す心配がありません。</li>
+          <li><strong><code>repeat(回数, サイズ)</code>：</strong> <code>1fr 1fr 1fr</code> を <code>repeat(3, 1fr)</code> と簡潔に書けます。</li>
+          <li><strong>明示的グリッド vs 暗黙的グリッド：</strong> <code>grid-template-columns</code> / <code>grid-template-rows</code> で明示的に定義した範囲が「明示的グリッド」。要素が増えて自動的に下へ生成される行が「暗黙的グリッド」で、その高さは <strong><code>grid-auto-rows: minmax(120px, auto);</code></strong> などで統一できます。</li>
+        </ul>
+
+        <!-- 3. CSS Grid ライブシミュレーター -->
+        <h2 id="grid-sim">3. CSS Grid ライブシミュレーター</h2>
+        <p>
+          レイアウトプリセットを切り替え、さらに<strong>「アイテム数（2個 / 4個 / 6個）」</strong>と<strong>「コンテナ幅スライダー」</strong>を動かして、特に <code>auto-fit</code> と <code>auto-fill</code> の違いを体感してみましょう！
+        </p>
+
+        <div class="sim-box" id="grid-sim-box">
+          <div class="sim-tabs" style="margin-bottom:12px;">
+            <button class="sim-tab active" type="button" data-grid-preset="three">repeat(3, 1fr)</button>
+            <button class="sim-tab" type="button" data-grid-preset="ratio">1fr 2fr 1fr</button>
+            <button class="sim-tab" type="button" data-grid-preset="autofit">auto-fit + minmax</button>
+            <button class="sim-tab" type="button" data-grid-preset="autofill">auto-fill + minmax</button>
+            <button class="sim-tab" type="button" data-grid-preset="span">span 2 / 1 / -1 結合</button>
+          </div>
+
+          <div class="demo-controls">
+            <div class="demo-control-group">
+              <label for="gr-count">アイテム数（auto-fit/fill差は2個で顕著！）</label>
+              <select id="gr-count">
+                <option value="2">2個（少ないとき）</option>
+                <option value="4">4個</option>
+                <option value="6" selected>6個</option>
+              </select>
+            </div>
+            <div class="demo-control-group">
+              <label for="gr-width">コンテナ幅：<span id="gr-width-val">100%</span></label>
+              <input id="gr-width" type="range" min="320" max="760" step="20" value="760">
+            </div>
+            <div class="demo-control-group">
+              <label for="gr-gap">gap：<span id="gr-gap-val">12px</span></label>
+              <input id="gr-gap" type="range" min="0" max="28" step="4" value="12">
+            </div>
+          </div>
+
+          <div id="gr-note" class="grid-note"></div>
+
+          <div class="grid-stage-outer">
+            <div class="demo-stage grid-stage" id="gr-stage"></div>
+          </div>
+
+          <div class="code-block" style="margin:14px 0 0;">
+            <div class="code-header">
+              <span>現在適用されている CSS</span>
+              <button class="copy-btn" type="button">コピー</button>
+            </div>
+            <pre><code id="gr-css-out"></code></pre>
+          </div>
+        </div>
+
+        <!-- 4. auto-fit vs auto-fill と minmax -->
+        <h2 id="auto-fit-fill">4. メディアクエリ不要の最強パターン：<code>auto-fit</code> vs <code>auto-fill</code></h2>
+        <p>
+          画面幅に応じて「PCでは3〜4列、タブレットでは2列、スマホでは1列」にカード一覧を自動調整したいとき、わざわざ <code>@media</code> を何個も書く必要はありません。CSS Grid のたった1行で完結します。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>CSS（実務で毎日使うレスポンシブカード一覧の1行）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-css">.card-grid {
+  display: grid;
+  /* 最小240px（ただし親幅が240px未満なら100%まで縮む）、最大1fr で入るだけ自動配置 */
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 20px;
+}</code></pre>
+        </div>
+
+        <div class="callout callout-info">
+          <div class="callout-title">なぜ <code>minmax(240px, 1fr)</code> ではなく <code>minmax(min(240px, 100%), 1fr)</code> なのか？</div>
+          <p>
+            単純に <code>minmax(240px, 1fr)</code> と書くと、親コンテナの幅が 240px より狭くなった場合（狭いサイドパネルや超小型スマホ）にカードが 240px を下回れず横はみ出しを起こします。<code>min(240px, 100%)</code> を噛ませることで「基本は 240px 以上、ただし親がそれより狭いときは 100% に合わせる」という完全安全仕様になります。
+          </p>
+        </div>
+
+        <h3><code>auto-fit</code> と <code>auto-fill</code> の決定的違い</h3>
+        <p>
+          アイテムが十分に多いときは両方まったく同じ見た目ですが、<strong>アイテム数が少ない（例：4列入る画面幅にカードが2枚しかない）</strong>ときに決定的な違いが出ます。上のシミュレーターでアイテム数を「2個」にして切り替えてみてください。
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>キーワード</th>
+                <th>アイテムが少ないときの空きトラックの扱い</th>
+                <th>おすすめの用途</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="hl-match">
+                <td><code>auto-fit</code></td>
+                <td>空のトラックを <code>0px</code> に折りたたみ、<strong>既存のアイテムを横いっぱいに引き伸ばす</strong></td>
+                <td>特徴紹介カード、2〜3枚の均等なサマリーパネル</td>
+              </tr>
+              <tr>
+                <td><code>auto-fill</code></td>
+                <td>空のトラックを<strong>そのまま確保して残す</strong>ため、アイテムは最大幅を保って左寄せになる</td>
+                <td>検索結果や商品一覧（ヒット1〜2件でもカードが異様に横長にならない！）</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- 5. 結合・areas・place-items -->
+        <h2 id="span-areas">5. セル結合（<code>span</code> / <code>1 / -1</code>）・<code>grid-template-areas</code>・<code>place-items</code></h2>
+        <p>
+          カード一覧の1枚目だけを強調して2列分使いたい場合は <code>grid-column: span 2;</code>、列数が何列であっても全幅に広げたい見出しやバナーには <code>grid-column: 1 / -1;</code> を使います。
+        </p>
+        <p>
+          さらに、ページ全体のレイアウト骨格には <strong><code>grid-template-areas</code></strong> が絶大な可読性を発揮します。視覚的な設計図をそのまま CSS に書け、モバイル表示への組み替えもエリア定義を書き換えるだけです。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>CSS（grid-template-areas でページ骨格＋究極の2行中央揃え）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-css">.page-layout {
+  display: grid;
+  min-height: 100dvh;
+  grid-template-columns: 240px minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  grid-template-areas:
+    "header header"
+    "sidebar main"
+    "footer footer";
+}
+
+.site-header  { grid-area: header; }
+.site-sidebar { grid-area: sidebar; }
+.site-main    { grid-area: main; }
+.site-footer  { grid-area: footer; }
+
+/* どんな要素も上下左右ど真ん中に置く最短2行 */
+.center-box {
+  display: grid;
+  place-items: center; /* align-items: center + justify-items: center の一括指定 */
+}</code></pre>
+        </div>
+
+        <!-- 6. 1fr の罠 -->
+        <h2 id="minmax-zero-trap">6. Grid 特有の罠：<code>1fr</code> の正体と <code>minmax(0, 1fr)</code></h2>
+        <p>
+          Flexbox に <code>min-width: 0</code> の罠があったように、CSS Grid にも実務で必ず踏み抜くオーバーフローの罠があります。
+        </p>
+        <p>
+          たとえば <code>grid-template-columns: 240px 1fr;</code> と書いた2カラム画面のメイン領域（<code>1fr</code>）の中に、横スクロール可能な長いコードブロック（<code>&lt;pre&gt;</code>）や表（<code>&lt;table&gt;</code>）を置くと、<strong><code>1fr</code> カラムが親画面より大きく膨張してページ全体が横スクロールしてしまう</strong>現象が起きます。
+        </p>
+
+        <div class="callout callout-danger">
+          <div class="callout-title">原因：<code>1fr</code> は実は <code>minmax(auto, 1fr)</code> の省略形！</div>
+          <p>
+            最小値が <code>auto</code> であるため、中に横長の要素が入ると「最小コンテンツ幅」を優先してトラック自体が伸びてしまいます。これを防ぐには、<strong><code>1fr</code> の代わりに <code>minmax(0, 1fr)</code> と書く</strong>（またはグリッドアイテムに <code>min-width: 0;</code> を付ける）のが鉄則です。実際、このテキストのスタイルシートでも 2 カラム指定に <code>repeat(2, minmax(0, 1fr))</code> を採用しています！
+          </p>
+        </div>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>CSS（Grid カラムが中身で突き破るのを防ぐ安全な書き方）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-css">/* NG: 1fr は minmax(auto, 1fr) なので長い pre/code や長いURLで突き破る */
+.dashboard-ng {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+}
+
+/* OK: 最小値を明示的に 0 にして、カラム幅を親の枠内に厳密に閉じ込める */
+.dashboard-ok {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+}</code></pre>
+        </div>
+
+        <!-- 7. クイズ＆演習 -->
+        <h2 id="practice">7. 理解度チェック＆ハンズオン演習</h2>
+
+        <div class="quiz-box" data-explain="auto-fit は空のトラックを折りたたんで既存カードを横いっぱいに引き伸ばします。一方 auto-fill は空トラックをそのまま残すため、カード2枚が左側に寄り、右側に2列分の空きスペースが残ります。">
+          <div class="quiz-q">Q1. 最大4列入る広い画面に「カードが2枚だけ」あるとき、<code>repeat(auto-fill, minmax(200px, 1fr))</code> を指定するとどう表示される？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. 2枚のカードが画面幅いっぱい（各50%）に引き伸ばされる</button>
+            <button class="quiz-opt" type="button" data-correct="true">B. 空のトラック2列分が右側に残り、カード2枚は左側に1列ずつ収まる</button>
+            <button class="quiz-opt" type="button" data-correct="false">C. 2枚のカードが自動で中央揃えになる</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="1fr は仕様上 minmax(auto, 1fr) として解釈されるため、中身（pre や長い英単語）が広いとトラック最小幅が引き上げられます。minmax(0, 1fr) に書き換えることで安全に収まります。">
+          <div class="quiz-q">Q2. <code>grid-template-columns: 1fr 1fr;</code> の右カラムに横長のコードブロックを入れたら、カラムが親コンテナを突き破って広がってしまった。最もクリーンな修正は？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="true">A. <code>grid-template-columns: repeat(2, minmax(0, 1fr));</code> に変える</button>
+            <button class="quiz-opt" type="button" data-correct="false">B. <code>grid-template-columns: 50% 50%;</code> に変える</button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>grid-auto-flow: dense;</code> を追加する</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="グリッドラインの 1 は左端、-1 は明示的グリッドの右端を指します。そのため列数が変化しても常に全幅に広げられます。">
+          <div class="quiz-q">Q3. レスポンシブに列数が変わる Grid の中で、特定の見出しやバナーを「常に左端から右端までの全幅」にしたいとき、アイテムに指定するプロパティは？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>grid-column: span 100%;</code></button>
+            <button class="quiz-opt" type="button" data-correct="true">B. <code>grid-column: 1 / -1;</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>justify-self: stretch;</code></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習1：メディアクエリなしのレスポンシブ商品カード一覧</span>
+            <span class="pill pill-accent">実践</span>
+          </div>
+          <p>
+            商品カードの一覧（<code>.product-grid</code>）を次の要件で CSS 設計してください：<br>
+            ① メディアクエリを使わず、カード最小幅 <code>240px</code>（親が 240px 未満なら 100%）で画面幅に応じて自動折り返し<br>
+            ② 検索結果が1〜2件のときでもカードが異様に横長にならないようにする<br>
+            ③ 行・列の余白は <code>20px</code>、暗黙的に増える行の高さは最低 <code>220px</code> を確保しつつ中身が多いときは伸びる<br>
+            ④ カード内の長いコードや URL でグリッド列が突き破らないようにする
+          </p>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s1c3-ex1-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを隠す">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s1c3-ex1-ans" data-label-show="模範解答＋解説を見る" data-label-hide="模範解答＋解説を隠す">模範解答＋解説を見る</button>
+          </div>
+          <div id="s1c3-ex1-hint" class="reveal-panel">
+            要件②の「少ないときに横長にしない」は <code>auto-fit</code> ではなく <strong><code>auto-fill</code></strong> がポイント！要件③は <code>grid-auto-rows: minmax(220px, auto);</code>、要件④はカード側に <code>min-width: 0;</code> を付けます。
+          </div>
+          <div id="s1c3-ex1-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0 0 10px;">
+              <div class="code-header"><span>模範解答 CSS</span><button class="copy-btn" type="button">コピー</button></div>
+              <pre><code class="lang-css">.product-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  grid-auto-rows: minmax(220px, auto);
+  gap: 20px;
+}
+
+.product-card {
+  min-width: 0; /* カード内の長い要素によるトラック膨張を防止 */
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+}</code></pre>
+            </div>
+            <p style="font-size:0.9rem; margin:0;">
+              <strong>解説：</strong>一覧画面では件数が1〜2件に絞り込まれる場面が多いため、<code>auto-fill</code> を選ぶとカード幅の均一感が保てます。さらにカード内部を <code>display: flex; flex-direction: column;</code> にすると、購入ボタンに <code>margin-top: auto;</code> を付けて全カードのボタン位置を下端に揃えられます。
+            </p>
+          </div>
+        </div>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習2：<code>grid-template-areas</code> で作るダッシュボード骨格（PC／モバイル切替）</span>
+            <span class="pill pill-accent">設計実践</span>
+          </div>
+          <p>
+            <code>header</code>・<code>aside</code>（サイドバー）・<code>main</code>・<code>footer</code> の4領域を持つ管理画面を、<strong>モバイル（初期値）は縦1列（header → main → sidebar → footer）</strong>、<strong>幅 <code>768px</code> 以上では左サイドバー <code>240px</code>＋右メイン領域の2カラム</strong>に切り替わる CSS を <code>grid-template-areas</code> で書いてください（<code>minmax(0, 1fr)</code> を忘れずに！）。
+          </p>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s1c3-ex2-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを隠す">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s1c3-ex2-ans" data-label-show="模範解答＋解説を見る" data-label-hide="模範解答＋解説を隠す">模範解答＋解説を見る</button>
+          </div>
+          <div id="s1c3-ex2-hint" class="reveal-panel">
+            まず基本スタイル（モバイル）で <code>grid-template-columns: minmax(0, 1fr);</code> と4行の <code>grid-template-areas</code> を定義し、<code>@media (min-width: 768px)</code> の中で2列の <code>grid-template-columns</code> と <code>grid-template-areas</code> だけを上書きします。
+          </div>
+          <div id="s1c3-ex2-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0 0 10px;">
+              <div class="code-header"><span>模範解答 CSS（モバイルファースト＋grid-template-areas）</span><button class="copy-btn" type="button">コピー</button></div>
+              <pre><code class="lang-css">.dashboard {
+  display: grid;
+  min-height: 100dvh;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto auto;
+  grid-template-areas:
+    "header"
+    "main"
+    "sidebar"
+    "footer";
+  gap: 16px;
+}
+
+.dash-header  { grid-area: header; }
+.dash-sidebar { grid-area: sidebar; }
+.dash-main    { grid-area: main; }
+.dash-footer  { grid-area: footer; }
+
+@media (min-width: 768px) {
+  .dashboard {
+    grid-template-columns: 240px minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+    grid-template-areas:
+      "header  header"
+      "sidebar main"
+      "footer  footer";
+  }
+}</code></pre>
+            </div>
+            <p style="font-size:0.9rem; margin:0;">
+              <strong>解説：</strong>HTML の構造を一切変えずに、<code>grid-template-areas</code> の文字列を書き換えるだけでデスクトップとモバイルの配置を直感的に組み替えられます。<code>minmax(0, 1fr)</code> によりメイン領域のテーブルやコードがはみ出しても横スクロール事故が起きません。
+            </p>
+          </div>
+        </div>
+
+        <!-- Chapter Footer -->
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第3章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch02-flexbox.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第2章：Flexbox 完全攻略</span>
+          </a>
+          <a class="nav-next" href="./ch04-position-stacking-responsive.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第4章：Position・重ね合わせ・レスポンシブ</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+  <script>
+    (function () {
+      const stage = document.getElementById("gr-stage");
+      const countEl = document.getElementById("gr-count");
+      const widthEl = document.getElementById("gr-width");
+      const widthVal = document.getElementById("gr-width-val");
+      const gapEl = document.getElementById("gr-gap");
+      const gapVal = document.getElementById("gr-gap-val");
+      const noteEl = document.getElementById("gr-note");
+      const cssOut = document.getElementById("gr-css-out");
+      const presetBtns = document.querySelectorAll("[data-grid-preset]");
+
+      let currentPreset = "three";
+
+      const presets = {
+        three: {
+          cols: "repeat(3, minmax(0, 1fr))",
+          note: "常に均等な3列を維持します。minmax(0, 1fr) なので狭い幅でもはみ出しません。",
+          extraCss: ""
+        },
+        ratio: {
+          cols: "minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr)",
+          note: "1 : 2 : 1 の比率で余白を配分します。中央カラムが左右のちょうど2倍の幅になります。",
+          extraCss: ""
+        },
+        autofit: {
+          cols: "repeat(auto-fit, minmax(min(140px, 100%), 1fr))",
+          note: "auto-fit：最小140pxで自動折り返し。アイテム数を「2個」にすると、空き列を折りたたんで2枚が横いっぱいに伸びます！",
+          extraCss: ""
+        },
+        autofill: {
+          cols: "repeat(auto-fill, minmax(min(140px, 100%), 1fr))",
+          note: "auto-fill：最小140pxで自動折り返し。アイテム数を「2個」にすると、右側に空きトラックが残り2枚は左寄せのまま保たれます！",
+          extraCss: ""
+        },
+        span: {
+          cols: "repeat(3, minmax(0, 1fr))",
+          note: "セル結合：アイテム1は grid-column: 1 / -1（全幅）、アイテム2は grid-column: span 2（2列分）に結合しています。",
+          extraCss: "\n.item-1 {\n  grid-column: 1 / -1; /* 左端から右端まで全幅 */\n}\n.item-2 {\n  grid-column: span 2; /* 2列分を結合 */\n}"
+        }
+      };
+
+      const colors = ["alt-1", "alt-2", "alt-3", "alt-4"];
+
+      function renderGridSim() {
+        const p = presets[currentPreset];
+        const count = Number(countEl.value);
+        const w = Number(widthEl.value);
+        const gap = gapEl.value + "px";
+
+        widthVal.textContent = w >= 760 ? "100% (最大)" : w + "px";
+        gapVal.textContent = gap;
+        noteEl.textContent = p.note;
+
+        stage.style.width = w >= 760 ? "100%" : w + "px";
+        stage.style.gridTemplateColumns = p.cols;
+        stage.style.gap = gap;
+
+        stage.innerHTML = "";
+        for (let i = 0; i < count; i++) {
+          const item = document.createElement("div");
+          item.className = "demo-item " + colors[i % colors.length];
+          let sub = "";
+          if (currentPreset === "span" && i === 0) {
+            item.style.gridColumn = "1 / -1";
+            sub = " (1 / -1)";
+          } else if (currentPreset === "span" && i === 1) {
+            item.style.gridColumn = "span 2";
+            sub = " (span 2)";
+          }
+          item.textContent = "Card " + (i + 1) + sub;
+          stage.appendChild(item);
+        }
+
+        cssOut.textContent = [
+          ".grid-container {",
+          "  display: grid;",
+          "  grid-template-columns: " + p.cols + ";",
+          "  gap: " + gap + ";",
+          "}" + p.extraCss
+        ].join("\n");
+      }
+
+      [countEl, widthEl, gapEl].forEach((el) => {
+        el.addEventListener("input", renderGridSim);
+        el.addEventListener("change", renderGridSim);
+      });
+
+      presetBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          currentPreset = btn.dataset.gridPreset;
+          presetBtns.forEach((b) => b.classList.toggle("active", b.dataset.gridPreset === currentPreset));
+          renderGridSim();
+        });
+      });
+
+      renderGridSim();
+    })();
+  </script>
+</body>
+</html>

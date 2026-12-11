@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第4章：Position・重ね合わせ・レスポンシブ｜フロントエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <style>
+    .sc-stage {
+      isolation: isolate; /* シミュレーター内の z-index: 9999 がページ上部の topbar に干渉しないよう隔離 */
+      min-height: 230px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .sc-card-a {
+      position: relative;
+      background: var(--primary-soft);
+      border: 2px solid var(--primary);
+      border-radius: var(--radius-sm);
+      padding: 14px 16px;
+      transition: transform 0.2s, opacity 0.2s;
+    }
+    .sc-dropdown {
+      position: absolute;
+      top: 46px;
+      right: 18px;
+      width: 230px;
+      z-index: 9999;
+      background: #dc2626;
+      color: #ffffff;
+      border: 2px solid #ffffff;
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
+    }
+    .sc-card-b {
+      position: relative;
+      z-index: 2;
+      background: var(--surface);
+      border: 2px solid var(--accent);
+      border-radius: var(--radius-sm);
+      padding: 22px 16px;
+      box-shadow: var(--shadow-md);
+    }
+    .sc-status-banner {
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 0.88rem;
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+    .sc-status-banner.ok {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid var(--accent-border);
+    }
+    .sc-status-banner.trapped {
+      background: var(--danger-soft);
+      color: var(--danger);
+      border: 1px solid var(--danger-border);
+    }
+  </style>
+</head>
+<body data-stage="stage1" data-chapter-id="s1-ch04">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 1</span>
+        <span>フロントエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第1段階：HTML / CSS 難所攻略</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-primary">第1段階</span>
+            <span class="pill">第4章 / 全5章</span>
+            <span class="pill">目安：45分</span>
+          </div>
+          <h1>第4章：Position・重ね合わせコンテキスト・レスポンシブ＆セマンティック</h1>
+          <p class="lead">
+            「<code>position: sticky</code> がピクリとも動かない」「<code>z-index: 9999</code> なのに後ろに隠れる」「スマホで <code>100vh</code> がはみ出す」── CSS の中でも特にデバッグが難しい <strong>配置・重なり順・レスポンシブ単位</strong> と、React 以降の土台となる<strong>セマンティック HTML＆アクセシビリティ</strong>を総整理します。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li><code>position</code> 5種の基準点と、<code>transform</code> を持つ祖先が <code>fixed</code> の基準を変えてしまう罠を説明できる</li>
+            <li><code>position: sticky</code> が効かない3大原因と、<code>overflow-x: clip</code> / <code>align-self: start</code> による解決策を説明できる</li>
+            <li>Stacking Context（重ね合わせコンテキスト）の生成条件を理解し、<code>z-index</code> バグの原因を自力で突き止められる</li>
+            <li><code>rem</code>・<code>dvh</code>・<code>clamp()</code>・モバイルファースト設計と、アクセシブルなセマンティック HTML を書ける</li>
+          </ul>
+        </div>
+
+        <!-- 1. position 5種 -->
+        <h2 id="position-types">1. <code>position</code> 5種の基準点と包含ブロックの罠</h2>
+        <p>
+          <code>position</code> プロパティは要素を「何に対してどこに配置するか」を切り替えます。特に<strong>通常の文書フローから抜けるか（元の場所が詰まるか）</strong>と<strong>基準点（包含ブロック）</strong>の違いを押さえましょう。
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>値</th>
+                <th>フローから抜ける？</th>
+                <th><code>top / left</code> の基準点</th>
+                <th>代表的な用途</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>static</code>（初期値）</td>
+                <td>抜けない</td>
+                <td><code>top / left / z-index</code> 無効</td>
+                <td>通常の要素配置</td>
+              </tr>
+              <tr>
+                <td><code>relative</code></td>
+                <td>抜けない（元の場所が残る）</td>
+                <td>自分自身の元の位置</td>
+                <td>子 <code>absolute</code> の基準点指定、微調整</td>
+              </tr>
+              <tr class="hl-warn">
+                <td><code>absolute</code></td>
+                <td><strong>抜ける</strong></td>
+                <td><code>position: static</code> 以外の<strong>最も近い祖先</strong>（なければビューポート）</td>
+                <td>カード右上の NEW バッジ、ドロップダウン、ツールチップ</td>
+              </tr>
+              <tr class="hl-warn">
+                <td><code>fixed</code></td>
+                <td><strong>抜ける</strong></td>
+                <td>原則ビューポート（画面枠）※例外あり！</td>
+                <td>固定ヘッダー、モーダル背景、画面右下の FAB</td>
+              </tr>
+              <tr class="hl-match">
+                <td><code>sticky</code></td>
+                <td>抜けない</td>
+                <td>スクロールコンテナと親要素の境界の間</td>
+                <td>追従する目次サイドバー、テーブルの見出し固定</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout callout-danger">
+          <div class="callout-title">隠れた罠：祖先に <code>transform</code> があると <code>position: fixed</code> の基準が乗っ取られる！</div>
+          <p>
+            仕様上、祖先要素のいずれかに <code>transform</code>（例：<code>transform: translateY(0)</code>）・<code>filter</code>・<code>backdrop-filter</code>・<code>perspective</code> が指定されていると、その祖先が新しい包含ブロックになります。結果として<strong>子要素の <code>position: fixed</code> が画面全体ではなく「その親カードの中」に閉じ込められる</strong>事故が起きます。モーダルダイアログをカード内ではなく <code>&lt;body&gt;</code> 直下（React では Portal）に出すのはこのためです。
+          </p>
+        </div>
+
+        <!-- 2. sticky の3大原因 -->
+        <h2 id="sticky-traps">2. <code>position: sticky</code> が効かない3大原因</h2>
+        <p>
+          スクロールに追従する目次サイドバーや見出しで便利な <code>position: sticky</code> ですが、「書いたのに全く動かない」ときの原因はほぼ次の3つのいずれかです。
+        </p>
+
+        <div class="grid-3">
+          <div class="card">
+            <h4>原因①：<code>top</code> 未指定</h4>
+            <p style="font-size:0.88rem; margin:0;">
+              <code>position: sticky;</code> だけでは貼り付く位置が決まらず動きません。必ず <code>top: 80px;</code>（ヘッダー高さ＋余白）などの閾値を指定します。
+            </p>
+          </div>
+          <div class="card">
+            <h4>原因②：祖先に <code>overflow: hidden</code></h4>
+            <p style="font-size:0.88rem; margin:0;">
+              <strong>最頻出！</strong> 親から <code>&lt;body&gt;</code> までの祖先に1つでも <code>overflow: hidden</code> / <code>auto</code> / <code>scroll</code> があると、そこでスクロール判定が遮断されます。横はみ出し対策には代わりに <strong><code>overflow-x: clip;</code></strong> を使います！
+            </p>
+          </div>
+          <div class="card">
+            <h4>原因③：親に余地がない</h4>
+            <p style="font-size:0.88rem; margin:0;">
+              sticky 要素は自分の親要素の範囲内でしか動けません。特に Flex / Grid の子は初期値が <code>align-self: stretch</code>（親と同じ高さに伸びる）ため、<strong><code>align-self: start;</code></strong> で縮めないと動く余地が 0 になります。
+            </p>
+          </div>
+        </div>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>CSS（Grid 内で確実に動くスティッキー目次サイドバーの鉄板設定）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-css">.article-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 28px;
+  /* NG: overflow: hidden; は sticky を殺す！ 横はみ出し防止には clip を使う */
+  overflow-x: clip;
+}
+
+.toc-sidebar {
+  position: sticky;
+  top: 84px;         /* ① 貼り付く位置を必ず指定 */
+  align-self: start; /* ③ Grid の stretch を解除して動く余地を作る */
+}</code></pre>
+        </div>
+
+        <!-- 3. Stacking Context -->
+        <h2 id="stacking-context">3. 最大の難所：Stacking Context（重ね合わせコンテキスト）</h2>
+        <p>
+          「ドロップダウンメニューに <code>z-index: 9999;</code> を付けたのに、隣のセクション（<code>z-index: 2</code>）の後ろに隠れてしまう！」── これは CSS 学習者が必ずぶつかる最難関の現象です。
+        </p>
+        <p>
+          原因は、<strong><code>z-index</code> はページ全体での絶対順位ではなく、「同じ Stacking Context（重ね合わせコンテキスト）の中でのローカル順位」に過ぎない</strong>からです。建物の階数に例えると一発で理解できます。
+        </p>
+
+        <div class="diagram-box">
+          <svg viewBox="0 0 640 215" width="100%" style="max-width:620px; height:auto;" role="img" aria-label="Stacking Contextの階層構造：1階の9999番は2階に勝てない">
+            <!-- Root context -->
+            <rect x="16" y="12" width="608" height="190" rx="10" fill="rgba(148,163,184,0.1)" stroke="#94a3b8" stroke-width="1.5"/>
+            <text x="32" y="34" fill="#64748b" font-size="12.5" font-weight="700">ルート Stacking Context（html）</text>
+
+            <!-- Parent A -->
+            <rect x="40" y="48" width="270" height="136" rx="8" fill="rgba(37,99,235,0.12)" stroke="#2563eb" stroke-width="2"/>
+            <text x="54" y="70" fill="#2563eb" font-size="13" font-weight="700">親カード A（z-index: 1）＝ 1階</text>
+            <text x="54" y="88" fill="#475569" font-size="11.5">※新コンテキストが生成される！</text>
+            <rect x="58" y="102" width="234" height="66" rx="6" fill="#dc2626"/>
+            <text x="175" y="129" text-anchor="middle" fill="#fff" font-size="12.5" font-weight="700">子ドロップダウン (z-index: 9999)</text>
+            <text x="175" y="150" text-anchor="middle" fill="#fecaca" font-size="11.5">1階の中での順位 1.9999</text>
+
+            <!-- Comparison arrow -->
+            <text x="324" y="122" text-anchor="middle" fill="#dc2626" font-size="18" font-weight="800">&lt;</text>
+
+            <!-- Parent B -->
+            <rect x="340" y="48" width="260" height="136" rx="8" fill="rgba(13,148,136,0.16)" stroke="#0d9488" stroke-width="2.5"/>
+            <text x="356" y="72" fill="#0d9488" font-size="13" font-weight="700">隣のカード B（z-index: 2）＝ 2階</text>
+            <text x="356" y="108" fill="#0d9488" font-size="12.5" font-weight="700">ルート上で 2 &gt; 1 なので</text>
+            <text x="356" y="130" fill="#0d9488" font-size="12.5" font-weight="700">親Aの中身まるごと全てに勝つ！</text>
+            <text x="356" y="158" fill="#64748b" font-size="11.5">子が 999999 でも 2階は越えられない</text>
+          </svg>
+          <div class="diagram-caption">図4-1：「1階（親A: <code>z-index: 1</code>）の中の 9999 番」は、「2階（親B: <code>z-index: 2</code>）」には絶対に勝てない</div>
+        </div>
+
+        <p>
+          さらに厄介なことに、Stacking Context は <code>position + z-index</code> だけでなく、<strong><code>z-index</code> を一切書いていないプロパティでも勝手に作られます</strong>。
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>新しい Stacking Context を作る主な条件</th>
+                <th>具体例（気づかず踏みやすいパターン）</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>position</code>（<code>static</code> 以外）＋ <code>z-index</code> が <code>auto</code> 以外</td>
+                <td><code>position: relative; z-index: 1;</code>（※<code>z-index: auto</code> なら作られない！）</td>
+              </tr>
+              <tr class="hl-danger">
+                <td><code>opacity</code> が <code>1</code> 未満</td>
+                <td><code>opacity: 0.99;</code> やフェードインアニメーション中</td>
+              </tr>
+              <tr class="hl-danger">
+                <td><code>transform</code> / <code>filter</code> / <code>backdrop-filter</code> が <code>none</code> 以外</td>
+                <td>ホバー時の <code>transform: translateY(-2px);</code>、すりガラス効果</td>
+              </tr>
+              <tr>
+                <td>Flex / Grid の子アイテムで <code>z-index</code> が <code>auto</code> 以外</td>
+                <td><code>position</code> なしでも <code>z-index: 1</code> だけで生成される</td>
+              </tr>
+              <tr class="hl-match">
+                <td><code>isolation: isolate;</code></td>
+                <td>他の副作用なしに「意図的に」ローカルな重ね合わせ範囲を閉じ込める専用プロパティ！</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- 4. Stacking Context 実験ラボ -->
+        <h2 id="stacking-sim">4. インタラクティブ実験：Stacking Context 実験ラボ</h2>
+        <p>
+          下の実験では、赤いドロップダウンには常に <strong><code>z-index: 9999</code></strong>、下の緑のカード B には常に <strong><code>z-index: 2</code></strong> が付いています。親カード A のプロパティを切り替えた瞬間、赤いドロップダウンがカード B の後ろに潜り込む現象を実際のブラウザ描画で体感してください！
+        </p>
+
+        <div class="sim-box" id="sc-sim">
+          <div class="sim-tabs">
+            <button class="sim-tab active" type="button" data-sc-mode="normal">① 通常（Aは z-index: auto）</button>
+            <button class="sim-tab" type="button" data-sc-mode="z1">② Aに z-index: 1 を追加</button>
+            <button class="sim-tab" type="button" data-sc-mode="transform">③ Aに transform を追加</button>
+            <button class="sim-tab" type="button" data-sc-mode="opacity">④ Aに opacity: 0.98 を追加</button>
+            <button class="sim-tab" type="button" data-sc-mode="isolate">⑤ Aに isolation: isolate</button>
+          </div>
+
+          <div id="sc-status" class="sc-status-banner ok"></div>
+
+          <div class="demo-stage sc-stage">
+            <div id="sc-card-a" class="sc-card-a">
+              <strong>親カード A</strong>（スタイルを切り替え中）
+              <div style="font-size:0.82rem; color:var(--text-muted); margin-top:4px;">この中に赤いドロップダウン（<code>z-index: 9999</code>）が入っている</div>
+              <div class="sc-dropdown">
+                ▼ ドロップダウンメニュー<br>
+                <code>z-index: 9999</code><br>
+                ・編集する / ・複製する / ・削除
+              </div>
+            </div>
+            <div class="sc-card-b">
+              <strong>隣のカード B（<code>position: relative; z-index: 2;</code>）</strong>
+              <p style="font-size:0.84rem; color:var(--text-muted); margin:6px 0 0;">
+                親カード A に Stacking Context が発生した瞬間、カード B（<code>z-index: 2</code>）が <code>z-index: 9999</code> のドロップダウンを覆い隠します！
+              </p>
+            </div>
+          </div>
+
+          <div class="code-block" style="margin:14px 0 0;">
+            <div class="code-header">
+              <span>現在適用されている CSS</span>
+              <button class="copy-btn" type="button">コピー</button>
+            </div>
+            <pre><code id="sc-css-out"></code></pre>
+          </div>
+        </div>
+
+        <!-- 5. レスポンシブ設計と単位 -->
+        <h2 id="responsive-units">5. レスポンシブ設計：単位の使い分け・<code>clamp()</code>・モバイルファースト</h2>
+        <p>
+          画面サイズやユーザーの文字サイズ設定にしなやかに対応するレスポンシブ設計では、単位の選び方が品質を大きく左右します。
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>単位</th>
+                <th>基準</th>
+                <th>実務でのベストな使いどころ</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>px</code></td>
+                <td>絶対ピクセル</td>
+                <td><code>border: 1px</code>、<code>box-shadow</code>、微小な固定ズレなど「拡大縮小させたくない線」</td>
+              </tr>
+              <tr class="hl-match">
+                <td><code>rem</code></td>
+                <td>ルート（<code>html</code>）のフォントサイズ（標準 16px）</td>
+                <td><strong>フォントサイズ・余白・幅の第一選択！</strong> ユーザーのブラウザ文字拡大設定を尊重でき、ネストによる複利膨張も起きない</td>
+              </tr>
+              <tr>
+                <td><code>em</code></td>
+                <td>自分自身（または親）のフォントサイズ</td>
+                <td>ボタンの <code>padding: 0.5em 1em;</code> など「文字サイズに連動させたい余白」</td>
+              </tr>
+              <tr>
+                <td><code>%</code></td>
+                <td>親要素の対応サイズ</td>
+                <td>親に対する相対幅（<code>max-width: 100%</code> のレスポンシブ画像など）</td>
+              </tr>
+              <tr class="hl-match">
+                <td><code>dvh</code></td>
+                <td>動的ビューポート高さ（Dynamic Viewport Height）</td>
+                <td>全画面ヒーローやドロワーに <code>min-height: 100dvh;</code>。スマホのアドレスバー伸縮で <code>100vh</code> が下に切れる問題を解消！</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3><code>clamp()</code> による流体タイポグラフィ＆モバイルファースト設計</h3>
+        <p>
+          <strong><code>clamp(最小値, 推奨値, 最大値)</code></strong> を使うと、画面幅に応じて見出しサイズを滑らかに伸縮させながら、小さすぎ・大きすぎを防げます。また、メディアクエリは<strong>モバイル（狭い画面）をベースとして先に書き、広い画面に向けて <code>@media (min-width: ...)</code> で拡張する「モバイルファースト」</strong>が現在の標準です。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>CSS（clamp() とモバイルファーストのブレイクポイント例）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-css">/* 最小 1.5rem (24px) 〜 画面幅に応じて伸縮 〜 最大 2.5rem (40px) */
+.hero-title {
+  font-size: clamp(1.5rem, 2.5vw + 1rem, 2.5rem);
+  line-height: 1.25;
+}
+
+/* モバイル（ベース）：1カラム */
+.section-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+/* タブレット以上：2カラムへ拡張 */
+@media (min-width: 768px) {
+  .section-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.5rem;
+  }
+}
+
+/* デスクトップ以上：3カラムへ拡張 */
+@media (min-width: 1024px) {
+  .section-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}</code></pre>
+        </div>
+
+        <!-- 6. セマンティック HTML とアクセシビリティ -->
+        <h2 id="semantic-a11y">6. セマンティック HTML とアクセシビリティ基礎</h2>
+        <p>
+          見た目が同じなら全部 <code>&lt;div&gt;</code> と <code>&lt;span&gt;</code> でよい──わけではありません。意味に合ったタグ（<strong>セマンティック HTML</strong>）を選ぶことで、キーボード操作・スクリーンリーダー・SEO・そしてチームメンバーのコード可読性が劇的に向上します。
+        </p>
+
+        <ul>
+          <li><strong>ランドマーク要素を使い分ける：</strong> <code>&lt;header&gt;</code>（ヘッダー）、<code>&lt;nav&gt;</code>（主要ナビ）、<code>&lt;main&gt;</code>（ページ固有の主コンテンツ・原則1つ）、<code>&lt;article&gt;</code>（記事やカードなど単体で完結する塊）、<code>&lt;section&gt;</code>（見出しを持つ意味のまとまり）、<code>&lt;aside&gt;</code>（補足・サイドバー）、<code>&lt;footer&gt;</code>（フッター）。</li>
+          <li><strong>クリック操作は <code>&lt;div&gt;</code> ではなく <code>&lt;button&gt;</code>、ページ遷移は <code>&lt;a href&gt;</code>：</strong> <code>&lt;button&gt;</code> なら標準で Tab キーフォーカス・Enter / Space キー押下・無効化（<code>disabled</code>）に対応します。さらに <code>&lt;form&gt;</code> 内の送信以外のボタンには<strong>必ず <code>type="button"</code></strong> を付け、意図しないフォーム送信を防ぎます。</li>
+          <li><strong>フォームは必ず <code>&lt;label for="id"&gt;</code> で紐づける：</strong> ラベル文字をクリックしても入力欄にフォーカスが当たり、読み上げツールも項目名を正しく案内できます。</li>
+          <li><strong>見出しレベルとアイコンボタン：</strong> <code>h1 → h2 → h3</code> と階層を飛ばさず構成し、テキストのない「×」ボタンや検索アイコンボタンには <code>aria-label="モーダルを閉じる"</code> を付与します。</li>
+        </ul>
+
+        <!-- 7. クイズ＆演習 -->
+        <h2 id="practice">7. 理解度チェック＆ハンズオン演習</h2>
+
+        <div class="quiz-box" data-explain="親や祖先に overflow: hidden があると sticky のスクロール追従が無効化されます。横はみ出しを防ぎつつ sticky を生かすには overflow-x: clip を使います。">
+          <div class="quiz-q">Q1. 記事ページの目次サイドバーに <code>position: sticky; top: 80px; align-self: start;</code> を指定したのに、スクロールしても全く追従しない。最も疑うべき原因と対策は？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="true">A. 祖先要素のどこかに <code>overflow: hidden</code> が付いている → <code>overflow-x: clip</code> に変える</button>
+            <button class="quiz-opt" type="button" data-correct="false">B. <code>z-index</code> が指定されていない → <code>z-index: 999</code> を付ける</button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>position: sticky</code> は Grid コンテナ内では使えない → Flexbox に変える</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="transform を指定すると z-index を書いていなくても新しい Stacking Context が生成されます。そのためカード内のドロップダウン（z-index: 9999）がカード内に閉じ込められ、後から描画される隣のカードの下に潜ります。">
+          <div class="quiz-q">Q2. ホバー時にカードを少し浮かす <code>.card:hover { transform: translateY(-2px); }</code> を追加したところ、カード内のドロップダウン（<code>z-index: 9999</code>）が隣のカードの後ろに隠れるようになった理由は？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>transform</code> を付けると子要素の <code>z-index</code> が自動的に 0 にリセットされるから</button>
+            <button class="quiz-opt" type="button" data-correct="true">B. <code>transform</code> によって親カードに新しい Stacking Context が作られ、子の <code>9999</code> が外に出られなくなったから</button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>translateY</code> は要素を画面の奥（Z軸マイナス方向）へ移動させるから</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="form 要素内の button は type 属性を省略するとデフォルトで type='submit' として扱われます。キャンセルや閉じるボタンには明示的に type='button' を書くのが鉄則です。">
+          <div class="quiz-q">Q3. <code>&lt;form&gt;</code> の中にある「キャンセル」ボタンで <code>&lt;button type="button"&gt;</code> と <code>type</code> 属性を明示する理由は？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="true">A. 省略すると <code>type="submit"</code> 扱いになり、押したときに意図せずフォーム送信が発火してしまうから</button>
+            <button class="quiz-opt" type="button" data-correct="false">B. <code>type="button"</code> がないと CSS の <code>:hover</code> が効かないから</button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>type="button"</code> を書かないと Tab キーでフォーカスできないから</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習1：右上バッジ付きカード＋スティッキー目次サイドバーの実装</span>
+            <span class="pill pill-accent">実践</span>
+          </div>
+          <p>
+            次の2つの要件を満たす CSS を書いてください：<br>
+            ① 記事カード（<code>.article-card</code>）の右上に「NEW」バッジ（<code>.badge-new</code>）を <code>top: 12px; right: 12px;</code> で重ねて配置する。<br>
+            ② 2カラム記事レイアウト（<code>.doc-layout</code>：左メイン <code>minmax(0, 1fr)</code>・右目次 <code>240px</code>）で、右側の目次（<code>.doc-toc</code>）を上から <code>80px</code> の位置でスクロール追従させる（横はみ出し防止も両立すること）。
+          </p>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s1c4-ex1-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを隠す">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s1c4-ex1-ans" data-label-show="模範解答＋解説を見る" data-label-hide="模範解答＋解説を隠す">模範解答＋解説を見る</button>
+          </div>
+          <div id="s1c4-ex1-hint" class="reveal-panel">
+            ① 親の <code>.article-card</code> に <code>position: relative;</code>、子の <code>.badge-new</code> に <code>position: absolute; top: 12px; right: 12px;</code>。② <code>.doc-layout</code> は <code>overflow-x: clip;</code>（<code>hidden</code> はNG）、<code>.doc-toc</code> に <code>position: sticky; top: 80px; align-self: start;</code> を付けます。
+          </div>
+          <div id="s1c4-ex1-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0 0 10px;">
+              <div class="code-header"><span>模範解答 CSS</span><button class="copy-btn" type="button">コピー</button></div>
+              <pre><code class="lang-css">.doc-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 240px;
+  gap: 24px;
+  overflow-x: clip; /* sticky を殺さずに横はみ出しを防止 */
+}
+
+.doc-toc {
+  position: sticky;
+  top: 80px;
+  align-self: start; /* Grid の stretch を解除して移動余地を確保 */
+}
+
+.article-card {
+  position: relative; /* 子 absolute の基準点（z-index 未指定なので新SCは作らない） */
+  padding: 20px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+}
+
+.badge-new {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 700;
+}</code></pre>
+            </div>
+            <p style="font-size:0.9rem; margin:0;">
+              <strong>解説：</strong><code>.article-card</code> には <code>position: relative;</code> だけを書き、不要な <code>z-index</code> は付けないことで余計な Stacking Context 生成を避けています。<code>.doc-toc</code> の <code>align-self: start;</code> は Grid で sticky を使うときの必須セットです。
+            </p>
+          </div>
+        </div>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習2：<code>&lt;div&gt;</code> だらけの UI をセマンティック＆アクセシブルな HTML に改善</span>
+            <span class="pill pill-accent">リファクタリング</span>
+          </div>
+          <p>
+            次の HTML にはアクセシビリティとセマンティクス上の問題が 6 箇所含まれています。正しいタグ・属性に書き直してください。
+          </p>
+          <div class="code-block" style="margin:10px 0 12px;">
+            <div class="code-header"><span>問題のある HTML</span><button class="copy-btn" type="button">コピー</button></div>
+            <pre><code class="lang-html">&lt;div class="top-nav"&gt;
+  &lt;div class="link" onclick="location.href='/docs'"&gt;ドキュメント&lt;/div&gt;
+  &lt;div class="icon-btn" onclick="openSearch()"&gt;🔍&lt;/div&gt;
+&lt;/div&gt;
+
+&lt;div class="content"&gt;
+  &lt;h1&gt;お問い合わせ&lt;/h1&gt;
+  &lt;h3&gt;入力フォーム&lt;/h3&gt;
+  &lt;form&gt;
+    &lt;div&gt;メールアドレス&lt;/div&gt;
+    &lt;input type="email" name="email" required /&gt;
+    &lt;button onclick="resetForm()"&gt;クリア&lt;/button&gt;
+    &lt;div class="submit-btn" onclick="submitForm()"&gt;送信する&lt;/div&gt;
+  &lt;/form&gt;
+&lt;/div&gt;</code></pre>
+          </div>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s1c4-ex2-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを隠す">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s1c4-ex2-ans" data-label-show="模範解答＋解説を見る" data-label-hide="模範解答＋解説を隠す">模範解答＋解説を見る</button>
+          </div>
+          <div id="s1c4-ex2-hint" class="reveal-panel">
+            ① <code>&lt;nav&gt;</code> と <code>&lt;main&gt;</code> を使う ② 遷移は <code>&lt;a href&gt;</code>、アクションは <code>&lt;button type="button"&gt;</code> ③ アイコンのみボタンに <code>aria-label</code> ④ <code>h1</code> の次は <code>h2</code> ⑤ <code>&lt;label for&gt;</code> と <code>id</code> を紐づけ ⑥ クリアは <code>type="button"</code>（または <code>reset</code>）、送信は <code>&lt;button type="submit"&gt;</code>。
+          </div>
+          <div id="s1c4-ex2-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0 0 10px;">
+              <div class="code-header"><span>改善後のセマンティック HTML</span><button class="copy-btn" type="button">コピー</button></div>
+              <pre><code class="lang-html">&lt;nav class="top-nav" aria-label="メインナビゲーション"&gt;
+  &lt;a class="link" href="/docs"&gt;ドキュメント&lt;/a&gt;
+  &lt;button class="icon-btn" type="button" aria-label="検索を開く"&gt;🔍&lt;/button&gt;
+&lt;/nav&gt;
+
+&lt;main class="content"&gt;
+  &lt;h1&gt;お問い合わせ&lt;/h1&gt;
+  &lt;h2&gt;入力フォーム&lt;/h2&gt;
+  &lt;form&gt;
+    &lt;label for="contact-email"&gt;メールアドレス&lt;/label&gt;
+    &lt;input id="contact-email" type="email" name="email" required /&gt;
+    &lt;button type="button"&gt;クリア&lt;/button&gt;
+    &lt;button type="submit"&gt;送信する&lt;/button&gt;
+  &lt;/form&gt;
+&lt;/main&gt;</code></pre>
+            </div>
+            <p style="font-size:0.9rem; margin:0;">
+              <strong>解説：</strong>キーボードだけで Tab 移動・Enter 送信・ラベルクリックでフォーカス移動がすべてネイティブに機能するようになりました。この習慣は第3段階（React）で JSX を書くときもそのまま活かされます！
+            </p>
+          </div>
+        </div>
+
+        <!-- Chapter Footer -->
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第4章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch03-css-grid.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第3章：CSS Grid 完全攻略</span>
+          </a>
+          <a class="nav-next" href="./ch05-practice-and-cheat.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第5章：HTML/CSS 総合演習＆チートシート</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+  <script>
+    (function () {
+      const cardA = document.getElementById("sc-card-a");
+      const statusEl = document.getElementById("sc-status");
+      const cssOut = document.getElementById("sc-css-out");
+      const btns = document.querySelectorAll("[data-sc-mode]");
+
+      const modes = {
+        normal: {
+          style: { zIndex: "auto", transform: "none", opacity: "1", isolation: "auto" },
+          ok: true,
+          status: "✅ 正常：親カード A は新 Stacking Context を作らないため、ドロップダウン（z-index: 9999）がカード B（z-index: 2）の手前に出ます！",
+          css: ".card-a {\n  position: relative;\n  /* z-index は auto（未指定）→ 新コンテキストは作られない */\n}\n.dropdown {\n  position: absolute;\n  z-index: 9999; /* ルート上でカード B の z-index: 2 と直接勝負して勝つ */\n}\n.card-b {\n  position: relative;\n  z-index: 2;\n}"
+        },
+        z1: {
+          style: { zIndex: "1", transform: "none", opacity: "1", isolation: "auto" },
+          ok: false,
+          status: "⚠ 潜り込み発生！親カード A に z-index: 1 が付いたため新コンテキストが生成され、子 9999 がカード B（z-index: 2）に負けました！",
+          css: ".card-a {\n  position: relative;\n  z-index: 1; /* ★ ここで 1階（新コンテキスト）が生成される！ */\n}\n.dropdown {\n  position: absolute;\n  z-index: 9999; /* 1階の中の 9999 なので、2階のカード B に勝てない */\n}\n.card-b {\n  position: relative;\n  z-index: 2;\n}"
+        },
+        transform: {
+          style: { zIndex: "auto", transform: "translateY(-2px)", opacity: "1", isolation: "auto" },
+          ok: false,
+          status: "⚠ 潜り込み発生！z-index を書いていないのに、transform: translateY(-2px) で新コンテキスト（階層 0）ができ、カード B（z-index: 2）に負けました！",
+          css: ".card-a {\n  position: relative;\n  transform: translateY(-2px); /* ★ ホバー浮き上げ等で無自覚に新SCが発生！ */\n}\n.dropdown {\n  position: absolute;\n  z-index: 9999; /* 親のSC内に閉じ込められ、カード B の下に潜る */\n}\n.card-b {\n  position: relative;\n  z-index: 2;\n}"
+        },
+        opacity: {
+          style: { zIndex: "auto", transform: "none", opacity: "0.98", isolation: "auto" },
+          ok: false,
+          status: "⚠ 潜り込み発生！opacity: 0.98（1未満）だけでも新コンテキストが発生し、ドロップダウンがカード B の下に隠れます！",
+          css: ".card-a {\n  position: relative;\n  opacity: 0.98; /* ★ opacity < 1 は自動的に新 Stacking Context を生成 */\n}\n.dropdown {\n  position: absolute;\n  z-index: 9999;\n}\n.card-b {\n  position: relative;\n  z-index: 2;\n}"
+        },
+        isolate: {
+          style: { zIndex: "auto", transform: "none", opacity: "1", isolation: "isolate" },
+          ok: false,
+          status: "ℹ 隔離発生：isolation: isolate は「意図的に」新コンテキストを作って子の z-index を外に漏らさない専用プロパティです。",
+          css: ".card-a {\n  position: relative;\n  isolation: isolate; /* 子の z-index をこのコンポーネント内に封じ込める */\n}\n.dropdown {\n  position: absolute;\n  z-index: 9999;\n}\n.card-b {\n  position: relative;\n  z-index: 2;\n}"
+        }
+      };
+
+      function renderSc(key) {
+        const m = modes[key];
+        btns.forEach((b) => b.classList.toggle("active", b.dataset.scMode === key));
+        cardA.style.zIndex = m.style.zIndex;
+        cardA.style.transform = m.style.transform;
+        cardA.style.opacity = m.style.opacity;
+        cardA.style.isolation = m.style.isolation;
+
+        statusEl.textContent = m.status;
+        statusEl.className = "sc-status-banner " + (m.ok ? "ok" : "trapped");
+        cssOut.textContent = m.css;
+      }
+
+      btns.forEach((b) => {
+        b.addEventListener("click", () => renderSc(b.dataset.scMode));
+      });
+      renderSc("normal");
+    })();
+  </script>
+</body>
+</html>

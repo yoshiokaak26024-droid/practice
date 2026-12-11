@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第1章：変数・型・参照と演算子｜フロントエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage2" data-chapter-id="s2-ch01">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 2</span>
+        <span>フロントエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第2段階：JavaScript 基礎完全網羅</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-primary">第2段階</span>
+            <span class="pill">第1章 / 全7章</span>
+            <span class="pill">目安：40分</span>
+          </div>
+          <h1>第1章：変数・データ型・参照の仕組み・演算子の罠</h1>
+          <p class="lead">
+            JavaScript のバグの大半は「変数のスコープ」「参照の共有（意図しない書き換え）」「暗黙の型変換や <code>||</code> の誤用」から生まれます。React の State 管理にも直結するメモリ構造と演算子の仕様を、ここで完全に押さえましょう。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li><code>const</code> / <code>let</code> / <code>var</code> の違い（スコープ・TDZ・再代入と中身変更の違い）を説明できる</li>
+            <li>プリミティブ型（7種）とオブジェクト型の違い、<code>typeof null</code> の罠と <code>Array.isArray()</code> を正しく扱える</li>
+            <li>値コピーと参照共有を図解レベルで理解し、Shallow Copy の落とし穴と <code>structuredClone()</code> を使い分けられる</li>
+            <li><code>===</code>、Falsy 全8種、<code>?.</code>（オプショナルチェーン）と <code>??</code>（Null 合体演算子）で安全なコードを書ける</li>
+          </ul>
+        </div>
+
+        <!-- 1. const / let / var -->
+        <h2 id="variables">1. <code>const</code> / <code>let</code> / <code>var</code> の決定的な違い</h2>
+        <p>
+          モダン JavaScript の鉄則は<strong>「基本はすべて <code>const</code> を使い、再代入が必要なカウンタや一時変数だけ <code>let</code> にする。<code>var</code> は使わない」</strong>です。なぜ <code>var</code> が避けられるのか、3者の仕様を比較表で確認しましょう。
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>項目</th>
+                <th><code>const</code>（第一選択）</th>
+                <th><code>let</code>（再代入時のみ）</th>
+                <th><code>var</code>（レガシー・非推奨）</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>スコープ</td>
+                <td><strong>ブロックスコープ</strong>（<code>{ ... }</code> 内のみ）</td>
+                <td><strong>ブロックスコープ</strong>（<code>{ ... }</code> 内のみ）</td>
+                <td><strong>関数スコープ</strong>（<code>if</code> や <code>for</code> を突き抜ける）</td>
+              </tr>
+              <tr>
+                <td>再代入</td>
+                <td><span class="badge-bad">不可</span>（<code>TypeError</code>）</td>
+                <td><span class="badge-good">可能</span></td>
+                <td><span class="badge-good">可能</span></td>
+              </tr>
+              <tr>
+                <td>同一スコープでの再宣言</td>
+                <td><span class="badge-bad">不可</span>（<code>SyntaxError</code>）</td>
+                <td><span class="badge-bad">不可</span>（<code>SyntaxError</code>）</td>
+                <td><span class="badge-bad">黙って上書きされる</span>（バグ源）</td>
+              </tr>
+              <tr>
+                <td>宣言前の参照（巻き上げ）</td>
+                <td><strong>TDZ</strong> により <code>ReferenceError</code></td>
+                <td><strong>TDZ</strong> により <code>ReferenceError</code></td>
+                <td>エラーにならず <code>undefined</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>TDZ（Temporal Dead Zone：一時的デッドゾーン）とブロックスコープ</h3>
+        <p>
+          <code>let</code> と <code>const</code> はブロック先頭から宣言行に到達するまでの区間が <strong>TDZ（一時的デッドゾーン）</strong> となり、宣言前にアクセスすると即座に <code>ReferenceError</code> でバグを検知できます。一方 <code>var</code> は宣言だけが関数先頭へ巻き上げられ、初期化前は <code>undefined</code> が返るためバグの発見が遅れます。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>JS（スコープ・TDZ・const とオブジェクト変更の違い）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-js">// 1. ブロックスコープ vs 関数スコープ
+if (true) {
+  var leaked = "外に漏れる";
+  const scoped = "ブロック内だけ";
+}
+console.log(leaked); // "外に漏れる"
+// console.log(scoped); // ReferenceError: scoped is not defined
+
+// 2. TDZ（宣言より前で読むと確実にエラーになる）
+// console.log(count); // ReferenceError: Cannot access 'count' before initialization
+let count = 0;
+
+// 3. 超重要：const は「変数の再代入」を禁止するだけで、オブジェクトの中身変更は防がない
+const cart = { items: ["ノート", "ペン"], total: 680 };
+cart.total = 980;            // OK（参照先のプロパティ変更）
+cart.items.push("消しゴム"); // OK（配列の中身変更）
+// cart = { items: [], total: 0 }; // TypeError: Assignment to constant variable.</code></pre>
+        </div>
+
+        <div class="callout callout-warn">
+          <div class="callout-title">よくある誤解：<code>const</code> ＝ 中身が不変（イミュータブル）ではない</div>
+          <p>
+            <code>const user = { name: "Aoi" }</code> が固定するのは「<code>user</code> が指しているメモリアドレス（参照先）」だけです。オブジェクトの中身を書き換え不可にしたい場合は、第3章で学ぶスプレッド構文による新規作成や <code>Object.freeze()</code> を意識する必要があります。
+          </p>
+        </div>
+
+        <!-- 2. データ型 -->
+        <h2 id="data-types">2. JavaScript のデータ型一覧と <code>typeof</code> の罠</h2>
+        <p>
+          JavaScript の値は大きく<strong>プリミティブ型（7種類）</strong>と<strong>オブジェクト型（参照型）</strong>の2グループに分かれます。配列（<code>Array</code>）も関数（<code>Function</code>）も、内部的にはオブジェクト型の一種です。
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>分類</th>
+                <th>型名</th>
+                <th>代表例</th>
+                <th><code>typeof</code> の結果</th>
+                <th>ポイント</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td rowspan="7"><strong>プリミティブ型</strong><br>（値そのものを保持・不変）</td>
+                <td><code>string</code></td>
+                <td><code>"Hello"</code>, <code>`id:${id}`</code></td>
+                <td><code>"string"</code></td>
+                <td>テンプレートリテラルで式埋め込み可能</td>
+              </tr>
+              <tr>
+                <td><code>number</code></td>
+                <td><code>42</code>, <code>3.14</code>, <code>NaN</code>, <code>Infinity</code></td>
+                <td><code>"number"</code></td>
+                <td>整数と小数の区別なし（IEEE 754 倍精度浮動小数点）</td>
+              </tr>
+              <tr>
+                <td><code>boolean</code></td>
+                <td><code>true</code>, <code>false</code></td>
+                <td><code>"boolean"</code></td>
+                <td>条件分岐の真偽値</td>
+              </tr>
+              <tr>
+                <td><code>undefined</code></td>
+                <td><code>undefined</code></td>
+                <td><code>"undefined"</code></td>
+                <td>「未代入・未定義」を表す既定値</td>
+              </tr>
+              <tr class="hl-warn">
+                <td><code>null</code></td>
+                <td><code>null</code></td>
+                <td><code>"object"</code>（罠！）</td>
+                <td>「意図的に空・値なし」を表す。判定は <code>x === null</code></td>
+              </tr>
+              <tr>
+                <td><code>symbol</code></td>
+                <td><code>Symbol("key")</code></td>
+                <td><code>"symbol"</code></td>
+                <td>衝突しない一意な識別子</td>
+              </tr>
+              <tr>
+                <td><code>bigint</code></td>
+                <td><code>9007199254740993n</code></td>
+                <td><code>"bigint"</code></td>
+                <td><code>Number.MAX_SAFE_INTEGER</code> を超える巨大整数</td>
+              </tr>
+              <tr>
+                <td rowspan="3"><strong>オブジェクト型</strong><br>（参照を保持・可変）</td>
+                <td>Object</td>
+                <td><code>{ id: 1, name: "Ken" }</code></td>
+                <td><code>"object"</code></td>
+                <td>キーと値のコレクション</td>
+              </tr>
+              <tr class="hl-warn">
+                <td>Array</td>
+                <td><code>[10, 20, 30]</code></td>
+                <td><code>"object"</code>（罠！）</td>
+                <td>配列判定は必ず <code>Array.isArray(x)</code> を使う</td>
+              </tr>
+              <tr>
+                <td>Function</td>
+                <td><code>() =&gt; {}</code></td>
+                <td><code>"function"</code></td>
+                <td>呼び出し可能なオブジェクト</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>JS（安全な型チェックの実務パターン）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-js">console.log(typeof null);            // "object" ← 言語仕様初期からの歴史的バグ
+console.log(typeof [1, 2, 3]);       // "object" ← 配列も "object" になる
+console.log(Array.isArray([1, 2]));  // true     ← 配列判定の正解
+console.log(Number.isNaN(NaN));      // true     ← NaN === NaN は false になるため必須
+console.log(0.1 + 0.2 === 0.3);      // false (0.30000000000000004) 金額計算は整数(円/セント)で扱う</code></pre>
+        </div>
+
+        <!-- 3. 値コピーと参照共有 -->
+        <h2 id="value-vs-reference">3. 値コピー vs 参照共有と Shallow / Deep Copy</h2>
+        <p>
+          変数を別の変数に代入したときの挙動が、プリミティブ型とオブジェクト型では根本的に異なります。<strong>プリミティブ型は「値そのもの」がコピー</strong>されますが、<strong>オブジェクト型は「ヒープメモリ上の場所を指すアドレス（参照）」だけがコピー</strong>されます。
+        </p>
+
+        <div class="diagram-box">
+          <svg viewBox="0 0 760 270" width="100%" style="max-width:740px;" role="img" aria-label="値コピーと参照共有のメモリ図">
+            <!-- Left: Primitive -->
+            <rect x="12" y="12" width="340" height="246" rx="10" fill="var(--surface-alt)" stroke="var(--border-strong)" stroke-width="1.5"/>
+            <text x="182" y="38" text-anchor="middle" font-size="14" font-weight="700" fill="var(--primary)">プリミティブ型（値コピー）</text>
+            <text x="182" y="58" text-anchor="middle" font-size="11.5" fill="var(--text-muted)">let a = 10; let b = a; b = 20;</text>
+
+            <rect x="42" y="82" width="120" height="58" rx="8" fill="var(--surface)" stroke="var(--primary)" stroke-width="1.8"/>
+            <text x="102" y="104" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">変数 a</text>
+            <text x="102" y="126" text-anchor="middle" font-size="15" font-weight="700" fill="var(--primary)">10</text>
+
+            <rect x="202" y="82" width="120" height="58" rx="8" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.8"/>
+            <text x="262" y="104" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">変数 b</text>
+            <text x="262" y="126" text-anchor="middle" font-size="15" font-weight="700" fill="var(--accent)">20</text>
+
+            <text x="182" y="182" text-anchor="middle" font-size="12" fill="var(--text)">別の箱に値が複製されるため</text>
+            <text x="182" y="202" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent)">b を変えても a は 10 のまま</text>
+
+            <!-- Right: Reference -->
+            <rect x="372" y="12" width="376" height="246" rx="10" fill="var(--surface-alt)" stroke="var(--border-strong)" stroke-width="1.5"/>
+            <text x="560" y="38" text-anchor="middle" font-size="14" font-weight="700" fill="var(--danger)">オブジェクト型（参照共有）</text>
+            <text x="560" y="58" text-anchor="middle" font-size="11.5" fill="var(--text-muted)">const u1 = { name: "Ken" }; const u2 = u1;</text>
+
+            <rect x="394" y="80" width="110" height="44" rx="8" fill="var(--surface)" stroke="var(--primary)" stroke-width="1.8"/>
+            <text x="449" y="99" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">u1</text>
+            <text x="449" y="116" text-anchor="middle" font-size="11" fill="var(--text-muted)">参照 #0xA1</text>
+
+            <rect x="394" y="140" width="110" height="44" rx="8" fill="var(--surface)" stroke="var(--danger)" stroke-width="1.8"/>
+            <text x="449" y="159" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">u2</text>
+            <text x="449" y="176" text-anchor="middle" font-size="11" fill="var(--text-muted)">参照 #0xA1</text>
+
+            <line x1="504" y1="102" x2="562" y2="128" stroke="var(--primary)" stroke-width="2"/>
+            <line x1="504" y1="162" x2="562" y2="138" stroke="var(--danger)" stroke-width="2"/>
+
+            <rect x="566" y="96" width="162" height="76" rx="8" fill="var(--surface)" stroke="var(--warn)" stroke-width="2"/>
+            <text x="647" y="118" text-anchor="middle" font-size="11" font-weight="700" fill="var(--warn)">ヒープ領域 #0xA1</text>
+            <text x="647" y="140" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--text)">{ name: "Rina" }</text>
+            <text x="647" y="160" text-anchor="middle" font-size="10.5" fill="var(--danger)">u2.name 変更で u1 も変化!</text>
+
+            <text x="560" y="216" text-anchor="middle" font-size="12" font-weight="700" fill="var(--danger)">u1 === u2 は true（同じ実体を指す）</text>
+            <text x="560" y="236" text-anchor="middle" font-size="11.5" fill="var(--text-muted)">内容が同じ別オブジェクト { name: "Rina" } とは === で false</text>
+          </svg>
+          <div class="diagram-caption">図1-1：プリミティブ型は値が複製され、オブジェクト型は同じ実体への参照（アドレス）を共有する</div>
+        </div>
+
+        <h3>Shallow Copy（浅いコピー）の罠と Deep Copy（深いコピー）</h3>
+        <p>
+          スプレッド構文 <code>{ ...obj }</code> や <code>[...arr]</code> は<strong>第1階層（トップレベル）だけを新しく複製</strong>する <strong>Shallow Copy（浅いコピー）</strong> です。オブジェクトの内部にさらにネストしたオブジェクトや配列がある場合、その内側の参照は元のデータと共有されたままになります。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>JS（Shallow Copy の罠 vs structuredClone による Deep Copy）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-js">const original = {
+  title: "フロントエンド入門",
+  meta: { views: 100, tags: ["JS", "CSS"] }
+};
+
+// ❌ Shallow Copy：meta は元のオブジェクトと同じ参照を共有している！
+const shallow = { ...original };
+shallow.title = "タイトル変更";       // 第1階層は分離されているので original は無傷
+shallow.meta.views = 999;            // ネスト先を書き換えると original.meta.views も 999 に！
+console.log(original.meta.views);    // 999（意図しない副作用！）
+
+// ✅ Deep Copy：標準 API structuredClone() はネストの奥まで完全複製する
+const freshOriginal = {
+  title: "フロントエンド入門",
+  meta: { views: 100, tags: ["JS", "CSS"] }
+};
+const deep = structuredClone(freshOriginal);
+deep.meta.views = 999;
+deep.meta.tags.push("React");
+console.log(freshOriginal.meta.views); // 100（安全！）
+console.log(freshOriginal.meta.tags);  // ["JS", "CSS"]（安全！）</code></pre>
+        </div>
+
+        <div class="callout callout-tip">
+          <div class="callout-title"><code>structuredClone()</code> の注意点と React での使い分け</div>
+          <p>
+            <code>structuredClone()</code> はモダンブラウザ・Node.js 17+ で標準利用でき、<code>Date</code>・<code>Map</code>・<code>Set</code>・循環参照もコピーできますが、<strong>関数（Function）や DOM ノードは複製できずエラー</strong>になります。実務（特に React の State 更新）では、変更するネスト階層だけを <code>{ ...prev, meta: { ...prev.meta, views: 999 } }</code> のようにスプレッドで作り直す手法も多用します（第3章で詳解）。
+          </p>
+        </div>
+
+        <!-- 4. === と Truthy / Falsy -->
+        <h2 id="equality-falsy">4. 厳密等価 <code>===</code> と Truthy / Falsy 全8種</h2>
+        <p>
+          JavaScript には <code>==</code>（緩やかな等価）と <code>===</code>（厳密等価）があります。<code>==</code> は比較前に複雑な暗黙の型変換を行うため、人間には予測不能な結果を生み出します。<strong>比較は原則すべて <code>===</code> / <code>!==</code> を使う</strong>のが鉄則です。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>JS（== が引き起こす暗黙の型変換の怖さ）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-js">// == は勝手に型変換する（バグの温床）
+console.log(0 == "");          // true
+console.log(0 == "0");         // true
+console.log("" == "0");        // false（推移律すら成り立たない！）
+console.log(false == "0");     // true
+console.log(null == undefined);// true（ここだけ例外的に利用されることもある）
+
+// === は型と値の両方が一致したときだけ true
+console.log(0 === "");         // false
+console.log(0 === "0");        // false
+console.log(null === undefined);// false</code></pre>
+        </div>
+
+        <h3>Falsy（偽とみなされる値）は全部で8つだけ覚える</h3>
+        <p>
+          <code>if (value)</code> のように真偽値が期待される文脈で <code>false</code> 扱いになる値を <strong>Falsy</strong>、それ以外すべてを <strong>Truthy</strong> と呼びます。Falsy は以下の<strong>8種類だけ</strong>です。裏を返せば、<strong>空配列 <code>[]</code> や空オブジェクト <code>{}</code>、文字列 <code>"0"</code> や <code>"false"</code> はすべて Truthy</strong> なので要注意です！
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>区分</th>
+                <th>該当する値</th>
+                <th>実務での注意点</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="hl-danger">
+                <td><strong>Falsy（全8種）</strong></td>
+                <td><code>false</code>, <code>0</code>, <code>-0</code>, <code>0n</code>, <code>""</code>, <code>null</code>, <code>undefined</code>, <code>NaN</code></td>
+                <td>数量 <code>0</code> や空文字 <code>""</code> も Falsy になるため、<code>if (count)</code> や <code>count || 10</code> で意図せず弾かれる事故が頻発</td>
+              </tr>
+              <tr class="hl-match">
+                <td><strong>間違えやすい Truthy</strong></td>
+                <td><code>[]</code>, <code>{}</code>, <code>"0"</code>, <code>"false"</code>, <code>" "</code>（空白）</td>
+                <td>「配列が空か」は <code>if (arr)</code> ではなく <code>if (arr.length === 0)</code> で判定する</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3><code>null</code> と <code>undefined</code> の使い分け</h3>
+        <ul>
+          <li><strong><code>undefined</code></strong>：JavaScript エンジンが自動で与える「まだ値がない」状態（未初期化変数、存在しないプロパティ、<code>return</code> のない関数の戻り値、省略された引数）。</li>
+          <li><strong><code>null</code></strong>：開発者が明示的に代入する「意図的な空・対象が存在しない」状態（例：検索結果なし、未ログイン時の <code>currentUser = null</code>、JSON の空値）。</li>
+        </ul>
+
+        <!-- 5. ?. と ?? -->
+        <h2 id="optional-nullish">5. オプショナルチェーン <code>?.</code> と Null 合体演算子 <code>??</code></h2>
+        <p>
+          API レスポンスなど深くネストされたオブジェクトを安全に読み取るために、ES2020 で導入された <code>?.</code> と <code>??</code> は現代のフロントエンド開発に欠かせません。
+        </p>
+
+        <div class="grid-2">
+          <div class="card">
+            <h4>オプショナルチェーン <code>?.</code></h4>
+            <p style="font-size:0.9rem; margin:0;">
+              左側が <code>null</code> または <code>undefined</code> の場合、<code>TypeError</code> でクラッシュせず即座に <code>undefined</code> を返します。プロパティ（<code>obj?.a</code>）、配列添字（<code>arr?.[0]</code>）、関数呼び出し（<code>fn?.()</code>）の3形式で書けます。
+            </p>
+          </div>
+          <div class="card">
+            <h4>Null 合体演算子 <code>??</code></h4>
+            <p style="font-size:0.9rem; margin:0;">
+              左側が <strong><code>null</code> または <code>undefined</code> のときだけ</strong>右側のデフォルト値を返します。<code>0</code>・<code>""</code>・<code>false</code> は有効な値としてそのまま保持されます。
+            </p>
+          </div>
+        </div>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>JS（|| によるバグ vs ?? による安全なデフォルト値）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-js">const settings = {
+  itemsPerPage: 0,       // 0件（無制限）を意図して設定
+  nickname: "",          // 意図的に空文字を設定
+  notifications: false   // 通知オフを設定
+};
+
+// ❌ || は Falsy すべて（0, "", false）をフォールバックで上書きしてしまう！
+console.log(settings.itemsPerPage || 20);    // 20 ← 0 が壊れた！
+console.log(settings.nickname || "ゲスト");   // "ゲスト" ← 空文字が壊れた！
+console.log(settings.notifications || true); // true ← オフ設定がオンに！
+
+// ✅ ?? は null / undefined のときだけフォールバックする
+console.log(settings.itemsPerPage ?? 20);    // 0
+console.log(settings.nickname ?? "ゲスト");   // ""
+console.log(settings.notifications ?? true); // false
+console.log(settings.theme ?? "light");      // "light"（undefined なので補完）
+
+// ?. と ?? の黄金コンビ（API レスポンスの安全な読み取り）
+const apiResponse = { user: { profile: null } };
+const city = apiResponse?.user?.profile?.address?.city ?? "未登録";
+console.log(city); // "未登録"（途中でクラッシュしない）</code></pre>
+        </div>
+
+        <!-- 6. クイズ＆演習 -->
+        <h2 id="practice">6. 理解度チェック＆ハンズオン演習</h2>
+
+        <div class="quiz-box" data-explain="スプレッド構文 { ...a } は第1階層だけの Shallow Copy です。ネストされた profile オブジェクトの参照は共有されているため、b.profile.role を変えると a.profile.role も 'admin' に変わります。">
+          <div class="quiz-q">Q1. 次のコードを実行したとき、<code>console.log(a.profile.role)</code> は何を出力する？<br><code>const a = { name: "Sato", profile: { role: "guest" } }; const b = { ...a }; b.profile.role = "admin";</code></div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>"guest"</code>（スプレッド構文で完全に別オブジェクトになったから）</button>
+            <button class="quiz-opt" type="button" data-correct="true">B. <code>"admin"</code>（ネストされた <code>profile</code> は参照を共有しているから）</button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>TypeError</code>（<code>const</code> で宣言した <code>a</code> の中身は変えられないから）</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="?? は左側が null または undefined のときだけ右側を返します。0 や '' は null/undefined ではないため左側の値が採用されます。一方 || は Falsy すべてで右側を採用します。">
+          <div class="quiz-q">Q2. <code>const discount = 0;</code> のとき、<code>(discount || 10)</code> と <code>(discount ?? 10)</code> の評価結果の組み合わせとして正しいものは？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>0</code> と <code>0</code></button>
+            <button class="quiz-opt" type="button" data-correct="true">B. <code>10</code> と <code>0</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>10</code> と <code>10</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">D. <code>0</code> と <code>10</code></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="空配列 [] はオブジェクト型であり Truthy です。Boolean([]) は true になります。Falsy 8種は false, 0, -0, 0n, '', null, undefined, NaN です。">
+          <div class="quiz-q">Q3. 次のうち、<code>if (...)</code> の条件式に入れたときに <strong>Truthy（真）</strong> として評価されるものはどれ？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>NaN</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">B. <code>""</code>（空文字列）</button>
+            <button class="quiz-opt" type="button" data-correct="true">C. <code>[]</code>（空配列）</button>
+            <button class="quiz-opt" type="button" data-correct="false">D. <code>0</code></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <!-- Exercise 1 -->
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習1：参照共有による意図しない副作用バグを修正しよう</span>
+            <span class="pill pill-accent">DevTools / Node 実行</span>
+          </div>
+          <p>
+            以下のコードはデフォルトの商品設定 <code>defaultProduct</code> を複製してセール商品を作ろうとしていますが、<code>defaultProduct.tags</code> や <code>defaultProduct.pricing.taxRate</code> まで書き換わってしまうバグがあります。元データを一切破壊しないように修正してください。
+          </p>
+          <div class="code-block">
+            <div class="code-header">
+              <span>スターターコード（バグあり）</span>
+              <button class="copy-btn" type="button">コピー</button>
+            </div>
+            <pre><code class="lang-js">const defaultProduct = {
+  name: "キーボード",
+  tags: ["PC", "周辺機器"],
+  pricing: { price: 8000, taxRate: 0.1 }
+};
+
+function createSaleProduct(base, salePrice) {
+  const copy = { ...base }; // ← ここが Shallow Copy のためバグの原因！
+  copy.pricing.price = salePrice;
+  copy.tags.push("セール");
+  return copy;
+}
+
+const saleItem = createSaleProduct(defaultProduct, 6400);
+console.log("セール品:", saleItem.pricing.price, saleItem.tags);
+console.log("元データ:", defaultProduct.pricing.price, defaultProduct.tags);
+// 期待する元データ出力: 8000 ['PC', '周辺機器']</code></pre>
+          </div>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s2c1-ex1-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを隠す">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s2c1-ex1-ans" data-label-show="模範解答＋解説を見る" data-label-hide="解答を閉じる">模範解答＋解説を見る</button>
+          </div>
+          <div id="s2c1-ex1-hint" class="reveal-panel">
+            <code>structuredClone(base)</code> で丸ごとディープコピーするか、ネストしている <code>tags</code> と <code>pricing</code> もそれぞれ <code>[...base.tags]</code>・<code>{ ...base.pricing }</code> で新しく作成します。
+          </div>
+          <div id="s2c1-ex1-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0 0 10px;">
+              <div class="code-header"><span>模範解答（2パターン）</span><button class="copy-btn" type="button">コピー</button></div>
+              <pre><code class="lang-js">// 解法A：structuredClone による完全な Deep Copy
+function createSaleProduct(base, salePrice) {
+  const copy = structuredClone(base);
+  copy.pricing.price = salePrice;
+  copy.tags.push("セール");
+  return copy;
+}
+
+// 解法B：変更する階層だけをイミュータブルに作り直す（React でもよく使う書き方）
+function createSaleProductImmutable(base, salePrice) {
+  return {
+    ...base,
+    tags: [...base.tags, "セール"],
+    pricing: { ...base.pricing, price: salePrice }
+  };
+}</code></pre>
+            </div>
+            <p style="font-size:0.9rem; margin:0;">
+              <strong>解説：</strong>解法Aはネストが深くても漏れなく安全に複製できます。解法Bは既存のオブジェクトを一切ミューテート（変更）せずに新しい構造を返すため、React の State 更新と完全に同じ思考法です。
+            </p>
+          </div>
+        </div>
+
+        <!-- Exercise 2 -->
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習2：<code>?.</code> と <code>??</code> で安全なユーザー設定パーサーを書こう</span>
+            <span class="pill pill-accent">DevTools / Node 実行</span>
+          </div>
+          <p>
+            API から受け取る不完全なオブジェクト <code>raw</code> から、以下の仕様で安全な設定オブジェクトを返す関数 <code>parseUserSettings(raw)</code> を実装してください。
+          </p>
+          <ul>
+            <li><code>displayName</code>：<code>raw.profile.name</code>（<code>null</code>/<code>undefined</code> なら <code>"匿名ユーザー"</code>。ただし <code>""</code> の場合はそのまま <code>""</code> を保持）</li>
+            <li><code>maxRetry</code>：<code>raw.options.maxRetry</code>（<code>null</code>/<code>undefined</code> なら <code>3</code>。ただし <code>0</code> の場合はそのまま <code>0</code> を保持）</li>
+            <li><code>theme</code>：<code>raw.options.theme</code>（<code>null</code>/<code>undefined</code> なら <code>"system"</code>）</li>
+            <li><code>raw</code> 自体が <code>null</code> や <code>undefined</code> でも例外を投げずにデフォルト設定を返すこと</li>
+          </ul>
+          <div class="code-block">
+            <div class="code-header">
+              <span>スターターコード＆テストケース</span>
+              <button class="copy-btn" type="button">コピー</button>
+            </div>
+            <pre><code class="lang-js">function parseUserSettings(raw) {
+  // ここに実装
+}
+
+console.log(parseUserSettings({ profile: { name: "" }, options: { maxRetry: 0 } }));
+// 期待: { displayName: '', maxRetry: 0, theme: 'system' }
+
+console.log(parseUserSettings(null));
+// 期待: { displayName: '匿名ユーザー', maxRetry: 3, theme: 'system' }</code></pre>
+          </div>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s2c1-ex2-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを隠す">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s2c1-ex2-ans" data-label-show="模範解答＋解説を見る" data-label-hide="解答を閉じる">模範解答＋解説を見る</button>
+          </div>
+          <div id="s2c1-ex2-hint" class="reveal-panel">
+            <code>raw?.profile?.name ?? "匿名ユーザー"</code> のように、チェーンのすべての接続点に <code>?.</code> を使い、フォールバックには <code>||</code> ではなく <code>??</code> を使います。
+          </div>
+          <div id="s2c1-ex2-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0 0 10px;">
+              <div class="code-header"><span>模範解答</span><button class="copy-btn" type="button">コピー</button></div>
+              <pre><code class="lang-js">function parseUserSettings(raw) {
+  return {
+    displayName: raw?.profile?.name ?? "匿名ユーザー",
+    maxRetry: raw?.options?.maxRetry ?? 3,
+    theme: raw?.options?.theme ?? "system"
+  };
+}</code></pre>
+            </div>
+            <p style="font-size:0.9rem; margin:0;">
+              <strong>解説：</strong><code>raw</code> が <code>null</code> でも <code>raw?.profile?.name</code> は例外を出さずに <code>undefined</code> へ評価され、直後の <code>??</code> で既定値にフォールバックされます。一方 <code>maxRetry: 0</code> や <code>name: ""</code> は <code>null</code> / <code>undefined</code> ではないため壊れずに保持されます。
+            </p>
+          </div>
+        </div>
+
+        <!-- Chapter Footer -->
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第1章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="../stage1/ch05-practice-and-cheat.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第1段階 第5章：HTML/CSS 総合演習＆チートシート</span>
+          </a>
+          <a class="nav-next" href="./ch02-functions-scope-closures.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第2章：関数・スコープ・クロージャ・this</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

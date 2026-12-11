@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第3章：配列・オブジェクトとイミュータブル処理｜フロントエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage2" data-chapter-id="s2-ch03">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 2</span>
+        <span>フロントエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第2段階：JavaScript 基礎完全網羅</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-primary">第2段階</span>
+            <span class="pill">第3章 / 全7章</span>
+            <span class="pill">目安：50分</span>
+          </div>
+          <h1>第3章：配列・オブジェクト操作とイミュータブル処理</h1>
+          <p class="lead">
+            モダンなフロントエンド開発（特に React）では、既存データを直接書き換えず「新しい配列・オブジェクトを作って返す」<strong>イミュータブル（非破壊）な操作</strong>が基本になります。分割代入・スプレッド構文・配列高階メソッドを自在に組み合わせる力を養いましょう。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li>分割代入（リネーム・デフォルト値・引数展開）とスプレッド構文で簡潔かつ非破壊にデータを扱える</li>
+            <li><code>Object.keys / values / entries / fromEntries</code> や <code>Set</code> / <code>Map</code> の使いどころを判断できる</li>
+            <li><code>map / filter / find / some / every / reduce / flatMap / toSorted</code> を用途に応じて適切に選べる</li>
+            <li>破壊的メソッドと非破壊メソッドの違い、特に <code>Array.prototype.sort()</code> の2つの罠を回避できる</li>
+          </ul>
+        </div>
+
+        <!-- 1. 分割代入とスプレッド構文 -->
+        <h2 id="destructuring-spread">1. 分割代入とスプレッド構文によるイミュータブル更新</h2>
+        <p>
+          <strong>分割代入（Destructuring）</strong>は、配列やオブジェクトから必要な要素だけを一気に変数へ取り出す構文です。関数の引数に直接書くと、受け取る Props やオプションが一目で分かりやすくなります。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>JS（分割代入・リネーム・デフォルト値・引数での活用）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-js">const user = { id: 42, name: "Haruka", plan: "pro", bio: undefined };
+
+// 別名リネーム（name → userName）＋ デフォルト値（bio が undefined なら補完）
+const { name: userName, plan, bio = "自己紹介未設定", ...rest } = user;
+console.log(userName, plan, bio); // "Haruka" "pro" "自己紹介未設定"
+console.log(rest);                // { id: 42 }
+
+// 配列の分割代入（位置で取り出す）
+const [first, second, ...others] = ["HTML", "CSS", "JS", "React"];
+console.log(first, others); // "HTML" ["JS", "React"]
+
+// 関数の引数で直接分割代入（React コンポーネントの Props で毎回使う形！）
+function renderBadge({ label, count = 0, tone = "neutral" }) {
+  return `[${tone}] ${label} (${count})`;
+}
+console.log(renderBadge({ label: "未読", count: 5 })); // "[neutral] 未読 (5)"</code></pre>
+        </div>
+
+        <h3>スプレッド構文 <code>...</code> による非破壊の追加・更新・削除</h3>
+        <p>
+          元の配列やオブジェクトを直接 <code>push</code> や代入で変更すると、参照を共有している別箇所に副作用が出たり、React が状態変化を検知できなくなったりします。<strong>「追加・更新・削除をすべて新しい配列・オブジェクト生成で行う」</strong>以下の4パターンは暗記レベルで身につけましょう。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>JS（React State 更新の土台：イミュータブル CRUD 4パターン）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-js">const tasks = [
+  { id: 1, title: "仕様確認", done: false },
+  { id: 2, title: "UI実装", done: false }
+];
+
+// ① 追加（push ではなくスプレッドで新配列を作る）
+const added = [...tasks, { id: 3, title: "テスト", done: false }];
+
+// ② 特定要素の更新（map + スプレッドで該当オブジェクトだけ新しく作る）
+const toggled = tasks.map((t) =&gt;
+  t.id === 2 ? { ...t, done: !t.done } : t
+);
+
+// ③ 削除（splice ではなく filter で除外した新配列を作る）
+const removed = tasks.filter((t) =&gt; t.id !== 1);
+
+// ④ オブジェクトのプロパティ更新＆削除（計算プロパティ名も活用）
+const field = "email";
+const profile = { name: "Aoi", email: "old@example.com", tempToken: "xyz" };
+const updatedProfile = { ...profile, [field]: "new@example.com" };
+const { tempToken, ...safeProfile } = updatedProfile; // tempToken だけ除外した新オブジェクト</code></pre>
+        </div>
+
+        <!-- 2. Object 静的メソッド & Set / Map -->
+        <h2 id="object-set-map">2. <code>Object</code> 変換メソッドと <code>Set</code> / <code>Map</code></h2>
+        <p>
+          オブジェクト自体は <code>map</code> や <code>filter</code> を持っていませんが、<code>Object.entries()</code> で <code>[key, value]</code> の配列に変換すれば配列メソッドで自在に加工し、<code>Object.fromEntries()</code> で再びオブジェクトに戻せます。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>JS（Object.entries / fromEntries・Set・Map の実用例）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-js">// 1. Object.entries + filter + fromEntries（条件に合うプロパティだけ残す）
+const scores = { html: 92, css: 78, js: 88, react: 65 };
+const passed = Object.fromEntries(
+  Object.entries(scores).filter(([, score]) =&gt; score &gt;= 80)
+);
+console.log(passed); // { html: 92, js: 88 }
+
+// 2. Set：重複除去と O(1) の高速存在チェック
+const rawTags = ["react", "js", "css", "js", "react"];
+const uniqueTags = [...new Set(rawTags)]; // ["react", "js", "css"]
+const selectedIds = new Set([101, 205, 309]);
+console.log(selectedIds.has(205));        // true（配列 includes より大量データで圧倒的に高速）
+
+// 3. Map：キーに数値やオブジェクトも使える順序保証つき辞書（頻繁な追加・削除に強い）
+const stockMap = new Map([
+  ["A-01", 12],
+  ["B-04", 0]
+]);
+stockMap.set("C-09", 5);
+console.log(stockMap.get("A-01"), stockMap.size); // 12 3</code></pre>
+        </div>
+
+        <!-- 3. 配列メソッド完全攻略 -->
+        <h2 id="array-methods">3. 配列高階メソッド完全攻略と破壊的メソッドの罠</h2>
+        <p>
+          <code>for</code> ループでインデックスを回す代わりに、意図がコード自体に表れる配列メソッドを使うのがモダン JS の標準です。
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>メソッド</th>
+                <th>戻り値</th>
+                <th>元配列の破壊</th>
+                <th>典型的な用途</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="hl-match">
+                <td><code>map(fn)</code></td>
+                <td>同件数の新しい配列</td>
+                <td><span class="badge-good">非破壊</span></td>
+                <td>各要素を別形式へ変換（例：データ配列 → JSX / 表示用文字列）</td>
+              </tr>
+              <tr class="hl-match">
+                <td><code>filter(fn)</code></td>
+                <td>条件に合う要素だけの新配列</td>
+                <td><span class="badge-good">非破壊</span></td>
+                <td>絞り込み検索、特定 ID の削除</td>
+              </tr>
+              <tr class="hl-match">
+                <td><code>find(fn)</code> / <code>findIndex(fn)</code></td>
+                <td>最初の1要素（なければ <code>undefined</code>）/ インデックス</td>
+                <td><span class="badge-good">非破壊</span></td>
+                <td>ID で特定の1件を取得</td>
+              </tr>
+              <tr class="hl-match">
+                <td><code>some(fn)</code> / <code>every(fn)</code></td>
+                <td><code>boolean</code></td>
+                <td><span class="badge-good">非破壊</span></td>
+                <td>1件でも該当するか / 全件が条件を満たすか（バリデーション）</td>
+              </tr>
+              <tr class="hl-match">
+                <td><code>reduce(fn, init)</code></td>
+                <td>任意の1つの値（数値・オブジェクト・配列）</td>
+                <td><span class="badge-good">非破壊</span></td>
+                <td>合計計算、カテゴリ別グルーピング、ルックアップ辞書化</td>
+              </tr>
+              <tr class="hl-match">
+                <td><code>flatMap(fn)</code></td>
+                <td>変換後に1階層平坦化した新配列</td>
+                <td><span class="badge-good">非破壊</span></td>
+                <td>各記事の <code>tags</code> 配列を1本の配列にまとめる</td>
+              </tr>
+              <tr class="hl-match">
+                <td><code>toSorted(cmp)</code> / <code>toReversed()</code></td>
+                <td>並び替えた新しい配列（ES2023）</td>
+                <td><span class="badge-good">非破壊</span></td>
+                <td>元配列を壊さず安全にソート・反転</td>
+              </tr>
+              <tr class="hl-danger">
+                <td><code>sort(cmp)</code> / <code>reverse()</code> / <code>splice()</code> / <code>push()</code></td>
+                <td>元の配列自身（または削除要素）</td>
+                <td><span class="badge-bad">破壊的！</span></td>
+                <td><strong>元の配列を直接書き換える</strong>。State 配列に直接呼ぶのは厳禁</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout callout-danger">
+          <div class="callout-title"><code>Array.prototype.sort()</code> の2大トラップ</div>
+          <p>
+            <strong>罠① デフォルトは文字列（辞書順）比較：</strong>比較関数を省略して <code>[10, 2, 1, 20].sort()</code> を実行すると、各要素を文字列化して比較するため <code>[1, 10, 2, 20]</code> になります！数値ソートは必ず <strong><code>(a, b) =&gt; a - b</code></strong>（昇順）または <strong><code>(a, b) =&gt; b - a</code></strong>（降順）を渡してください。<br>
+            <strong>罠② 破壊的メソッド：</strong><code>sort()</code> は元の配列自体を書き換えます。非破壊にしたいときは <strong><code>arr.toSorted((a, b) =&gt; a - b)</code></strong> または <strong><code>[...arr].sort((a, b) =&gt; a - b)</code></strong> を使いましょう。
+          </p>
+        </div>
+
+        <!-- 4. インタラクティブ・シミュレーター -->
+        <h2 id="array-simulator">4. インタラクティブ体験：配列変換パイプライン・シミュレーター</h2>
+        <p>
+          商品リスト <code>products</code> に対して、各配列メソッド（<code>filter</code> / <code>map</code> / <code>toSorted</code> / <code>reduce</code> / メソッドチェーン）を適用した結果をリアルタイムに確認しましょう。<strong>どの操作を選んでも、左側の元配列 <code>products</code> が一切書き換わらないこと</strong>に注目してください。
+        </p>
+
+        <div class="sim-box" id="array-sim">
+          <div class="sim-tabs">
+            <button class="sim-tab active" type="button" data-arr-mode="filter">filter（在庫あり絞り込み）</button>
+            <button class="sim-tab" type="button" data-arr-mode="map">map（税込表示データ生成）</button>
+            <button class="sim-tab" type="button" data-arr-mode="sort">toSorted（価格安い順）</button>
+            <button class="sim-tab" type="button" data-arr-mode="reduce">reduce（カテゴリ別合計）</button>
+            <button class="sim-tab" type="button" data-arr-mode="chain">メソッドチェーン（複合加工）</button>
+          </div>
+
+          <p id="arr-sim-desc" style="margin-bottom:14px; font-weight:600;"></p>
+
+          <div class="code-block" style="margin:0 0 16px;">
+            <div class="code-header">
+              <span id="arr-sim-label">実行コード</span>
+              <button class="copy-btn" type="button">コピー</button>
+            </div>
+            <pre><code id="arr-sim-code"></code></pre>
+          </div>
+
+          <div class="grid-2" style="margin:0;">
+            <div>
+              <h4 style="margin:0 0 8px;">元配列 <code>products</code> <span class="badge-good">不変（常に5件）</span></h4>
+              <div class="table-wrap" style="margin:0;">
+                <table>
+                  <thead>
+                    <tr><th>商品名</th><th>カテゴリ</th><th>価格</th><th>在庫</th></tr>
+                  </thead>
+                  <tbody id="arr-sim-origin"></tbody>
+                </table>
+              </div>
+            </div>
+            <div>
+              <h4 style="margin:0 0 8px;">返ってきた新しい結果 <span class="pill pill-primary" id="arr-sim-type"></span></h4>
+              <div class="demo-log" id="arr-sim-output" style="margin-top:0; max-height:260px;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5. クイズ＆演習 -->
+        <h2 id="practice">5. 理解度チェック＆ハンズオン演習</h2>
+
+        <div class="quiz-box" data-explain="sort() に比較関数を渡さないと要素を文字列（辞書順）で比較するため、'100' は '25' より前（文字コード '1' < '2'）に並びます。結果 [100, 25, 5] になり、さらに元の配列 nums 自体も破壊されます。">
+          <div class="quiz-q">Q1. <code>const nums = [25, 100, 5]; nums.sort();</code> を実行したあと、<code>nums</code> の中身はどうなる？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>[5, 25, 100]</code></button>
+            <button class="quiz-opt" type="button" data-correct="true">B. <code>[100, 25, 5]</code>（辞書順ソートかつ元配列が書き換わる）</button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>[25, 100, 5]</code>（<code>sort()</code> は非破壊なので元配列は変わらない）</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="find() は条件に最初に一致した要素オブジェクトそのもの（1件）を返します。一致がなければ undefined です。filter() は常に配列を返します。">
+          <div class="quiz-q">Q2. ユーザー配列 <code>users</code> から <code>id === 3</code> のユーザーオブジェクト<strong>1件だけ</strong>を取り出したいとき、もっとも適切なメソッドは？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>users.filter(u =&gt; u.id === 3)</code></button>
+            <button class="quiz-opt" type="button" data-correct="true">B. <code>users.find(u =&gt; u.id === 3)</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>users.map(u =&gt; u.id === 3)</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">D. <code>users.some(u =&gt; u.id === 3)</code></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <!-- Exercise 1 -->
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習1：<code>filter</code> ＋ <code>reduce</code> で完了済み注文のカテゴリ別売上を集計しよう</span>
+            <span class="pill pill-accent">DevTools / Node 実行</span>
+          </div>
+          <p>
+            以下の <code>orders</code> 配列から、<code>status === "completed"</code> の注文だけを対象に、<strong>カテゴリ別の売上合計オブジェクト</strong>（例：<code>{ books: 4200, gadgets: 12000 }</code>）を作るコードを書いてください。
+          </p>
+          <div class="code-block">
+            <div class="code-header">
+              <span>スターターコード</span>
+              <button class="copy-btn" type="button">コピー</button>
+            </div>
+            <pre><code class="lang-js">const orders = [
+  { id: 1, category: "books", amount: 2400, status: "completed" },
+  { id: 2, category: "gadgets", amount: 12000, status: "completed" },
+  { id: 3, category: "books", amount: 1500, status: "cancelled" },
+  { id: 4, category: "books", amount: 1800, status: "completed" },
+  { id: 5, category: "stationery", amount: 900, status: "completed" }
+];
+
+// ここに filter + reduce で集計処理を実装
+const salesByCategory = /* ... */;
+
+console.log(salesByCategory);
+// 期待: { books: 4200, gadgets: 12000, stationery: 900 }</code></pre>
+          </div>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s2c3-ex1-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを隠す">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s2c3-ex1-ans" data-label-show="模範解答＋解説を見る" data-label-hide="解答を閉じる">模範解答＋解説を見る</button>
+          </div>
+          <div id="s2c3-ex1-hint" class="reveal-panel">
+            <code>orders.filter(o =&gt; o.status === "completed").reduce((acc, o) =&gt; { ... }, {})</code> の形にします。初期値は空オブジェクト <code>{}</code>、既存合計の取り出しには <code>(acc[o.category] ?? 0) + o.amount</code> が便利です。
+          </div>
+          <div id="s2c3-ex1-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0 0 10px;">
+              <div class="code-header"><span>模範解答</span><button class="copy-btn" type="button">コピー</button></div>
+              <pre><code class="lang-js">const salesByCategory = orders
+  .filter((order) =&gt; order.status === "completed")
+  .reduce((acc, order) =&gt; {
+    acc[order.category] = (acc[order.category] ?? 0) + order.amount;
+    return acc;
+  }, {});</code></pre>
+            </div>
+            <p style="font-size:0.9rem; margin:0;">
+              <strong>解説：</strong><code>reduce</code> の第2引数に <code>{}</code> を渡すことで、集計結果のオブジェクトを1から組み立てます。<code>acc</code> はこの <code>reduce</code> 内部で新しく作ったオブジェクトなので、毎回スプレッドせず直接代入しても外部データを破壊しません（パフォーマンス面でも優秀です）。
+            </p>
+          </div>
+        </div>
+
+        <!-- Exercise 2 -->
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習2：元配列を一切破壊しないタスク操作関数3種を実装しよう</span>
+            <span class="pill pill-accent">React State 準備</span>
+          </div>
+          <p>
+            タスク配列 <code>todos</code> を受け取り、<strong>元の配列および内部オブジェクトを一切書き換えずに</strong>新しい配列を返す3つの純粋関数を実装してください。
+          </p>
+          <ul>
+            <li><code>addTodo(todos, title)</code>：新しい <code>{ id: nextId, title, done: false }</code> を末尾に追加した配列を返す</li>
+            <li><code>toggleTodo(todos, id)</code>：指定 <code>id</code> の <code>done</code> を反転させた新配列を返す</li>
+            <li><code>removeTodo(todos, id)</code>：指定 <code>id</code> を取り除いた新配列を返す</li>
+          </ul>
+          <div class="code-block">
+            <div class="code-header">
+              <span>スターターコード＆検証</span>
+              <button class="copy-btn" type="button">コピー</button>
+            </div>
+            <pre><code class="lang-js">const initialTodos = [
+  { id: 1, title: "配列メソッド復習", done: false },
+  { id: 2, title: "クロージャ演習", done: true }
+];
+
+function addTodo(todos, title) { /* 実装 */ }
+function toggleTodo(todos, id) { /* 実装 */ }
+function removeTodo(todos, id) { /* 実装 */ }
+
+const step1 = addTodo(initialTodos, "DOM学習");
+const step2 = toggleTodo(step1, 1);
+const step3 = removeTodo(step2, 2);
+
+console.log("最終結果:", step3);
+console.log("元配列が無傷か:", initialTodos.length === 2 &amp;&amp; initialTodos[0].done === false); // true</code></pre>
+          </div>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s2c3-ex2-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを隠す">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s2c3-ex2-ans" data-label-show="模範解答＋解説を見る" data-label-hide="解答を閉じる">模範解答＋解説を見る</button>
+          </div>
+          <div id="s2c3-ex2-hint" class="reveal-panel">
+            追加は <code>[...todos, newItem]</code>、トグルは <code>todos.map(t =&gt; t.id === id ? { ...t, done: !t.done } : t)</code>、削除は <code>todos.filter(t =&gt; t.id !== id)</code> を使います。
+          </div>
+          <div id="s2c3-ex2-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0 0 10px;">
+              <div class="code-header"><span>模範解答</span><button class="copy-btn" type="button">コピー</button></div>
+              <pre><code class="lang-js">function addTodo(todos, title) {
+  const maxId = todos.reduce((max, t) =&gt; Math.max(max, t.id), 0);
+  return [...todos, { id: maxId + 1, title, done: false }];
+}
+
+function toggleTodo(todos, id) {
+  return todos.map((t) =&gt; (t.id === id ? { ...t, done: !t.done } : t));
+}
+
+function removeTodo(todos, id) {
+  return todos.filter((t) =&gt; t.id !== id);
+}</code></pre>
+            </div>
+            <p style="font-size:0.9rem; margin:0;">
+              <strong>解説：</strong><code>toggleTodo</code> で <code>t.done = !t.done</code> と直接代入してしまうと <code>initialTodos[0].done</code> まで変わってしまいます。必ず <code>{ ...t, done: !t.done }</code> で新オブジェクトを返すのが鉄則です。この3パターンはそのまま第3段階の React で使います。
+            </p>
+          </div>
+        </div>
+
+        <!-- Chapter Footer -->
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第3章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch02-functions-scope-closures.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第2章：関数・スコープ・クロージャ・this</span>
+          </a>
+          <a class="nav-next" href="./ch04-dom-events-storage.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第4章：DOM 操作・イベント伝播・Storage</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+  <script>
+    (function () {
+      const products = [
+        { id: 1, name: "メカニカルキーボード", category: "周辺機器", price: 12000, inStock: true },
+        { id: 2, name: "USB-C ハブ", category: "周辺機器", price: 3800, inStock: true },
+        { id: 3, name: "JS 実践ガイド", category: "書籍", price: 2800, inStock: true },
+        { id: 4, name: "モニターライト", category: "周辺機器", price: 6500, inStock: false },
+        { id: 5, name: "CSS レイアウト辞典", category: "書籍", price: 2200, inStock: true }
+      ];
+
+      const originBody = document.getElementById("arr-sim-origin");
+      const descEl = document.getElementById("arr-sim-desc");
+      const labelEl = document.getElementById("arr-sim-label");
+      const codeEl = document.getElementById("arr-sim-code");
+      const outEl = document.getElementById("arr-sim-output");
+      const typeEl = document.getElementById("arr-sim-type");
+      const tabs = document.querySelectorAll("[data-arr-mode]");
+
+      function safeSort(arr, cmp) {
+        return typeof arr.toSorted === "function" ? arr.toSorted(cmp) : [...arr].sort(cmp);
+      }
+
+      const modes = {
+        filter: {
+          label: "filter()：条件に合う要素だけを抽出",
+          type: "新しい配列（3件）",
+          desc: "在庫あり（inStock === true）かつ価格が ¥2,500 以上の商品だけを抽出します。元配列の5件はそのまま残ります。",
+          code: `const result = products.filter((p) => p.inStock && p.price >= 2500);`,
+          run: () => products.filter((p) => p.inStock && p.price >= 2500),
+          highlight: (p) => p.inStock && p.price >= 2500
+        },
+        map: {
+          label: "map()：全要素を別の形へ1対1変換",
+          type: "新しい配列（5件）",
+          desc: "各商品を「商品名＋税込価格ラベル」のオブジェクトに変換します。要素数は常に元配列と同じ5件です。",
+          code: `const result = products.map((p) => ({\n  name: p.name,\n  taxIncluded: Math.round(p.price * 1.1)\n}));`,
+          run: () => products.map((p) => ({ name: p.name, taxIncluded: Math.round(p.price * 1.1) })),
+          highlight: () => true
+        },
+        sort: {
+          label: "toSorted()：元配列を壊さず価格昇順ソート",
+          type: "新しい配列（5件）",
+          desc: "比較関数 (a, b) => a.price - b.price を渡して価格が安い順に並べ替えます。左の元配列の順序が変わっていない点に注目！",
+          code: `const result = products.toSorted((a, b) => a.price - b.price);`,
+          run: () => safeSort(products, (a, b) => a.price - b.price).map((p) => ({ name: p.name, price: p.price })),
+          highlight: () => true
+        },
+        reduce: {
+          label: "reduce()：カテゴリ別の価格合計オブジェクトに集約",
+          type: "オブジェクト（1個）",
+          desc: "配列全体を走査し、カテゴリをキー、価格の合計を値とする集計オブジェクトへ畳み込みます。",
+          code: `const result = products.reduce((acc, p) => {\n  acc[p.category] = (acc[p.category] ?? 0) + p.price;\n  return acc;\n}, {});`,
+          run: () => products.reduce((acc, p) => {
+            acc[p.category] = (acc[p.category] ?? 0) + p.price;
+            return acc;
+          }, {}),
+          highlight: () => true
+        },
+        chain: {
+          label: "メソッドチェーン：filter → toSorted → map",
+          type: "文字列の配列（4件）",
+          desc: "非破壊メソッドはそのままドットで繋げられます。「在庫ありだけ → 価格が高い順 → 表示ラベル化」を1パイプラインで実行！",
+          code: `const result = products\n  .filter((p) => p.inStock)\n  .toSorted((a, b) => b.price - a.price)\n  .map((p) => \`\${p.name}（¥\${p.price.toLocaleString()}）\`);`,
+          run: () => safeSort(products.filter((p) => p.inStock), (a, b) => b.price - a.price)
+            .map((p) => `${p.name}（¥${p.price.toLocaleString()}）`),
+          highlight: (p) => p.inStock
+        }
+      };
+
+      function render(key) {
+        const m = modes[key];
+        tabs.forEach((t) => t.classList.toggle("active", t.dataset.arrMode === key));
+        descEl.textContent = m.desc;
+        labelEl.textContent = m.label;
+        codeEl.textContent = m.code;
+        typeEl.textContent = m.type;
+        outEl.textContent = JSON.stringify(m.run(), null, 2);
+        originBody.innerHTML = products.map((p) => {
+          const cls = m.highlight(p) ? "hl-match" : "";
+          return `<tr class="${cls}"><td>${p.name}</td><td>${p.category}</td><td>¥${p.price.toLocaleString()}</td><td>${p.inStock ? "あり" : "なし"}</td></tr>`;
+        }).join("");
+      }
+
+      tabs.forEach((btn) => btn.addEventListener("click", () => render(btn.dataset.arrMode)));
+      render("filter");
+    })();
+  </script>
+</body>
+</html>

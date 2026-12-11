@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第6章：ES Modules・エラー処理・クラス｜フロントエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage2" data-chapter-id="s2-ch06">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 2</span>
+        <span>フロントエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第2段階：JavaScript 基礎完全網羅</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-primary">第2段階</span>
+            <span class="pill">第6章 / 全7章</span>
+            <span class="pill">目安：45分</span>
+          </div>
+          <h1>第6章：ES Modules・エラーハンドリング・クラスとプロトタイプ</h1>
+          <p class="lead">
+            実践的なフロントエンド開発では、コードを複数ファイルへ分割する <strong>ES Modules</strong>、失敗を安全に制御する<strong>エラーハンドリング設計</strong>、そして JS のオブジェクト継承の正体である<strong>プロトタイプと <code>class</code></strong> の理解が欠かせません。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li>名前付きエクスポートとデフォルトエクスポートの違い、および <code>&lt;script type="module"&gt;</code> の特性を説明できる</li>
+            <li><code>Error</code> サブクラス（カスタムエラー）と <code>try / catch / finally</code>・<code>cause</code> オプションで堅牢なエラー処理を書ける</li>
+            <li>プロトタイプチェーンの仕組みと <code>class</code> 構文（継承・<code>#private</code>・<code>static</code>・getter/setter）を説明できる</li>
+            <li>モダンフロントエンドで「クラス」と「プレーンオブジェクト＋純粋関数」を適切に使い分けられる</li>
+          </ul>
+        </div>
+
+        <!-- 1. ES Modules -->
+        <h2 id="es-modules">1. ES Modules（<code>import</code> / <code>export</code>）</h2>
+        <p>
+          ES Modules（ESM）は JavaScript 標準のモジュールシステムです。ファイルを機能ごとに分割し、外部へ公開したい変数・関数・クラスだけを明示的に <code>export</code> します。React や Vite プロジェクトはすべて ESM が前提です。
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>種類</th>
+                <th>エクスポート側</th>
+                <th>インポート側</th>
+                <th>特徴・使い分け</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="hl-match">
+                <td><strong>名前付き（Named）</strong></td>
+                <td><code>export const TAX = 0.1;</code><br><code>export function calc() {}</code></td>
+                <td><code>import { TAX, calc as c } from "./tax.js";</code></td>
+                <td>1ファイルに何個でも公開可能。名前が一致するためリファクタリングや補完に強い（基本はこちらを推奨）</td>
+              </tr>
+              <tr>
+                <td><strong>デフォルト（Default）</strong></td>
+                <td><code>export default function Card() {}</code></td>
+                <td><code>import AnyName from "./Card.js";</code></td>
+                <td>1ファイルに1つだけ。インポート側で任意の名前を付けられる（1ファイル1コンポーネント等）</td>
+              </tr>
+              <tr>
+                <td><strong>名前空間（Namespace）</strong></td>
+                <td>複数の名前付き export</td>
+                <td><code>import * as math from "./math.js";</code></td>
+                <td><code>math.add()</code> のようにまとめて名前空間化できる</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>HTML / JS（ブラウザでの &lt;script type="module"&gt; の挙動）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-html">&lt;!-- type="module" を付けると以下がすべて自動で有効になる --&gt;
+&lt;!-- ① 自動で strict mode（"use strict" 不要） --&gt;
+&lt;!-- ② 自動で defer 相当（HTML 解析後に実行され描画をブロックしない） --&gt;
+&lt;!-- ③ 独立したファイルスコープ（トップレベル変数が window を汚染しない） --&gt;
+&lt;script type="module" src="./main.js"&gt;&lt;/script&gt;</code></pre>
+        </div>
+
+        <div class="callout callout-warn">
+          <div class="callout-title">ローカル HTML を直接開くと ESM が CORS エラーになる理由</div>
+          <p>
+            <code>file://</code> プロトコルで直接開いたページではセキュリティ制約により <code>import</code> がブロックされます。ESM を試すときは <code>npx vite</code> や VS Code の Live Server、または <code>python3 -m http.server</code> などのローカルサーバー経由でアクセスしましょう。
+          </p>
+        </div>
+
+        <!-- 2. エラーハンドリング設計 -->
+        <h2 id="error-handling">2. エラーハンドリング設計とカスタムエラー</h2>
+        <p>
+          「エラーを握りつぶさない」「種類ごとに適切な復旧やユーザー表示を行う」ことが堅牢なフロントエンドの鍵です。JavaScript には標準の <code>Error</code> をはじめ、<code>TypeError</code>（型不正）、<code>SyntaxError</code>（JSON パース失敗等）、<code>RangeError</code> などの組み込みエラー型があります。
+        </p>
+        <p>
+          業務ロジック上の失敗（入力値エラーやデータ未検出など）を区別したいときは、<code>Error</code> を継承した<strong>カスタムエラークラス</strong>を定義し、<code>catch</code> ブロックで <code>instanceof</code> 分岐させます。また、元エラーを保持する <strong><code>{ cause: err }</code></strong> オプションを使うと障害調査時に原因の連鎖が追いやすくなります。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>JS（カスタムエラークラス・instanceof 分岐・cause オプション）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-js">export class ValidationError extends Error {
+  constructor(message, field) {
+    super(message);
+    this.name = "ValidationError";
+    this.field = field;
+  }
+}
+
+export class HttpError extends Error {
+  constructor(status, message, options) {
+    super(message, options); // { cause } を親 Error へ渡せる
+    this.name = "HttpError";
+    this.status = status;
+  }
+}
+
+async function submitNickname(rawName) {
+  const name = rawName.trim();
+  if (name.length &lt; 2) {
+    throw new ValidationError("ニックネームは2文字以上で入力してください", "nickname");
+  }
+  try {
+    const res = await fetch("/api/profile", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name })
+    });
+    if (!res.ok) throw new HttpError(res.status, `保存に失敗しました (${res.status})`);
+    return await res.json();
+  } catch (err) {
+    if (err instanceof HttpError) throw err;
+    throw new Error("通信エラーが発生しました", { cause: err });
+  }
+}
+
+// 呼び出し側：エラー種別ごとに UI フィードバックを出し分ける
+try {
+  await submitNickname("A");
+} catch (err) {
+  if (err instanceof ValidationError) {
+    console.warn(`[入力エラー:${err.field}] ${err.message}`);
+  } else if (err instanceof HttpError) {
+    console.error(`[APIエラー:${err.status}] ${err.message}`);
+  } else {
+    console.error("予期しないエラー:", err.message, err.cause);
+  }
+}</code></pre>
+        </div>
+
+        <!-- 3. プロトタイプチェーン -->
+        <h2 id="prototype-chain">3. プロトタイプチェーンの本質</h2>
+        <p>
+          <code>const nums = [1, 2, 3];</code> と書いただけなのに、なぜ <code>nums.map(...)</code> や <code>nums.toString()</code> が呼び出せるのでしょうか？
+        </p>
+        <p>
+          JavaScript のすべてのオブジェクトは内部的に<strong>プロトタイプ（親オブジェクト）への隠しリンク <code>[[Prototype]]</code></strong>（<code>Object.getPrototypeOf(obj)</code> で参照可能）を持っています。あるプロパティを自身に持っていないとき、エンジンはこのリンクを親 → 祖父へと順に辿って探します。この連鎖が<strong>プロトタイプチェーン</strong>です。
+        </p>
+
+        <div class="diagram-box">
+          <svg viewBox="0 0 760 155" width="100%" style="max-width:740px;" role="img" aria-label="配列のプロトタイプチェーン図">
+            <rect x="16" y="34" width="160" height="86" rx="8" fill="var(--primary-soft)" stroke="var(--primary)" stroke-width="2"/>
+            <text x="96" y="58" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--primary)">nums = [1, 2]</text>
+            <text x="96" y="80" text-anchor="middle" font-size="11" fill="var(--text)">0: 1, 1: 2, length: 2</text>
+            <text x="96" y="102" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">map は自身にない!</text>
+
+            <line x1="176" y1="77" x2="228" y2="77" stroke="var(--primary)" stroke-width="2"/>
+            <polygon points="234,77 224,72 224,82" fill="var(--primary)"/>
+            <text x="205" y="66" text-anchor="middle" font-size="9.5" fill="var(--text-muted)">[[Proto]]</text>
+
+            <rect x="236" y="34" width="175" height="86" rx="8" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+            <text x="323" y="58" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--accent)">Array.prototype</text>
+            <text x="323" y="80" text-anchor="middle" font-size="11" font-weight="700" fill="var(--text)">map(), filter(), reduce()</text>
+            <text x="323" y="102" text-anchor="middle" font-size="10.5" fill="var(--accent)">ここで map を発見!</text>
+
+            <line x1="411" y1="77" x2="463" y2="77" stroke="var(--accent)" stroke-width="2"/>
+            <polygon points="469,77 459,72 459,82" fill="var(--accent)"/>
+            <text x="440" y="66" text-anchor="middle" font-size="9.5" fill="var(--text-muted)">[[Proto]]</text>
+
+            <rect x="471" y="34" width="175" height="86" rx="8" fill="var(--surface-alt)" stroke="var(--border-strong)" stroke-width="2"/>
+            <text x="558" y="58" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--text)">Object.prototype</text>
+            <text x="558" y="80" text-anchor="middle" font-size="11" fill="var(--text)">toString(), valueOf()</text>
+            <text x="558" y="102" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">共通メソッドの終着手前</text>
+
+            <line x1="646" y1="77" x2="688" y2="77" stroke="var(--border-strong)" stroke-width="2"/>
+            <polygon points="694,77 684,72 684,82" fill="var(--border-strong)"/>
+
+            <rect x="696" y="54" width="50" height="46" rx="8" fill="var(--surface)" stroke="var(--danger)" stroke-width="1.8"/>
+            <text x="721" y="81" text-anchor="middle" font-size="12" font-weight="700" fill="var(--danger)">null</text>
+          </svg>
+          <div class="diagram-caption">図6-1：メソッドは全インスタンスに複製されるのではなく、prototype オブジェクト上で共有されている</div>
+        </div>
+
+        <!-- 4. class 構文と使い分け -->
+        <h2 id="classes">4. <code>class</code> 構文とモダンフロントエンドでの使い分け</h2>
+        <p>
+          ES2015 で導入された <code>class</code> は、裏側のプロトタイプ継承を直感的で安全に書けるようにした構文（糖衣構文＋厳格な制約）です。プライベートフィールド（<code>#</code> プレフィックス）を使えば、言語仕様レベルで外部からの不正アクセスを完全に遮断できます。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>JS（constructor・#プライベートフィールド・getter・static・extends/super）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-js">class BankAccount {
+  #balance = 0; // プライベートフィールド（クラス外から参照すると SyntaxError）
+
+  constructor(owner, initialBalance = 0) {
+    this.owner = owner;
+    this.#balance = initialBalance;
+  }
+
+  get balance() {
+    return this.#balance;
+  }
+
+  deposit(amount) {
+    if (amount &lt;= 0) throw new RangeError("入金額は1以上にしてください");
+    this.#balance += amount;
+  }
+
+  static formatYen(amount) {
+    return `¥${amount.toLocaleString("ja-JP")}`;
+  }
+}
+
+class SavingsAccount extends BankAccount {
+  constructor(owner, initialBalance, interestRate) {
+    super(owner, initialBalance); // 継承時は this を使う前に必ず super() を呼ぶ
+    this.interestRate = interestRate;
+  }
+
+  applyInterest() {
+    const interest = Math.floor(this.balance * this.interestRate);
+    if (interest &gt; 0) this.deposit(interest);
+  }
+}
+
+const acc = new SavingsAccount("Mina", 10000, 0.02);
+acc.applyInterest();
+console.log(BankAccount.formatYen(acc.balance)); // "¥10,200"</code></pre>
+        </div>
+
+        <div class="callout callout-tip">
+          <div class="callout-title">設計指針：クラス vs プレーンオブジェクト＋純粋関数</div>
+          <p>
+            <strong>プレーンオブジェクト＋純粋関数を推奨する場面：</strong>React の State や API レスポンスデータ（JSON シリアライズしやすく、スプレッド構文 <code>{ ...item }</code> でイミュータブルに更新しやすい）。<br>
+            <strong>クラスが向いている場面：</strong>カスタムエラー（<code>extends Error</code>）、API クライアントや WebSocket 管理など「内部状態とライフサイクル・メソッドを強く結びつけたいサービス層」。
+          </p>
+        </div>
+
+        <!-- 5. クイズ＆演習 -->
+        <h2 id="practice">5. 理解度チェック＆ハンズオン演習</h2>
+
+        <div class="quiz-box" data-explain="export function formatDate() {} は名前付きエクスポートなので、インポート側は波括弧で名前を一致させる import { formatDate } from './date.js' が正解です。波括弧なしの import は export default 専用です。">
+          <div class="quiz-q">Q1. <code>date.js</code> に <code>export function formatDate(d) { ... }</code> と書かれているとき、別のファイルから正しく読み込む文はどれ？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>import formatDate from "./date.js";</code></button>
+            <button class="quiz-opt" type="button" data-correct="true">B. <code>import { formatDate } from "./date.js";</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>import [formatDate] from "./date.js";</code></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="#count のようなプライベートフィールドはクラス本体の外側からアクセスすること自体が構文エラー（SyntaxError）として禁止されます。公開したい場合は getter や専用メソッドを提供します。">
+          <div class="quiz-q">Q2. <code>class Box { #secret = 42; }</code> に対して <code>const b = new Box(); console.log(b.#secret);</code> を実行するとどうなる？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>42</code> が出力される（慣習的な目印に過ぎない）</button>
+            <button class="quiz-opt" type="button" data-correct="false">B. <code>undefined</code> が出力される</button>
+            <button class="quiz-opt" type="button" data-correct="true">C. <code>SyntaxError</code>（言語仕様でクラス外からの参照が厳格に禁止される）</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <!-- Exercise 1 -->
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習1：カスタムエラー2種と <code>instanceof</code> 分岐ハンドラを実装しよう</span>
+            <span class="pill pill-accent">DevTools / Node 実行</span>
+          </div>
+          <p>
+            商品一覧 <code>catalog</code> から商品を検索する関数 <code>findProductById(id)</code> と、その呼び出し側ハンドラを実装してください。
+          </p>
+          <ul>
+            <li><code>ValidationError</code>（<code>id</code> が正の整数でないとき送出）と <code>NotFoundError</code>（該当 ID が存在しないとき送出）の2クラスを <code>Error</code> から継承して定義する</li>
+            <li><code>getProductMessage(id)</code> 関数内で <code>try / catch</code> し、<code>ValidationError</code> なら <code>"入力エラー: ..."</code>、<code>NotFoundError</code> なら <code>"404: ..."</code>、それ以外は再スローする</li>
+          </ul>
+          <div class="code-block">
+            <div class="code-header">
+              <span>スターターコード</span>
+              <button class="copy-btn" type="button">コピー</button>
+            </div>
+            <pre><code class="lang-js">const catalog = [
+  { id: 1, name: "マウス" },
+  { id: 2, name: "キーボード" }
+];
+
+// ValidationError / NotFoundError / findProductById / getProductMessage を実装
+
+console.log(getProductMessage(2));    // "商品: キーボード"
+console.log(getProductMessage(-1));   // "入力エラー: IDは正の整数を指定してください"
+console.log(getProductMessage(999));  // "404: ID=999 の商品は見つかりません"</code></pre>
+          </div>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s2c6-ex1-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを隠す">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s2c6-ex1-ans" data-label-show="模範解答＋解説を見る" data-label-hide="解答を閉じる">模範解答＋解説を見る</button>
+          </div>
+          <div id="s2c6-ex1-hint" class="reveal-panel">
+            <code>Number.isInteger(id) &amp;&amp; id &gt; 0</code> でバリデーションし、見つからなければ <code>throw new NotFoundError(...)</code>。<code>catch</code> 内で <code>err instanceof ValidationError</code> などで分岐します。
+          </div>
+          <div id="s2c6-ex1-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0 0 10px;">
+              <div class="code-header"><span>模範解答</span><button class="copy-btn" type="button">コピー</button></div>
+              <pre><code class="lang-js">class ValidationError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "ValidationError";
+  }
+}
+
+class NotFoundError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "NotFoundError";
+  }
+}
+
+function findProductById(id) {
+  if (!Number.isInteger(id) || id &lt;= 0) {
+    throw new ValidationError("IDは正の整数を指定してください");
+  }
+  const found = catalog.find((p) =&gt; p.id === id);
+  if (!found) {
+    throw new NotFoundError(`ID=${id} の商品は見つかりません`);
+  }
+  return found;
+}
+
+function getProductMessage(id) {
+  try {
+    const product = findProductById(id);
+    return `商品: ${product.name}`;
+  } catch (err) {
+    if (err instanceof ValidationError) return `入力エラー: ${err.message}`;
+    if (err instanceof NotFoundError) return `404: ${err.message}`;
+    throw err; // 想定外のバグは握りつぶさず再スロー
+  }
+}</code></pre>
+            </div>
+            <p style="font-size:0.9rem; margin:0;">
+              <strong>解説：</strong>想定している業務エラーだけを丁寧にハンドリングし、それ以外の予期せぬバグ（タイポによる <code>TypeError</code> 等）は <code>throw err</code> で再スローするのが良いエラー設計です。
+            </p>
+          </div>
+        </div>
+
+        <!-- Exercise 2 -->
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習2：ES Modules 構成と <code>#items</code> を持つ <code>Cart</code> クラスを設計しよう</span>
+            <span class="pill pill-accent">モジュール＆クラス実践</span>
+          </div>
+          <p>
+            以下の3ファイル構成でショッピングカート機能をモジュール分割して設計・実装してください。
+          </p>
+          <ul>
+            <li><code>formatter.js</code>：金額を <code>"¥1,200"</code> 形式にする <code>formatYen(amount)</code> を名前付きエクスポート</li>
+            <li><code>cart.js</code>：プライベート配列 <code>#items = []</code> を持ち、<code>add(name, price, qty = 1)</code>、<code>get total()</code>、<code>get items()</code>（外部から壊されないようコピーを返す）を備えた <code>Cart</code> クラスをエクスポート</li>
+            <li><code>main.js</code>：両者をインポートして商品を2件追加し、合計金額を整形出力</li>
+          </ul>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s2c6-ex2-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを隠す">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s2c6-ex2-ans" data-label-show="模範解答＋解説を見る" data-label-hide="解答を閉じる">模範解答＋解説を見る</button>
+          </div>
+          <div id="s2c6-ex2-hint" class="reveal-panel">
+            <code>get items()</code> で <code>this.#items</code> を直接返すと外部から <code>cart.items.push(...)</code> で改ざんできてしまうため、<code>this.#items.map((item) =&gt; ({ ...item }))</code> のようにコピーを返すのが防御的コピーのコツです。
+          </div>
+          <div id="s2c6-ex2-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0 0 10px;">
+              <div class="code-header"><span>模範解答（3ファイル構成）</span><button class="copy-btn" type="button">コピー</button></div>
+              <pre><code class="lang-js">// === formatter.js ===
+export function formatYen(amount) {
+  return `¥${amount.toLocaleString("ja-JP")}`;
+}
+
+// === cart.js ===
+export class Cart {
+  #items = [];
+
+  add(name, price, qty = 1) {
+    if (price &lt; 0 || qty &lt;= 0) {
+      throw new RangeError("価格と数量が不正です");
+    }
+    this.#items.push({ name, price, qty });
+  }
+
+  get total() {
+    return this.#items.reduce((sum, item) =&gt; sum + item.price * item.qty, 0);
+  }
+
+  get items() {
+    // 内部配列の参照を直接漏らさず防御的コピーを返す
+    return this.#items.map((item) =&gt; ({ ...item }));
+  }
+}
+
+// === main.js ===
+import { Cart } from "./cart.js";
+import { formatYen } from "./formatter.js";
+
+const cart = new Cart();
+cart.add("コーヒー豆", 1200, 2);
+cart.add("ドリッパー", 1800, 1);
+
+console.log("商品一覧:", cart.items);
+console.log("合計:", formatYen(cart.total)); // "合計: ¥4,200"</code></pre>
+            </div>
+            <p style="font-size:0.9rem; margin:0;">
+              <strong>解説：</strong>表示整形（<code>formatter.js</code>）と業務状態管理（<code>cart.js</code>）を分離したことで、それぞれ単体テストしやすく再利用性の高い構成になっています。
+            </p>
+          </div>
+        </div>
+
+        <!-- Chapter Footer -->
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第6章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch05-async-eventloop-fetch.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第5章：非同期・イベントループ・fetch</span>
+          </a>
+          <a class="nav-next" href="./ch07-practice-and-cheat.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第7章：JavaScript 総合演習＆チートシート</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

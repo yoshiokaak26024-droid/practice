@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第4章：状態設計・リフトアップ・useRef｜フロントエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage3" data-chapter-id="s3-ch04">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 3</span>
+        <span>フロントエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第3段階：React 基礎完全網羅</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-primary">第3段階</span>
+            <span class="pill">第4章 / 全7章</span>
+            <span class="pill">目安：45分</span>
+          </div>
+          <h1>第4章：状態設計・リフトアップ・コンポジションと useRef</h1>
+          <p class="lead">
+            React の文法を覚えても、「何を State にして、何を普通の変数にすべきか」「どのコンポーネントに State を置くべきか」を誤ると、アプリは途端にバグだらけになります。公式ドキュメント（react.dev）が説く<strong>「壊れない状態設計の5原則」</strong>、兄弟間の状態共有（リフトアップ）、<code>children</code> によるバケツリレー解消、そして再レンダーを起こさない <code>useRef</code> を一気に身につけましょう。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li>「最小限の State」を見極め、導出値（Derived State）や重複オブジェクトを State に持たない設計ができる</li>
+            <li>複数コンポーネント間で同じデータを同期させる「State のリフトアップ」を実装できる</li>
+            <li>Prop Drilling（バケツリレー）の問題を理解し、<code>children</code> コンポジションで解消できる</li>
+            <li><code>useState</code> と <code>useRef</code> の違いを説明でき、DOM フォーカス制御やタイマー ID 保持に <code>useRef</code> を安全に使える</li>
+          </ul>
+        </div>
+
+        <!-- 1. 壊れない状態設計の5原則 -->
+        <h2 id="state-design-principles">1. Thinking in React：壊れない状態設計の5原則</h2>
+        <p>
+          React アプリのバグの多くは、「同じ意味のデータが2箇所の State に分かれてしまい、片方だけ更新して不整合が起きる」ことから生まれます。State を1つ追加する前に、必ず次の5原則に照らし合わせて確認しましょう。
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>原則</th>
+                <th>❌ 壊れやすい設計</th>
+                <th>✅ 堅牢な設計</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>① 関連する State をまとめる</strong></td>
+                <td>常に同時に動く座標を <code>x</code> と <code>y</code> にバラバラに持つ</td>
+                <td><code>const [pos, setPos] = useState({ x: 0, y: 0 })</code> のようにひとまとめにする</td>
+              </tr>
+              <tr>
+                <td><strong>② 矛盾する State を作らない</strong></td>
+                <td><code>isLoading</code>, <code>isSuccess</code>, <code>isError</code> を別々の boolean で持つ（両方 <code>true</code> になるバグが起きる！）</td>
+                <td>排他的な状態は1つの文字列 <code>status: "idle" | "loading" | "success" | "error"</code> で表す</td>
+              </tr>
+              <tr class="hl-match">
+                <td><strong>③ 冗長な State（導出値）を持たない</strong></td>
+                <td><code>items</code> とは別に <code>filteredItems</code> や <code>completedCount</code>、<code>fullName</code> を <code>useState</code> で持つ</td>
+                <td><strong>既存の Props や State から計算できる値は State にせず、レンダー中に普通の <code>const</code> で計算する！</strong></td>
+              </tr>
+              <tr class="hl-match">
+                <td><strong>④ データの重複を避ける</strong></td>
+                <td>一覧 <code>items</code> に加えて、選択中のオブジェクト丸ごと <code>selectedItem</code> を State にコピーする</td>
+                <td><strong><code>selectedId</code>（ID だけ）を State に持ち、本体は <code>items.find(x =&gt; x.id === selectedId)</code> で引く！</strong></td>
+              </tr>
+              <tr>
+                <td><strong>⑤ 深くネストしすぎない</strong></td>
+                <td>4〜5階層にネストしたツリーオブジェクトをそのまま1つの State に持つ</td>
+                <td>ID をキーにしたフラットな配列・辞書（正規化構造）にして更新をシンプルにする</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>原則③・④ の実践：導出値（Derived Value）＋ selectedId パターン</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-jsx">import { useState } from "react";
+
+export default function NoteWorkspace({ initialNotes }) {
+  // ✅ 最小限の「情報源」だけを State にする
+  const [notes, setNotes] = useState(initialNotes);
+  const [query, setQuery] = useState("");
+  const [selectedId, setSelectedId] = useState(initialNotes[0]?.id ?? null);
+
+  // ✅ 導出値は State にせず、レンダーのたびに最新の notes / query から計算する
+  const visibleNotes = notes.filter((n) =&gt;
+    n.title.toLowerCase().includes(query.trim().toLowerCase())
+  );
+  const selectedNote = notes.find((n) =&gt; n.id === selectedId) ?? null;
+  const pinnedCount = notes.filter((n) =&gt; n.pinned).length;
+
+  function handleRenameSelected(nextTitle) {
+    setNotes((prev) =&gt;
+      prev.map((n) =&gt; (n.id === selectedId ? { ...n, title: nextTitle } : n))
+    );
+    // selectedNote は notes から毎回引いているため、自動で最新のタイトルに同期される！
+  }
+
+  return (
+    &lt;div&gt;
+      &lt;p&gt;ピン留め：{pinnedCount} 件 ／ 表示中：{visibleNotes.length} 件&lt;/p&gt;
+      &lt;input value={query} onChange={(e) =&gt; setQuery(e.target.value)} placeholder="検索" /&gt;
+      {selectedNote &amp;&amp; (
+        &lt;input
+          value={selectedNote.title}
+          onChange={(e) =&gt; handleRenameSelected(e.target.value)}
+        /&gt;
+      )}
+    &lt;/div&gt;
+  );
+}</code></pre>
+        </div>
+
+        <div class="callout callout-tip">
+          <div class="callout-title">State にすべきか迷ったときの「3つの質問」</div>
+          <p>
+            ① 親から Props で渡されてくるか？ → <strong>State ではない</strong>。<br>
+            ② 時間が経っても変化しないか？ → <strong>State ではない</strong>。<br>
+            ③ コンポーネント内の他の State や Props から計算できるか？ → <strong>State ではない（導出値）</strong>！<br>
+            3つすべてが「No」のときだけ、初めて <code>useState</code> にします。
+          </p>
+        </div>
+
+        <!-- 2. State のリフトアップ -->
+        <h2 id="lifting-state-up">2. State のリフトアップ（Lifting State Up）</h2>
+        <p>
+          2つの兄弟コンポーネント（例：<code>SearchBar</code> と <code>ResultList</code>、あるいは複数あるアコーディオンの開閉状態）が同じデータを共有したいとき、React では兄弟同士が直接やり取りすることはできません。そこで、<strong>2つのコンポーネントに共通する最も近い親コンポーネントへ State を引き上げ（リフトアップ）</strong>、親から「値」と「更新用のコールバック関数」を Props で渡します。
+        </p>
+
+        <div class="diagram-box">
+          <svg viewBox="0 0 740 245" width="100%" style="max-width:720px; height:auto;" role="img" aria-label="Stateのリフトアップ図解：共通の親にStateを置き、兄弟へPropsとコールバックを渡す">
+            <!-- Parent -->
+            <rect x="195" y="14" width="350" height="74" rx="12" fill="var(--primary-soft)" stroke="var(--primary)" stroke-width="1.8"/>
+            <text x="370" y="38" text-anchor="middle" font-size="14" font-weight="700" fill="var(--primary)">共通の親コンポーネント（CatalogPage）</text>
+            <text x="370" y="60" text-anchor="middle" font-size="12" font-family="Consolas, monospace" fill="var(--text)">const [query, setQuery] = useState("");</text>
+            <text x="370" y="78" text-anchor="middle" font-size="11" fill="var(--text-muted)">← 唯一の真実（Single Source of Truth）をここで保持</text>
+
+            <!-- Arrows -->
+            <line x1="280" y1="88" x2="180" y2="148" stroke="var(--primary)" stroke-width="2"/>
+            <line x1="460" y1="88" x2="560" y2="148" stroke="var(--accent)" stroke-width="2"/>
+
+            <rect x="76" y="102" width="176" height="34" rx="6" fill="var(--surface)" stroke="var(--primary-border)"/>
+            <text x="164" y="117" text-anchor="middle" font-size="10.8" fill="var(--primary)">value={query}</text>
+            <text x="164" y="131" text-anchor="middle" font-size="10.8" fill="var(--primary)">onChange={setQuery}</text>
+
+            <rect x="494" y="102" width="172" height="34" rx="6" fill="var(--surface)" stroke="var(--accent-border)"/>
+            <text x="580" y="117" text-anchor="middle" font-size="10.8" fill="var(--accent)">items={filteredItems}</text>
+            <text x="580" y="131" text-anchor="middle" font-size="10.8" fill="var(--accent)">（親で導出して渡す）</text>
+
+            <!-- Child Left -->
+            <rect x="34" y="152" width="290" height="76" rx="10" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.5"/>
+            <text x="179" y="177" text-anchor="middle" font-size="13.5" font-weight="700" fill="var(--text)">子A：SearchBar</text>
+            <text x="179" y="198" text-anchor="middle" font-size="11.5" fill="var(--text-muted)">入力されたら親の onChange を呼ぶ</text>
+            <text x="179" y="216" text-anchor="middle" font-size="11" fill="var(--primary)">（イベントは子 → 親へ通知）</text>
+
+            <!-- Child Right -->
+            <rect x="416" y="152" width="290" height="76" rx="10" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.5"/>
+            <text x="561" y="177" text-anchor="middle" font-size="13.5" font-weight="700" fill="var(--text)">子B：ResultList</text>
+            <text x="561" y="198" text-anchor="middle" font-size="11.5" fill="var(--text-muted)">受け取った一覧を描画するだけ</text>
+            <text x="561" y="216" text-anchor="middle" font-size="11" fill="var(--accent)">（データは親 → 子へ流れる）</text>
+          </svg>
+          <div class="diagram-caption">図4-1：データは常に親から子へ下り（Props）、変更要求はコールバック経由で子から親へ上がる</div>
+        </div>
+
+        <!-- 3. Prop Drilling と children コンポジション -->
+        <h2 id="composition-vs-drilling">3. Prop Drilling（バケツリレー）と <code>children</code> によるエレガントな解消</h2>
+        <p>
+          State を上位の親にリフトアップしていくと、中間のコンポーネント（例：<code>Layout</code> → <code>Sidebar</code> → <code>UserPanel</code> → <code>Avatar</code>）が自分は使わないのに子へ渡すためだけに Props を受け取り続ける<strong>Prop Drilling（バケツリレー）</strong>が起きることがあります。
+        </p>
+        <p>
+          このとき、いきなりグローバル状態管理や <code>useContext</code> を導入する前に、まず検討すべき最もシンプルで強力なテクニックが<strong><code>children</code> によるコンポジション（コンポーネント合成）</strong>です。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>❌ バケツリレー vs ✅ children コンポジションによる解消</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-jsx">// ❌ Prop Drilling：PageLayout も Header も user を使わないのに中継している
+function BadApp({ user }) {
+  return &lt;BadPageLayout user={user} /&gt;;
+}
+function BadPageLayout({ user }) {
+  return &lt;div&gt;&lt;BadHeader user={user} /&gt;&lt;/div&gt;;
+}
+function BadHeader({ user }) {
+  return &lt;header&gt;&lt;UserAvatar user={user} /&gt;&lt;/header&gt;;
+}
+
+// ✅ children コンポジション：PageLayout と Header は中身（user）を知る必要ゼロ！
+function PageLayout({ header, children }) {
+  return (
+    &lt;div className="layout"&gt;
+      &lt;header className="layout__header"&gt;{header}&lt;/header&gt;
+      &lt;main className="layout__main"&gt;{children}&lt;/main&gt;
+    &lt;/div&gt;
+  );
+}
+
+export default function App({ user }) {
+  return (
+    &lt;PageLayout header={&lt;UserAvatar user={user} /&gt;}&gt;
+      &lt;ArticleFeed /&gt;
+    &lt;/PageLayout&gt;
+  );
+}</code></pre>
+        </div>
+
+        <p>
+          コンポーネントを「親で組み立てて <code>children</code> やスロット Props として差し込む」だけで、中間コンポーネントの結合度が劇的に下がり、再利用性も高まります。
+        </p>
+
+        <!-- 4. useRef の完全理解 -->
+        <h2 id="useref">4. <code>useRef</code> の完全理解 — 再レンダーを起こさない「箱」と DOM 参照</h2>
+        <p>
+          コンポーネントに「レンダーを跨いで値を覚えておきたいけれど、<strong>値が変わっても再レンダリングは起こしたくない</strong>」という情報が欲しくなることがあります。そのために用意されているのが <strong><code>useRef(initialValue)</code></strong> です。<code>useRef</code> は <code>{ current: initialValue }</code> という単純なプレーンオブジェクトを返し、コンポーネントが生きている間ずっと同じオブジェクト参照を保持します。
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>比較項目</th>
+                <th><code>useState</code></th>
+                <th><code>useRef</code></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>レンダーを跨いだ値の保持</td>
+                <td>保持される</td>
+                <td>保持される（<code>ref.current</code>）</td>
+              </tr>
+              <tr>
+                <td>値を変えたときの再レンダー</td>
+                <td><strong>起きる</strong>（画面に反映される）</td>
+                <td><strong>起きない</strong>（画面は変わらない）</td>
+              </tr>
+              <tr>
+                <td>値の変更方法</td>
+                <td>セッター関数でイミュータブルに更新</td>
+                <td><code>ref.current = nextValue</code> と直接代入（ミュータブル）</td>
+              </tr>
+              <tr>
+                <td>レンダー中の読み書き</td>
+                <td>読み取り OK</td>
+                <td><strong>原則 NG</strong>（イベントハンドラか <code>useEffect</code> 内でのみ読み書き）</td>
+              </tr>
+              <tr>
+                <td>代表的な用途</td>
+                <td>画面に表示するデータ全般</td>
+                <td>① DOM 要素の直接操作（<code>focus</code>, <code>scrollIntoView</code>）<br>② タイマー ID（<code>setInterval</code> / <code>setTimeout</code>）や前回値の保持</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>useRef の2大用途：① DOM 要素へのアクセス ② タイマー ID の保持</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-jsx">import { useRef, useState } from "react";
+
+export default function FocusAndTimerDemo() {
+  // 用途1：DOM 要素への参照（初期値は null）
+  const inputRef = useRef(null);
+
+  // 用途2：画面表示に直接使わないタイマー ID の保持
+  const timerIdRef = useRef(null);
+  const [seconds, setSeconds] = useState(0);
+
+  function handleFocusInput() {
+    // コミット後、inputRef.current に実 DOM の &lt;input&gt; 要素が入っている
+    inputRef.current?.focus();
+    inputRef.current?.select();
+  }
+
+  function handleStart() {
+    if (timerIdRef.current !== null) return; // 二重起動を防止
+    timerIdRef.current = window.setInterval(() =&gt; {
+      setSeconds((prev) =&gt; prev + 1);
+    }, 1000);
+  }
+
+  function handleStop() {
+    window.clearInterval(timerIdRef.current);
+    timerIdRef.current = null;
+  }
+
+  return (
+    &lt;div&gt;
+      &lt;div&gt;
+        &lt;input ref={inputRef} defaultValue="検索キーワード" /&gt;
+        &lt;button type="button" onClick={handleFocusInput}&gt;入力欄にフォーカス&lt;/button&gt;
+      &lt;/div&gt;
+      &lt;div style={{ marginTop: "12px" }}&gt;
+        &lt;span&gt;経過：{seconds} 秒 &lt;/span&gt;
+        &lt;button type="button" onClick={handleStart}&gt;開始&lt;/button&gt;
+        &lt;button type="button" onClick={handleStop}&gt;停止&lt;/button&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  );
+}</code></pre>
+        </div>
+
+        <div class="callout callout-warn">
+          <div class="callout-title">注意：レンダー中に <code>ref.current</code> を読み書きしてはいけない！</div>
+          <p>
+            コンポーネントの返り値 JSX に <code>&lt;p&gt;{countRef.current}&lt;/p&gt;</code> と書いたり、関数本体で <code>ref.current++</code> したりすると、コンポーネントの純粋性が壊れ、いつ画面が最新になるか予測できなくなります。<strong>画面に描画したい値は必ず <code>useState</code></strong>、<strong>DOM 操作やタイマー ID など「描画と無関係な裏方の値」だけ <code>useRef</code></strong> と明確に線引きしましょう。
+          </p>
+        </div>
+
+        <!-- 5. 理解度チェッククイズ -->
+        <h2 id="quiz">5. 理解度チェッククイズ</h2>
+
+        <div class="quiz-box" data-explain="completedCount は tasks 配列から tasks.filter(t => t.done).length で毎回計算できる「導出値（Derived Value）」です。別 State にすると同期漏れバグの原因になります。">
+          <div class="quiz-q">Q1. タスク配列 <code>const [tasks, setTasks] = useState([...])</code> があるとき、「完了済みタスクの件数」を管理する最も良い方法はどれ？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>const [completedCount, setCompletedCount] = useState(0)</code> を作り、タスク変更のたびに両方更新する</button>
+            <button class="quiz-opt" type="button" data-correct="true">B. State は増やさず、レンダー中に <code>const completedCount = tasks.filter((t) =&gt; t.done).length;</code> で計算する</button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>useRef(0)</code> に保存して書き換える</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="useRef の current を書き換えても再レンダリングは起きません。そのため画面上に反映させたい値は useState を使い、タイマー ID や DOM 要素参照など再レンダー不要な値に useRef を使います。">
+          <div class="quiz-q">Q2. <code>useRef</code> の特徴として<strong>誤っている</strong>ものはどれ？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>ref.current</code> の値は再レンダリングを跨いでも保持される</button>
+            <button class="quiz-opt" type="button" data-correct="false">B. <code>&lt;input ref={inputRef} /&gt;</code> と渡すと、実 DOM 要素へアクセスできる</button>
+            <button class="quiz-opt" type="button" data-correct="true">C. <code>ref.current</code> を書き換えると、React が自動的にコンポーネントを再レンダリングしてくれる</button>
+            <button class="quiz-opt" type="button" data-correct="false">D. <code>setInterval</code> の戻り値であるタイマー ID の保持に適している</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <!-- 6. ハンズオン演習 -->
+        <h2 id="exercises">6. ハンズオン演習</h2>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習1：冗長な State だらけのコードを「導出値＋selectedId」へリファクタリング</span>
+            <span class="pill pill-accent">状態設計リファクタ</span>
+          </div>
+          <p>
+            次のコードは <code>filteredProducts</code> と <code>selectedProduct</code> を余計な State にしているため、「価格を値上げしても詳細ペインの価格が古いまま」「検索中に追加するとズレる」といった不整合が起きます。壊れない状態設計（最小限の State ＋ 導出値 ＋ <code>selectedId</code>）へリファクタリングしてください。
+          </p>
+          <div class="code-block">
+            <div class="code-header">
+              <span>リファクタリング前のダメなコード</span>
+              <button class="copy-btn" type="button">コピー</button>
+            </div>
+            <pre><code class="lang-jsx">import { useState } from "react";
+
+const INITIAL = [
+  { id: "p1", name: "コーヒー豆", price: 1200 },
+  { id: "p2", name: "ドリッパー", price: 2400 }
+];
+
+export default function BadProductManager() {
+  const [products, setProducts] = useState(INITIAL);
+  const [query, setQuery] = useState("");
+  const [filteredProducts, setFilteredProducts] = useState(INITIAL); // ❌ 導出値
+  const [selectedProduct, setSelectedProduct] = useState(INITIAL[0]); // ❌ 重複オブジェクト
+
+  function handleQueryChange(nextQuery) {
+    setQuery(nextQuery);
+    setFilteredProducts(products.filter((p) =&gt; p.name.includes(nextQuery)));
+  }
+
+  function handleDiscount(id) {
+    // products だけ更新しても filteredProducts と selectedProduct が古いままになる！
+    setProducts((prev) =&gt;
+      prev.map((p) =&gt; (p.id === id ? { ...p, price: p.price - 100 } : p))
+    );
+  }
+
+  return &lt;div&gt;{/* 省略 */}&lt;/div&gt;;
+}</code></pre>
+          </div>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s3c4-ex1-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを隠す">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s3c4-ex1-ans" data-label-show="模範解答＋解説を見る" data-label-hide="模範解答を隠す">模範解答＋解説を見る</button>
+          </div>
+          <div id="s3c4-ex1-hint" class="reveal-panel">
+            残すべき State は <code>products</code>、<code>query</code>、<code>selectedId</code> の3つだけです。<code>filteredProducts</code> と <code>selectedProduct</code> は毎レンダーで <code>products</code> から導出しましょう。
+          </div>
+          <div id="s3c4-ex1-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0 0 12px;">
+              <div class="code-header">
+                <span>模範解答（ProductManager.jsx）</span>
+                <button class="copy-btn" type="button">コピー</button>
+              </div>
+              <pre><code class="lang-jsx">import { useState } from "react";
+
+const INITIAL = [
+  { id: "p1", name: "コーヒー豆", price: 1200 },
+  { id: "p2", name: "ドリッパー", price: 2400 }
+];
+
+export default function ProductManager() {
+  const [products, setProducts] = useState(INITIAL);
+  const [query, setQuery] = useState("");
+  const [selectedId, setSelectedId] = useState(INITIAL[0].id);
+
+  // すべて単一の真実（products, query, selectedId）から導出
+  const filteredProducts = products.filter((p) =&gt;
+    p.name.toLowerCase().includes(query.trim().toLowerCase())
+  );
+  const selectedProduct = products.find((p) =&gt; p.id === selectedId) ?? null;
+
+  function handleDiscount(id) {
+    setProducts((prev) =&gt;
+      prev.map((p) =&gt;
+        p.id === id ? { ...p, price: Math.max(0, p.price - 100) } : p
+      )
+    );
+  }
+
+  return (
+    &lt;section&gt;
+      &lt;input
+        value={query}
+        onChange={(e) =&gt; setQuery(e.target.value)}
+        placeholder="商品名で絞り込み"
+      /&gt;
+      &lt;ul&gt;
+        {filteredProducts.map((p) =&gt; (
+          &lt;li key={p.id}&gt;
+            &lt;button type="button" onClick={() =&gt; setSelectedId(p.id)}&gt;
+              {p.name}（¥{p.price}）
+            &lt;/button&gt;
+          &lt;/li&gt;
+        ))}
+      &lt;/ul&gt;
+
+      {selectedProduct &amp;&amp; (
+        &lt;div&gt;
+          &lt;h3&gt;選択中：{selectedProduct.name}&lt;/h3&gt;
+          &lt;p&gt;現在価格：¥{selectedProduct.price}&lt;/p&gt;
+          &lt;button type="button" onClick={() =&gt; handleDiscount(selectedProduct.id)}&gt;
+            100円引きにする
+          &lt;/button&gt;
+        &lt;/div&gt;
+      )}
+    &lt;/section&gt;
+  );
+}</code></pre>
+            </div>
+            <p style="margin:0; font-size:0.9rem;">
+              <strong>解説：</strong><code>products</code> を1箇所更新するだけで、一覧表示・検索結果・詳細ペインの価格が自動的に完全同期するようになりました。同期用の手続きコードが丸ごと消えている点に注目してください。
+            </p>
+          </div>
+        </div>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習2：リフトアップ ＋ <code>useRef</code> フォーカス連携を備えた検索画面</span>
+            <span class="pill pill-accent">リフトアップ &amp; useRef</span>
+          </div>
+          <p>
+            親コンポーネント <code>DocSearchPage</code> の配下に、子コンポーネント <code>SearchBar</code> と <code>DocList</code> を配置し、次の要件を満たす構成を実装してください。
+          </p>
+          <ul>
+            <li>検索キーワード <code>query</code> は親 <code>DocSearchPage</code> が State として管理し（リフトアップ）、<code>SearchBar</code> には <code>query</code> と <code>onQueryChange</code> を渡し、<code>DocList</code> には絞り込み済みの配列 <code>docs</code> を渡す。</li>
+            <li><code>SearchBar</code> は内部に <code>useRef(null)</code> を持ち、「クリアして再入力」ボタンをクリックしたとき、親の <code>onQueryChange("")</code> を呼んだうえで即座に入力欄へ <code>inputRef.current.focus()</code> でフォーカスを戻す。</li>
+          </ul>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s3c4-ex2-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを隠す">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s3c4-ex2-ans" data-label-show="模範解答＋解説を見る" data-label-hide="模範解答を隠す">模範解答＋解説を見る</button>
+          </div>
+          <div id="s3c4-ex2-hint" class="reveal-panel">
+            <code>SearchBar</code> 内で <code>const inputRef = useRef(null);</code> を定義して <code>&lt;input ref={inputRef} value={query} onChange={(e) =&gt; onQueryChange(e.target.value)} /&gt;</code> と紐づけます。クリアボタンのクリックハンドラで <code>onQueryChange(""); inputRef.current?.focus();</code> の2行を実行しましょう。
+          </div>
+          <div id="s3c4-ex2-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0 0 12px;">
+              <div class="code-header">
+                <span>模範解答（DocSearchPage.jsx）</span>
+                <button class="copy-btn" type="button">コピー</button>
+              </div>
+              <pre><code class="lang-jsx">import { useRef, useState } from "react";
+
+const DOCS = [
+  { id: "d1", title: "useState のスナップショット" },
+  { id: "d2", title: "リストと key の仕組み" },
+  { id: "d3", title: "useRef で DOM を操作する" }
+];
+
+function SearchBar({ query, onQueryChange }) {
+  const inputRef = useRef(null);
+
+  function handleClearAndFocus() {
+    onQueryChange("");
+    inputRef.current?.focus();
+  }
+
+  return (
+    &lt;div className="search-bar"&gt;
+      &lt;input
+        ref={inputRef}
+        type="search"
+        value={query}
+        onChange={(e) =&gt; onQueryChange(e.target.value)}
+        placeholder="ドキュメントを検索..."
+      /&gt;
+      &lt;button type="button" onClick={handleClearAndFocus}&gt;
+        クリアして再入力
+      &lt;/button&gt;
+    &lt;/div&gt;
+  );
+}
+
+function DocList({ docs }) {
+  if (docs.length === 0) {
+    return &lt;p&gt;該当するドキュメントはありません。&lt;/p&gt;;
+  }
+  return (
+    &lt;ul&gt;
+      {docs.map((doc) =&gt; (
+        &lt;li key={doc.id}&gt;{doc.title}&lt;/li&gt;
+      ))}
+    &lt;/ul&gt;
+  );
+}
+
+export default function DocSearchPage() {
+  const [query, setQuery] = useState("");
+  const filteredDocs = DOCS.filter((d) =&gt;
+    d.title.toLowerCase().includes(query.trim().toLowerCase())
+  );
+
+  return (
+    &lt;main&gt;
+      &lt;h2&gt;ドキュメント検索&lt;/h2&gt;
+      &lt;SearchBar query={query} onQueryChange={setQuery} /&gt;
+      &lt;DocList docs={filteredDocs} /&gt;
+    &lt;/main&gt;
+  );
+}</code></pre>
+            </div>
+            <p style="margin:0; font-size:0.9rem;">
+              <strong>解説：</strong>兄弟間で共有する <code>query</code> は親にリフトアップしつつ、検索ボックス固有の DOM 参照（<code>inputRef</code>）は <code>SearchBar</code> の中に閉じ込めています。「共有するデータだけ上に上げ、局所的な関心事は中に閉じる」のが良い React コンポーネント分割のコツです。
+            </p>
+          </div>
+        </div>
+
+        <!-- Chapter Footer -->
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第4章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch03-lists-events-forms.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第3章：条件分岐・リストと key・フォーム</span>
+          </a>
+          <a class="nav-next" href="./ch05-useeffect-fetching.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第5章：useEffect・データ取得・クリーンアップ</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

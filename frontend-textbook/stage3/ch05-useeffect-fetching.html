@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第5章：useEffect・データ取得・クリーンアップ｜フロントエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage3" data-chapter-id="s3-ch05">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 3</span>
+        <span>フロントエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第3段階：React 基礎完全網羅</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-primary">第3段階</span>
+            <span class="pill">第5章 / 全7章</span>
+            <span class="pill">目安：50分</span>
+          </div>
+          <h1>第5章：副作用（useEffect）とデータ取得・クリーンアップ</h1>
+          <p class="lead">
+            <code>useEffect</code> は React で最も強力であり、同時に最も誤用されやすいフックです。正しいメンタルモデルは「ライフサイクルイベント」ではなく<strong>「React の外にある外部システム（ネットワーク・タイマー・ブラウザイベント等）と同期するための出口」</strong>。依存配列・クリーンアップ・<code>AbortController</code> による競合状態対策、そして公式ドキュメント最重要トピック「You Might Not Need an Effect」まで完全制覇しましょう。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li>純粋なレンダー処理と「副作用（Side Effects）」の違いを説明できる</li>
+            <li><code>useEffect</code> の依存配列の3パターンと、依存漏れによる Stale Closure・無限ループの原因を理解できる</li>
+            <li>クリーンアップ関数が実行される正確なタイミングと、<code>&lt;StrictMode&gt;</code> が開発時に2回走らせる意図を説明できる</li>
+            <li><code>AbortController</code> または <code>ignore</code> フラグを使い、競合状態（Race Condition）のない非同期データ取得を書ける</li>
+            <li>不要な <code>useEffect</code>（導出値・イベント駆動処理・State リセット）を見抜き、よりシンプルな設計へ書き換えられる</li>
+          </ul>
+        </div>
+
+        <!-- 1. 副作用とは何か -->
+        <h2 id="what-is-side-effect">1. 純粋なレンダーと「副作用（Side Effects）」の違い</h2>
+        <p>
+          コンポーネント関数の本来の仕事は、Props と State を受け取って JSX を計算することだけです。しかし実際のアプリでは、次のように<strong>React の管理外にある世界（外部システム）</strong>とやり取りする処理が必要になります。これらを<strong>副作用（Side Effects）</strong>と呼びます。
+        </p>
+        <ul>
+          <li>サーバー API からの非同期データ取得（<code>fetch</code>）や WebSocket 接続</li>
+          <li><code>window.addEventListener("resize", ...)</code> などのブラウザイベント購読</li>
+          <li><code>setInterval</code> / <code>setTimeout</code> によるタイマー同期</li>
+          <li><code>document.title</code> の書き換えや外部チャートライブラリの描画同期</li>
+        </ul>
+        <p>
+          <code>useEffect(setup, dependencies)</code> は、<strong>画面へのコミットが終わったあと</strong>にこれら外部システムとの同期処理（<code>setup</code>）を走らせるための仕組みです。
+        </p>
+
+        <!-- 2. 依存配列の3パターン -->
+        <h2 id="dependency-array">2. <code>useEffect</code> の依存配列3パターンと2つの罠</h2>
+        <p>
+          第2引数に渡す配列（依存配列 / Dependency Array）によって、Effect がいつ再実行されるかが決まります。
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>第2引数の書き方</th>
+                <th>実行タイミング</th>
+                <th>主な用途</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>useEffect(() =&gt; { ... })</code><br>（依存配列を省略）</td>
+                <td>初回マウント後 ＋ <strong>毎回の再レンダー後</strong></td>
+                <td>滅多に使わない。ここで <code>setState</code> を呼ぶと即座に無限ループになるため要注意。</td>
+              </tr>
+              <tr>
+                <td><code>useEffect(() =&gt; { ... }, [])</code><br>（空配列）</td>
+                <td><strong>初回マウント後の1回のみ</strong>（開発時 StrictMode では検証のため2回）</td>
+                <td>固定のイベントリスナー登録、外部依存なしの初期データ取得など。</td>
+              </tr>
+              <tr class="hl-match">
+                <td><code>useEffect(() =&gt; { ... }, [query, page])</code><br>（反応すべき値を列挙）</td>
+                <td>初回マウント後 ＋ <strong>配列内のいずれかの値が前回から変化したとき</strong>（<code>Object.is</code> で比較）</td>
+                <td>検索クエリやページ番号に連動した API 取得、<code>document.title</code> 同期など最もよく使う形。</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>罠①：依存配列から値を勝手に抜くと起きる「Stale Closure（古い値の閉じ込め）」</h3>
+        <p>
+          Effect の中で使っている Props や State（リアクティブな値）を「再実行されたくないから」という理由で依存配列から抜いてはいけません。第2段階第2章で学んだクロージャの性質により、Effect 関数は<strong>初回レンダー時の古いスナップショット値を閉じ込めたまま</strong>になり、最新データを見失います（ESLint の <code>react-hooks/exhaustive-deps</code> 警告には必ず従いましょう）。
+        </p>
+
+        <h3>罠②：無限ループの定番パターン</h3>
+        <div class="code-block">
+          <div class="code-header">
+            <span>無限ループを起こす2大原因</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-jsx">// ❌ 原因1：依存配列なしで無条件に setState を呼ぶ
+useEffect(() =&gt; {
+  setCount((c) =&gt; c + 1); // レンダー → Effect → setCount → レンダー → ∞
+});
+
+// ❌ 原因2：毎レンダーで新しく作られるオブジェクト/配列を依存配列に入れる
+function BadSearch({ keyword }) {
+  const options = { q: keyword, limit: 10 }; // 毎レンダーで別参照になる！
+
+  useEffect(() =&gt; {
+    fetchArticles(options).then(setResults); // setResults で再レンダー → options が別参照 → ∞
+  }, [options]);
+}
+
+// ✅ 修正：オブジェクトは Effect の中に移し、プリミティブ値（keyword）だけを依存にする
+function GoodSearch({ keyword }) {
+  useEffect(() =&gt; {
+    const options = { q: keyword, limit: 10 };
+    // fetch 処理...
+  }, [keyword]);
+}</code></pre>
+        </div>
+
+        <!-- 3. クリーンアップ関数のライフサイクル -->
+        <h2 id="cleanup-lifecycle">3. クリーンアップ関数のライフサイクルと <code>&lt;StrictMode&gt;</code></h2>
+        <p>
+          <code>useEffect</code> のコールバックから関数を <code>return</code> すると、それが<strong>クリーンアップ関数（後片付け処理）</strong>として登録されます。ここでの超重要ポイントは、クリーンアップ関数が<strong>「コンポーネントが画面から消えるとき（アンマウント）」だけでなく、「依存値が変わって次の Effect が走る直前」にも毎回呼ばれる</strong>という点です！
+        </p>
+
+        <div class="diagram-box">
+          <svg viewBox="0 0 760 225" width="100%" style="max-width:740px; height:auto;" role="img" aria-label="useEffectのセットアップとクリーンアップの実行ライフサイクル">
+            <!-- Phase 1 -->
+            <rect x="12" y="20" width="210" height="184" rx="10" fill="var(--primary-soft)" stroke="var(--primary-border)" stroke-width="1.5"/>
+            <text x="117" y="45" text-anchor="middle" font-size="13" font-weight="700" fill="var(--primary)">① 初回マウント</text>
+            <text x="117" y="65" text-anchor="middle" font-size="11.5" fill="var(--text-muted)">roomId = "general"</text>
+            <rect x="28" y="80" width="178" height="36" rx="6" fill="var(--surface)" stroke="var(--border-strong)"/>
+            <text x="117" y="102" text-anchor="middle" font-size="11.5" fill="var(--text)">DOM コミット完了</text>
+            <text x="117" y="132" text-anchor="middle" font-size="13" fill="var(--primary)">↓</text>
+            <rect x="28" y="140" width="178" height="46" rx="6" fill="var(--surface)" stroke="var(--primary)"/>
+            <text x="117" y="160" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--primary)">Setup 実行</text>
+            <text x="117" y="177" text-anchor="middle" font-size="10.8" fill="var(--text-muted)">connect("general")</text>
+
+            <text x="242" y="114" text-anchor="middle" font-size="20" font-weight="700" fill="var(--text-muted)">→</text>
+
+            <!-- Phase 2 -->
+            <rect x="262" y="20" width="250" height="184" rx="10" fill="var(--warn-soft)" stroke="var(--warn-border)" stroke-width="1.5"/>
+            <text x="387" y="45" text-anchor="middle" font-size="13" font-weight="700" fill="var(--warn)">② 依存値が変化（再レンダー）</text>
+            <text x="387" y="65" text-anchor="middle" font-size="11.5" fill="var(--text-muted)">roomId = "general" → "react"</text>
+            <rect x="278" y="78" width="218" height="46" rx="6" fill="var(--surface)" stroke="var(--danger)"/>
+            <text x="387" y="97" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--danger)">1. 前回の Cleanup を先に実行！</text>
+            <text x="387" y="114" text-anchor="middle" font-size="10.8" fill="var(--text-muted)">disconnect("general")</text>
+            <text x="387" y="137" text-anchor="middle" font-size="13" fill="var(--warn)">↓</text>
+            <rect x="278" y="144" width="218" height="46" rx="6" fill="var(--surface)" stroke="var(--primary)"/>
+            <text x="387" y="163" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--primary)">2. 新しい Setup を実行</text>
+            <text x="387" y="180" text-anchor="middle" font-size="10.8" fill="var(--text-muted)">connect("react")</text>
+
+            <text x="532" y="114" text-anchor="middle" font-size="20" font-weight="700" fill="var(--text-muted)">→</text>
+
+            <!-- Phase 3 -->
+            <rect x="552" y="20" width="196" height="184" rx="10" fill="var(--danger-soft)" stroke="var(--danger-border)" stroke-width="1.5"/>
+            <text x="650" y="45" text-anchor="middle" font-size="13" font-weight="700" fill="var(--danger)">③ アンマウント</text>
+            <text x="650" y="65" text-anchor="middle" font-size="11.5" fill="var(--text-muted)">画面から消滅</text>
+            <rect x="568" y="102" width="164" height="58" rx="6" fill="var(--surface)" stroke="var(--danger)"/>
+            <text x="650" y="126" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--danger)">最後の Cleanup 実行</text>
+            <text x="650" y="146" text-anchor="middle" font-size="10.8" fill="var(--text-muted)">disconnect("react")</text>
+          </svg>
+          <div class="diagram-caption">図5-1：常に「古い同期の Cleanup → 新しい同期の Setup」がペアになるため、接続漏れやイベント二重登録を防げる</div>
+        </div>
+
+        <div class="callout callout-info">
+          <div class="callout-title">なぜ開発時の <code>&lt;StrictMode&gt;</code> は Effect を2回実行するの？</div>
+          <p>
+            <code>&lt;StrictMode&gt;</code> は開発環境で初回マウント直後に「Setup → Cleanup → 再 Setup」という擬似サイクルをわざと1回実行します。もしクリーンアップ関数を書き忘れて <code>setInterval</code> や <code>addEventListener</code> を止め損ねていると、タイマーが2倍速になったりログが重複したりして<strong>バグが即座に表面化</strong>します。対処法は「StrictMode を消す」ことではなく、<strong>「正しくクリーンアップを書く」</strong>ことです。
+          </p>
+        </div>
+
+        <!-- 4. 実践的な非同期データ取得と Race Condition 対策 -->
+        <h2 id="async-fetching">4. 実践的な非同期データ取得と競合状態（Race Condition）防止</h2>
+        <p>
+          <code>useEffect</code> で API からデータを取得するとき、初学者が必ず踏む落とし穴が2つあります。
+        </p>
+        <ol>
+          <li>
+            <strong><code>useEffect(async () =&gt; { ... })</code> は禁止：</strong>
+            <code>async</code> 関数は暗黙的に <code>Promise</code> を返します。しかし <code>useEffect</code> の戻り値は「クリーンアップ関数（または <code>undefined</code>）」でなければなりません。非同期処理を書くときは、<strong>Effect の内部で <code>async function load() { ... }</code> を定義して呼び出します</strong>。
+          </li>
+          <li>
+            <strong>競合状態（Race Condition）への対策：</strong>
+            たとえば検索欄に「R」→「Re」と素早く打ったとき、先に送った「R」のリクエストが遅れて後から返ってくると、新しい「Re」の結果を古い「R」の結果で上書きしてしまいます。これを防ぐため、クリーンアップ関数で <strong><code>AbortController.abort()</code></strong>（または <code>let ignore = false</code> フラグ）を使って古いレスポンスを確実に破棄します。
+          </li>
+        </ol>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>✅ AbortController を使った安全な非同期データ取得パターン</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-jsx">import { useEffect, useState } from "react";
+
+export default function UserProfileViewer({ userId }) {
+  const [user, setUser] = useState(null);
+  const [status, setStatus] = useState("loading"); // "loading" | "success" | "error"
+  const [errorMessage, setErrorMessage] = useState("");
+
+  useEffect(() =&gt; {
+    const controller = new AbortController();
+
+    async function fetchUser() {
+      setStatus("loading");
+      setErrorMessage("");
+      try {
+        const res = await fetch(`https://jsonplaceholder.typicode.com/users/${userId}`, {
+          signal: controller.signal
+        });
+        if (!res.ok) {
+          throw new Error(`HTTP エラー (${res.status})`);
+        }
+        const data = await res.json();
+        setUser(data);
+        setStatus("success");
+      } catch (err) {
+        // クリーンアップによる意図的なキャンセルはエラー扱いしない！
+        if (err.name === "AbortError") return;
+        setErrorMessage(err.message);
+        setStatus("error");
+      }
+    }
+
+    fetchUser();
+
+    // userId が変わった直前、またはアンマウント時に未完了リクエストをキャンセル
+    return () =&gt; {
+      controller.abort();
+    };
+  }, [userId]);
+
+  if (status === "loading") return &lt;p&gt;ユーザー情報を読み込み中...&lt;/p&gt;;
+  if (status === "error") return &lt;p role="alert"&gt;取得失敗：{errorMessage}&lt;/p&gt;;
+
+  return (
+    &lt;article&gt;
+      &lt;h3&gt;{user.name}&lt;/h3&gt;
+      &lt;p&gt;Email: {user.email}&lt;/p&gt;
+    &lt;/article&gt;
+  );
+}</code></pre>
+        </div>
+
+        <!-- 5. You Might Not Need an Effect -->
+        <h2 id="not-need-effect">5. 超重要：「その <code>useEffect</code>、本当に必要？」（You Might Not Need an Effect）</h2>
+        <p>
+          React 公式ドキュメントが1ページ丸ごと割いて強調している原則が <strong>"You Might Not Need an Effect"</strong> です。外部システムと同期するわけではないのに <code>useEffect</code> で State を書き換えると、不要な2回レンダーが発生し、データフローが追いにくくなります。次の3大アンチパターンを必ず見抜けるようになりましょう。
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>アンチパターン（❌ Effect を使ってしまう例）</th>
+                <th>✅ モダン React の正解</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>① Props / State から計算できる導出値を Effect で同期</strong><br><code>useEffect(() =&gt; setFullName(first + " " + last), [first, last])</code></td>
+                <td>Effect も <code>useState</code> も不要！レンダー中に <code>const fullName = `${first} ${last}`;</code> と直接計算する。</td>
+              </tr>
+              <tr>
+                <td><strong>② ユーザー操作起点の POST 送信・通知を Effect で実行</strong><br>送信ボタンで <code>setShouldSubmit(true)</code> して Effect で <code>fetch(POST)</code></td>
+                <td><strong>イベントハンドラ（<code>handleSubmit</code> / <code>handleClick</code>）の中に直接書く！</strong>「ボタンを押したから送る」は外部同期ではなくユーザーイベント。</td>
+              </tr>
+              <tr>
+                <td><strong>③ Props（<code>userId</code> 等）が変わったら内部フォーム State をリセット</strong><br><code>useEffect(() =&gt; setComment(""), [userId])</code></td>
+                <td>親側で <strong><code>&lt;CommentForm key={userId} userId={userId} /&gt;</code></strong> と <code>key</code> を渡す！<code>userId</code> が変わると React が自動でフォームの State を初期化してくれる。</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout callout-tip">
+          <div class="callout-title">判断の合言葉：「なぜこのコードが動くのか？」と自問する</div>
+          <p>
+            ・<strong>「画面に表示された（表示され続けている）から」</strong>動く処理 → <code>useEffect</code>（例：初期データの GET、WebSocket 接続、ウィンドウリサイズ購読）<br>
+            ・<strong>「ユーザーが特定の操作をしたから」</strong>動く処理 → <strong>イベントハンドラ</strong>（例：保存ボタンで POST、削除ボタンで DELETE、トースト表示）
+          </p>
+        </div>
+
+        <!-- 6. 理解度チェッククイズ -->
+        <h2 id="quiz">6. 理解度チェッククイズ</h2>
+
+        <div class="quiz-box" data-explain="クリーンアップ関数は、アンマウント時だけでなく「依存値が変わって次の Effect のセットアップが実行される直前」にも必ず呼ばれます。これにより古い roomId の接続を閉じてから新しい roomId へ接続できます。">
+          <div class="quiz-q">Q1. <code>useEffect(() =&gt; { connect(roomId); return () =&gt; disconnect(roomId); }, [roomId]);</code> において、<code>roomId</code> が <code>"A"</code> から <code>"B"</code> に変わったとき、正しい実行順序はどれ？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>connect("B")</code> が実行されたあと、コンポーネントが消えるまで <code>disconnect</code> は呼ばれない</button>
+            <button class="quiz-opt" type="button" data-correct="true">B. まず前回の <code>disconnect("A")</code> が実行され、その直後に <code>connect("B")</code> が実行される</button>
+            <button class="quiz-opt" type="button" data-correct="false">C. まず <code>connect("B")</code> が実行され、その後に <code>disconnect("A")</code> が実行される</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="フォーム送信ボタンのクリックによる POST 通信は「ユーザーの操作」が原因なのでイベントハンドラ（onSubmit）に書くべきです。他の3つは React の外にあるブラウザ API・タイマー・GET 同期であり useEffect の適切な用途です。">
+          <div class="quiz-q">Q2. 次のうち、<code>useEffect</code> を<strong>使うべきではない</strong>（イベントハンドラまたは通常計算で書くべき）ケースはどれ？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>window.addEventListener("keydown", ...)</code> でキーボードショートカットを購読する</button>
+            <button class="quiz-opt" type="button" data-correct="false">B. 選択中のタブ <code>category</code> に合わせて記事一覧を GET 取得する</button>
+            <button class="quiz-opt" type="button" data-correct="true">C. ユーザーが「保存」ボタンを押したときにフォーム内容をサーバーへ POST 送信する</button>
+            <button class="quiz-opt" type="button" data-correct="false">D. 未読件数に合わせてブラウザタブの <code>document.title</code> を更新する</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <!-- 7. ハンズオン演習 -->
+        <h2 id="exercises">7. ハンズオン演習</h2>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習1：ウィンドウ幅をリアルタイム購読する <code>ViewportIndicator</code>（クリーンアップ必須）</span>
+            <span class="pill pill-accent">イベント購読</span>
+          </div>
+          <p>
+            ブラウザの <code>window.innerWidth</code> を監視し、現在の幅（px）とブレイクポイント判定（<code>768px</code> 未満なら「モバイル表示」、以上なら「デスクトップ表示」）を表示する <code>ViewportIndicator</code> コンポーネントを作成してください。
+          </p>
+          <ul>
+            <li>初回マウント時に <code>window.addEventListener("resize", handleResize)</code> を登録する。</li>
+            <li>アンマウント時に確実に <code>window.removeEventListener("resize", handleResize)</code> で解除する。</li>
+            <li>「モバイル／デスクトップ」の判定文字列は別 State にせず、<code>width</code> から導出すること。</li>
+          </ul>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s3c5-ex1-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを隠す">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s3c5-ex1-ans" data-label-show="模範解答＋解説を見る" data-label-hide="模範解答を隠す">模範解答＋解説を見る</button>
+          </div>
+          <div id="s3c5-ex1-hint" class="reveal-panel">
+            <code>addEventListener</code> と <code>removeEventListener</code> には<strong>まったく同じ関数参照 <code>handleResize</code></strong> を渡す必要があるため、Effect の中で <code>function handleResize() { setWidth(window.innerWidth); }</code> を定義して両方へ渡します。
+          </div>
+          <div id="s3c5-ex1-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0 0 12px;">
+              <div class="code-header">
+                <span>模範解答（ViewportIndicator.jsx）</span>
+                <button class="copy-btn" type="button">コピー</button>
+              </div>
+              <pre><code class="lang-jsx">import { useEffect, useState } from "react";
+
+export default function ViewportIndicator() {
+  const [width, setWidth] = useState(() =&gt; window.innerWidth);
+
+  useEffect(() =&gt; {
+    function handleResize() {
+      setWidth(window.innerWidth);
+    }
+
+    window.addEventListener("resize", handleResize);
+    return () =&gt; {
+      window.removeEventListener("resize", handleResize);
+    };
+  }, []);
+
+  const layoutLabel = width &lt; 768 ? "モバイル表示" : "デスクトップ表示";
+
+  return (
+    &lt;div className="viewport-badge"&gt;
+      現在の画面幅：&lt;strong&gt;{width}px&lt;/strong&gt;（{layoutLabel}）
+    &lt;/div&gt;
+  );
+}</code></pre>
+            </div>
+            <p style="margin:0; font-size:0.9rem;">
+              <strong>解説：</strong>依存配列を <code>[]</code> にしてマウント時に1回登録・アンマウント時に1回解除しています。このロジックを複数画面で使い回したくなったら、第6章で学ぶ「カスタムフック <code>useWindowWidth()</code>」へそのまま抽出できます。
+            </p>
+          </div>
+        </div>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習2：キーワード連動の API 検索（<code>AbortController</code> ＋ 状態管理）</span>
+            <span class="pill pill-accent">非同期データ取得</span>
+          </div>
+          <p>
+            検索キーワード <code>query</code> を入力すると、<code>https://jsonplaceholder.typicode.com/posts?q=${encodeURIComponent(query)}</code> から投稿を取得して上位5件を表示する <code>PostSearch</code> コンポーネントを実装してください。
+          </p>
+          <ul>
+            <li><code>query.trim() === ""</code> のときは通信せず、結果リストを空にする。</li>
+            <li><code>query</code> が連続で変化したとき、古いリクエストを <code>AbortController</code> でキャンセルし、<code>AbortError</code> はエラー表示しない。</li>
+            <li><code>status: "idle" | "loading" | "success" | "error"</code> で状態を管理し、読み込み中・エラー・件数（導出値）を表示する。</li>
+          </ul>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s3c5-ex2-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを隠す">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s3c5-ex2-ans" data-label-show="模範解答＋解説を見る" data-label-hide="模範解答を隠す">模範解答＋解説を見る</button>
+          </div>
+          <div id="s3c5-ex2-hint" class="reveal-panel">
+            <code>useEffect</code> の依存配列に <code>[trimmed]</code> を入れ、<code>if (!trimmed) { setPosts([]); setStatus("idle"); return; }</code> で早期リターンしてから <code>new AbortController()</code> を生成すると無駄な通信が起きません。
+          </div>
+          <div id="s3c5-ex2-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0 0 12px;">
+              <div class="code-header">
+                <span>模範解答（PostSearch.jsx）</span>
+                <button class="copy-btn" type="button">コピー</button>
+              </div>
+              <pre><code class="lang-jsx">import { useEffect, useState } from "react";
+
+export default function PostSearch() {
+  const [query, setQuery] = useState("");
+  const [posts, setPosts] = useState([]);
+  const [status, setStatus] = useState("idle"); // "idle" | "loading" | "success" | "error"
+  const [error, setError] = useState("");
+
+  const trimmed = query.trim();
+
+  useEffect(() =&gt; {
+    if (!trimmed) {
+      setPosts([]);
+      setStatus("idle");
+      setError("");
+      return;
+    }
+
+    const controller = new AbortController();
+
+    async function searchPosts() {
+      setStatus("loading");
+      setError("");
+      try {
+        const url = `https://jsonplaceholder.typicode.com/posts?q=${encodeURIComponent(trimmed)}`;
+        const res = await fetch(url, { signal: controller.signal });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        setPosts(data.slice(0, 5));
+        setStatus("success");
+      } catch (err) {
+        if (err.name === "AbortError") return;
+        setError(err.message);
+        setStatus("error");
+      }
+    }
+
+    searchPosts();
+
+    return () =&gt; controller.abort();
+  }, [trimmed]);
+
+  return (
+    &lt;section&gt;
+      &lt;h2&gt;記事キーワード検索&lt;/h2&gt;
+      &lt;input
+        type="search"
+        value={query}
+        onChange={(e) =&gt; setQuery(e.target.value)}
+        placeholder="英語キーワードを入力（例：qui）"
+      /&gt;
+
+      {status === "idle" &amp;&amp; &lt;p&gt;キーワードを入力すると検索します。&lt;/p&gt;}
+      {status === "loading" &amp;&amp; &lt;p&gt;検索中...&lt;/p&gt;}
+      {status === "error" &amp;&amp; &lt;p role="alert"&gt;通信エラー：{error}&lt;/p&gt;}
+      {status === "success" &amp;&amp; (
+        &lt;&gt;
+          &lt;p&gt;表示件数：{posts.length} 件&lt;/p&gt;
+          {posts.length === 0 ? (
+            &lt;p&gt;一致する記事がありませんでした。&lt;/p&gt;
+          ) : (
+            &lt;ul&gt;
+              {posts.map((post) =&gt; (
+                &lt;li key={post.id}&gt;{post.title}&lt;/li&gt;
+              ))}
+            &lt;/ul&gt;
+          )}
+        &lt;/&gt;
+      )}
+    &lt;/section&gt;
+  );
+}</code></pre>
+            </div>
+            <p style="margin:0; font-size:0.9rem;">
+              <strong>解説：</strong><code>trimmed</code> の変化ごとに前回リクエストを <code>controller.abort()</code> で確実に打ち切ることで、通信速度のブレによる古い結果の上書きを完全に防いでいます。実務ではさらに第6章の <code>useDebounce</code> を組み合わせるとリクエスト回数も削減できます。
+            </p>
+          </div>
+        </div>
+
+        <!-- Chapter Footer -->
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第5章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch04-state-design-composition-ref.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第4章：状態設計・リフトアップ・useRef</span>
+          </a>
+          <a class="nav-next" href="./ch06-hooks-context-perf.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第6章：カスタムフック・Reducer・Context・最適化</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

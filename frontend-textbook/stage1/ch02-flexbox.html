@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第2章：Flexbox 完全攻略｜フロントエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <style>
+    .flex-stage {
+      min-height: 220px;
+      display: flex;
+      transition: all 0.2s ease;
+      overflow: auto;
+    }
+    .flex-axis-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      border: 1px solid var(--primary-border);
+      margin-bottom: 10px;
+    }
+    .flex-item-meta {
+      display: block;
+      font-size: 0.72rem;
+      font-weight: 500;
+      opacity: 0.88;
+      margin-top: 2px;
+    }
+    .ellipsis-compare {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin: 16px 0;
+    }
+    .ellipsis-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+      overflow: hidden;
+    }
+    .ellipsis-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border-strong);
+    }
+    .ellipsis-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      background: var(--primary);
+      color: #fff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 0.8rem;
+      flex-shrink: 0;
+    }
+    .ellipsis-text {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 0.85rem;
+    }
+    .ellipsis-badge {
+      flex-shrink: 0;
+      font-size: 0.72rem;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 700;
+    }
+    @media (max-width: 720px) {
+      .ellipsis-compare { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body data-stage="stage1" data-chapter-id="s1-ch02">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 1</span>
+        <span>フロントエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第1段階：HTML / CSS 難所攻略</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-primary">第1段階</span>
+            <span class="pill">第2章 / 全5章</span>
+            <span class="pill">目安：40分</span>
+          </div>
+          <h1>第2章：Flexbox 完全攻略（主軸・交差軸と flex の仕組み）</h1>
+          <p class="lead">
+            ヘッダー、ボタングループ、カードの横並びなど、1次元（1行または1列）の配置を担うのが <strong>Flexbox</strong> です。「なんとなく <code>justify-content</code> と <code>align-items</code> を試す」状態から卒業し、<strong>軸の回転</strong>・<strong><code>flex: 1</code> と <code>flex: auto</code> の差</strong>・<strong><code>min-width: 0</code> の罠</strong>を完全にマスターしましょう。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li><code>flex-direction</code> で主軸（Main Axis）と交差軸（Cross Axis）が 90 度回転する仕組みを説明できる</li>
+            <li><code>justify-content</code>・<code>align-items</code>・<code>align-self</code>・<code>align-content</code> と <code>gap</code> を迷わず使い分けられる</li>
+            <li><code>flex-grow</code> / <code>flex-shrink</code> / <code>flex-basis</code> と、<code>flex: 1</code> / <code>flex: auto</code> / <code>flex: none</code> の違いを説明できる</li>
+            <li>Flex アイテム内の長文省略（<code>text-overflow: ellipsis</code>）に必要な <code>min-width: 0</code> と、片側寄せの <code>margin-left: auto</code> を実践できる</li>
+          </ul>
+        </div>
+
+        <!-- 1. 主軸と交差軸 -->
+        <h2 id="axes">1. Flexbox の核心：主軸（Main Axis）と交差軸（Cross Axis）</h2>
+        <p>
+          要素に <code>display: flex;</code> を指定すると、その要素が <strong>Flex コンテナ（親）</strong> になり、直下の子要素が <strong>Flex アイテム（子）</strong> になります。まず「親に書くプロパティ」と「子に書くプロパティ」を分けて意識するのがコツです。
+        </p>
+
+        <div class="grid-2">
+          <div class="card">
+            <h4>Flex コンテナ（親）に指定</h4>
+            <ul style="margin:0; font-size:0.9rem;">
+              <li><code>flex-direction</code>（軸の向き：<code>row</code> / <code>column</code>）</li>
+              <li><code>flex-wrap</code>（折り返し：<code>nowrap</code> / <code>wrap</code>）</li>
+              <li><code>justify-content</code>（<strong>主軸</strong>方向の揃え）</li>
+              <li><code>align-items</code>（<strong>交差軸</strong>方向の揃え）</li>
+              <li><code>align-content</code>（複数行時の交差軸配分）</li>
+              <li><code>gap</code>（アイテム間の隙間）</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h4>Flex アイテム（子）に指定</h4>
+            <ul style="margin:0; font-size:0.9rem;">
+              <li><code>flex</code>（<code>grow</code> / <code>shrink</code> / <code>basis</code> の一括指定）</li>
+              <li><code>align-self</code>（自分だけ交差軸の揃えを上書き）</li>
+              <li><code>order</code>（表示順の入替 ※アクセシビリティ注意）</li>
+              <li><code>min-width: 0</code>（縮小を許可するおまじない）</li>
+              <li><code>margin-left: auto</code> 等（余白を吸収して寄せる）</li>
+            </ul>
+          </div>
+        </div>
+
+        <p>
+          Flexbox で最も重要なルールはただ1つ：<strong>「<code>justify-content</code> ＝ 横方向」ではない！</strong> <code>justify-content</code> は常に<strong>主軸（Main Axis）</strong>を制御し、<code>align-items</code> は常に<strong>交差軸（Cross Axis）</strong>を制御します。<code>flex-direction: column</code> にすると軸ごと 90 度回転します。
+        </p>
+
+        <div class="diagram-box">
+          <svg viewBox="0 0 660 225" width="100%" style="max-width:640px; height:auto;" role="img" aria-label="flex-direction row と column での主軸と交差軸の回転">
+            <!-- Left panel: row -->
+            <rect x="12" y="12" width="305" height="200" rx="10" fill="rgba(37,99,235,0.06)" stroke="#cbd5e1" stroke-width="1.5"/>
+            <text x="164" y="34" text-anchor="middle" fill="#2563eb" font-size="13.5" font-weight="700">flex-direction: row（初期値）</text>
+            <!-- Items horizontal -->
+            <rect x="44" y="80" width="66" height="44" rx="6" fill="#2563eb"/>
+            <text x="77" y="107" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">Item 1</text>
+            <rect x="122" y="80" width="66" height="44" rx="6" fill="#0d9488"/>
+            <text x="155" y="107" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">Item 2</text>
+            <rect x="200" y="80" width="66" height="44" rx="6" fill="#4f46e5"/>
+            <text x="233" y="107" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">Item 3</text>
+            <!-- Main axis arrow horizontal -->
+            <line x1="34" y1="154" x2="282" y2="154" stroke="#dc2626" stroke-width="2.5"/>
+            <polygon points="282,148 295,154 282,160" fill="#dc2626"/>
+            <text x="164" y="174" text-anchor="middle" fill="#dc2626" font-size="12" font-weight="700">主軸（Main）→ justify-content（横）</text>
+            <!-- Cross axis arrow vertical -->
+            <line x1="28" y1="52" x2="28" y2="132" stroke="#0d9488" stroke-width="2.5"/>
+            <polygon points="22,130 28,142 34,130" fill="#0d9488"/>
+            <text x="164" y="196" text-anchor="middle" fill="#0d9488" font-size="12" font-weight="700">交差軸（Cross）↓ align-items（縦）</text>
+
+            <!-- Right panel: column -->
+            <rect x="342" y="12" width="305" height="200" rx="10" fill="rgba(13,148,136,0.06)" stroke="#cbd5e1" stroke-width="1.5"/>
+            <text x="494" y="34" text-anchor="middle" fill="#0d9488" font-size="13.5" font-weight="700">flex-direction: column（90°回転！）</text>
+            <!-- Items vertical -->
+            <rect x="434" y="54" width="120" height="28" rx="6" fill="#2563eb"/>
+            <text x="494" y="73" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">Item 1</text>
+            <rect x="434" y="90" width="120" height="28" rx="6" fill="#0d9488"/>
+            <text x="494" y="109" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">Item 2</text>
+            <rect x="434" y="126" width="120" height="28" rx="6" fill="#4f46e5"/>
+            <text x="494" y="145" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">Item 3</text>
+            <!-- Main axis arrow vertical -->
+            <line x1="378" y1="52" x2="378" y2="146" stroke="#dc2626" stroke-width="2.5"/>
+            <polygon points="372,144 378,156 384,144" fill="#dc2626"/>
+            <!-- Cross axis arrow horizontal -->
+            <line x1="406" y1="168" x2="582" y2="168" stroke="#0d9488" stroke-width="2.5"/>
+            <polygon points="582,162 595,168 582,174" fill="#0d9488"/>
+            <text x="494" y="186" text-anchor="middle" fill="#dc2626" font-size="12" font-weight="700">主軸（Main）↓ justify-content（縦！）</text>
+            <text x="494" y="203" text-anchor="middle" fill="#0d9488" font-size="12" font-weight="700">交差軸（Cross）→ align-items（横！）</text>
+          </svg>
+          <div class="diagram-caption">図2-1：<code>flex-direction: column</code> にすると主軸と交差軸が入れ替わり、横揃えは <code>align-items</code> になる</div>
+        </div>
+
+        <!-- 2. Flexbox ライブシミュレーター -->
+        <h2 id="flex-sim">2. Flexbox ライブシミュレーター</h2>
+        <p>
+          各プロパティやアイテムの <code>flex</code> プリセットを切り替えながら、アイテムの動きと生成される CSS を観察してみましょう。特に <code>flex: 1</code> と <code>flex: auto</code> の幅の違いに注目してください！
+        </p>
+
+        <div class="sim-box" id="flexbox-sim">
+          <div class="demo-controls">
+            <div class="demo-control-group">
+              <label for="fx-dir">flex-direction</label>
+              <select id="fx-dir">
+                <option value="row">row（横並び）</option>
+                <option value="row-reverse">row-reverse（逆横並び）</option>
+                <option value="column">column（縦積み）</option>
+              </select>
+            </div>
+            <div class="demo-control-group">
+              <label for="fx-justify">justify-content（主軸）</label>
+              <select id="fx-justify">
+                <option value="flex-start">flex-start</option>
+                <option value="center">center</option>
+                <option value="flex-end">flex-end</option>
+                <option value="space-between">space-between</option>
+                <option value="space-around">space-around</option>
+                <option value="space-evenly">space-evenly</option>
+              </select>
+            </div>
+            <div class="demo-control-group">
+              <label for="fx-align">align-items（交差軸）</label>
+              <select id="fx-align">
+                <option value="stretch">stretch（初期値）</option>
+                <option value="flex-start">flex-start</option>
+                <option value="center" selected>center</option>
+                <option value="flex-end">flex-end</option>
+              </select>
+            </div>
+            <div class="demo-control-group">
+              <label for="fx-wrap">flex-wrap</label>
+              <select id="fx-wrap">
+                <option value="nowrap">nowrap（折り返さない）</option>
+                <option value="wrap">wrap（折り返す）</option>
+              </select>
+            </div>
+            <div class="demo-control-group">
+              <label for="fx-gap">gap：<span id="fx-gap-val">12px</span></label>
+              <input id="fx-gap" type="range" min="0" max="32" step="4" value="12">
+            </div>
+          </div>
+
+          <div style="margin-bottom:10px; font-size:0.82rem; font-weight:700; color:var(--text-muted);">子アイテムの <code>flex</code> プリセット：</div>
+          <div class="sim-tabs" style="margin-bottom:12px;">
+            <button class="sim-tab active" type="button" data-fx-preset="initial">初期値 (0 1 auto)</button>
+            <button class="sim-tab" type="button" data-fx-preset="equal">均等割り (flex: 1)</button>
+            <button class="sim-tab" type="button" data-fx-preset="auto">中身基準 (flex: auto)</button>
+            <button class="sim-tab" type="button" data-fx-preset="middle">Bだけ伸縮 (B: flex 1)</button>
+            <button class="sim-tab" type="button" data-fx-preset="none">伸縮禁止 (flex: none)</button>
+          </div>
+
+          <div id="fx-axis-badge" class="flex-axis-badge">主軸：横（justify-content） ／ 交差軸：縦（align-items）</div>
+
+          <div class="demo-stage flex-stage" id="fx-stage">
+            <div class="demo-item alt-1" data-fx-item="0">A（短）<span class="flex-item-meta"></span></div>
+            <div class="demo-item alt-2" data-fx-item="1">B（少し長めのラベル）<span class="flex-item-meta"></span></div>
+            <div class="demo-item alt-3" data-fx-item="2">C（中くらい）<span class="flex-item-meta"></span></div>
+            <div class="demo-item alt-4" data-fx-item="3">D<span class="flex-item-meta"></span></div>
+          </div>
+
+          <div class="code-block" style="margin:14px 0 0;">
+            <div class="code-header">
+              <span>現在適用されている CSS</span>
+              <button class="copy-btn" type="button">コピー</button>
+            </div>
+            <pre><code id="fx-css-out"></code></pre>
+          </div>
+        </div>
+
+        <!-- 3. 配置プロパティと gap -->
+        <h2 id="alignment-gap">3. 配置プロパティ整理と <code>gap</code> によるモダン余白設計</h2>
+        <p>
+          名前が似ていて混同しやすい <code>align-items</code>・<code>align-self</code>・<code>align-content</code> の違いを整理しておきましょう。
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>プロパティ</th>
+                <th>書く場所</th>
+                <th>役割と注意点</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>justify-content</code></td>
+                <td>親コンテナ</td>
+                <td>主軸方向の余白配分・配置（<code>space-between</code>、<code>center</code> 等）</td>
+              </tr>
+              <tr>
+                <td><code>align-items</code></td>
+                <td>親コンテナ</td>
+                <td><strong>各行の内部</strong>で、アイテムを交差軸のどこに揃えるか（単一行・複数行どちらでも効く）</td>
+              </tr>
+              <tr>
+                <td><code>align-self</code></td>
+                <td>子アイテム</td>
+                <td>親の <code>align-items</code> を、その子1つだけ例外的に上書きする</td>
+              </tr>
+              <tr class="hl-warn">
+                <td><code>align-content</code></td>
+                <td>親コンテナ</td>
+                <td><strong><code>flex-wrap: wrap</code> で複数行に折り返されたときのみ有効</strong>。行のカタマリ同士の隙間・配置を決める（単一行では一切効かない！）</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          また、アイテム間の余白はかつて <code>.item + .item { margin-left: 12px; }</code> のように書いていましたが、現在は Flexbox でも <strong><code>gap</code></strong>（<code>row-gap</code> / <code>column-gap</code>）が全主要ブラウザで使えます。折り返し時にも余分な外周マージンが残らないため、余白管理には <code>gap</code> を第一選択にしましょう。
+        </p>
+
+        <!-- 4. flex-grow / flex-shrink / flex-basis -->
+        <h2 id="flex-shorthand">4. 最大の難所：<code>flex-grow</code> / <code>flex-shrink</code> / <code>flex-basis</code></h2>
+        <p>
+          Flex アイテムの伸縮を決める3兄弟が <code>flex-grow</code>（伸び率）・<code>flex-shrink</code>（縮み率）・<code>flex-basis</code>（伸縮前の基準サイズ）です。ブラウザは次の3ステップで各アイテムの最終サイズを計算します。
+        </p>
+        <ol>
+          <li><strong>Step 1（基準決め）：</strong> まず各アイテムを <code>flex-basis</code> のサイズで仮配置する（<code>auto</code> ならコンテンツ幅または <code>width</code>）。</li>
+          <li><strong>Step 2（余ったら伸ばす）：</strong> コンテナに余剰スペースがあれば、<code>flex-grow</code> の比率で余白を分配して伸ばす（初期値 <code>0</code> ＝伸びない）。</li>
+          <li><strong>Step 3（足りなければ縮める）：</strong> コンテナ幅を超えた分を、<code>flex-shrink</code> の比率で縮める（初期値 <code>1</code> ＝縮む。<code>0</code> にすると縮まない）。</li>
+        </ol>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ショートハンド</th>
+                <th>展開される値（grow / shrink / basis）</th>
+                <th>実務での挙動と使いどころ</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="hl-match">
+                <td><code>flex: 1</code></td>
+                <td><code>1 1 0%</code></td>
+                <td>基準幅を <code>0%</code> にして全体幅を均等分配。<strong>文字数が違っても完全に均等なカラム幅</strong>にしたいとき！</td>
+              </tr>
+              <tr class="hl-warn">
+                <td><code>flex: auto</code></td>
+                <td><code>1 1 auto</code></td>
+                <td>コンテンツ幅を確保したうえで<strong>残りの余白だけ</strong>を均等分配。文字が長いアイテムはその分広くなる。</td>
+              </tr>
+              <tr>
+                <td><code>flex: none</code></td>
+                <td><code>0 0 auto</code></td>
+                <td>伸びも縮みもしない。アイコン・アバター・固定幅ボタンが潰れるのを防ぐ定番！</td>
+              </tr>
+              <tr>
+                <td><code>flex: initial</code>（初期値）</td>
+                <td><code>0 1 auto</code></td>
+                <td>余っても伸びないが、狭くなったら縮む。</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout callout-info">
+          <div class="callout-title">なぜ「3等分タブ」に <code>flex: auto</code> ではなく <code>flex: 1</code> を使うのか？</div>
+          <p>
+            たとえば「ホーム」「お知らせ一覧」「設定」の3つのタブを並べたとき、<code>flex: auto</code> だと「お知らせ一覧」の元の文字幅が広いため、均等にならず真ん中だけ幅広になります。上のシミュレーターで「均等割り (<code>flex: 1</code>)」と「中身基準 (<code>flex: auto</code>)」を切り替えると、その差が一目瞭然です！
+          </p>
+        </div>
+
+        <!-- 5. min-width: 0 の罠 -->
+        <h2 id="min-width-zero">5. 実務最頻出の罠：なぜ <code>min-width: 0</code> が必要なのか？</h2>
+        <p>
+          カード一覧やチャットリストで「左にアイコン、中央に1行で省略（<code>...</code>）される長いタイトル、右にバッジ」を作るとき、<code>text-overflow: ellipsis</code> を書いたのに<strong>省略されず横にはみ出す</strong>トラブルに必ず遭遇します。
+        </p>
+        <p>
+          原因は仕様にあります。Flex アイテムの初期値は <code>min-width: 0</code> ではなく <strong><code>min-width: auto</code></strong> です。これは「アイテムは自分の最小コンテンツ幅（改行しない長い1行ならその全幅）より小さく縮めない」という保護ルールです。そのため、<code>flex: 1</code> で縮めようとしても <code>min-width: auto</code> がストッパーになり、親コンテナを突き破ってしまいます。
+        </p>
+
+        <div class="ellipsis-compare">
+          <div class="ellipsis-card">
+            <div style="font-size:0.8rem; font-weight:700; color:var(--danger); margin-bottom:6px;">❌ <code>min-width: 0</code> なし（親枠を突き破る）</div>
+            <div class="ellipsis-row" style="overflow:visible;">
+              <span class="ellipsis-icon">UI</span>
+              <span style="flex:1; white-space:nowrap; font-size:0.85rem;">とても長いフロントエンド設計ガイドラインのタイトルが省略されずにはみ出します</span>
+              <span class="ellipsis-badge">NEW</span>
+            </div>
+          </div>
+          <div class="ellipsis-card">
+            <div style="font-size:0.8rem; font-weight:700; color:var(--accent); margin-bottom:6px;">✅ <code>min-width: 0</code> あり（美しく <code>...</code> 省略）</div>
+            <div class="ellipsis-row">
+              <span class="ellipsis-icon">UI</span>
+              <span class="ellipsis-text" style="min-width:0;">とても長いフロントエンド設計ガイドラインのタイトルが美しく省略されます</span>
+              <span class="ellipsis-badge">NEW</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>CSS（Flex アイテム内で ellipsis を確実に効かせる鉄板セット）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-css">.card-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.card-icon,
+.card-badge {
+  flex-shrink: 0; /* アイコンとバッジは絶対に潰さない */
+}
+
+.card-title-wrap {
+  flex: 1;
+  min-width: 0; /* ★最重要！これがないと子の ellipsis が機能しない */
+}
+
+.card-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}</code></pre>
+        </div>
+
+        <div class="callout callout-warn">
+          <div class="callout-title">ネストされた Flex コンテナにも注意！</div>
+          <p>
+            Flex アイテムの中にさらに Flex コンテナを入れ子にしている場合、<strong>縮めたい経路上のすべての Flex アイテムに <code>min-width: 0</code></strong> が必要になります。また、<code>flex-direction: column</code> の縦スクロール領域では同様に <code>min-height: 0</code> が効きます。
+          </p>
+        </div>
+
+        <!-- 6. margin-left: auto -->
+        <h2 id="margin-auto">6. <code>margin-left: auto</code> による片側寄せテクニック</h2>
+        <p>
+          Flexbox の中で特定のアイテムに <code>margin-left: auto;</code> を付けると、そのアイテムの左側にある<strong>余剰スペースをすべて自動で吸い込みます</strong>。<code>justify-content: space-between</code> と違い、3つ以上の要素があるときに「左に2つ、右端に1つ」といった非対称レイアウトを余計な <code>&lt;div&gt;</code> ラッパーなしで組める超便利テクニックです。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>CSS（モーダルフッターで「削除」を左端、「キャンセル・保存」を右端に配置）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-css">.modal-footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* 2番目の「キャンセル」に margin-left: auto を付けるだけで、右側の2ボタンごと右端へ！ */
+.modal-footer .btn-cancel {
+  margin-left: auto;
+}</code></pre>
+        </div>
+
+        <!-- 7. クイズ＆演習 -->
+        <h2 id="practice">7. 理解度チェック＆ハンズオン演習</h2>
+
+        <div class="quiz-box" data-explain="flex-direction: column にすると主軸が縦、交差軸が横になります。したがって横方向（左右）の中央揃えは交差軸を制御する align-items: center を使います。">
+          <div class="quiz-q">Q1. <code>display: flex; flex-direction: column;</code> のコンテナ内で、子要素を「左右（横方向）の中央」に揃えたいとき、指定すべきプロパティは？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>justify-content: center;</code></button>
+            <button class="quiz-opt" type="button" data-correct="true">B. <code>align-items: center;</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>align-content: center;</code></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="flex: 1 は flex: 1 1 0% に展開されるため基準幅 0% から均等に幅を分け合います。一方 flex: auto は flex: 1 1 auto なので、各アイテムの中身の幅を確保したうえで残りスペースだけを分け合います。">
+          <div class="quiz-q">Q2. テキストの長さが異なる3つのメニューボタンを、完全に同じ幅（3等分）にしたいとき、子アイテムに指定すべきなのは？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="true">A. <code>flex: 1;</code>（<code>flex: 1 1 0%</code>）</button>
+            <button class="quiz-opt" type="button" data-correct="false">B. <code>flex: auto;</code>（<code>flex: 1 1 auto</code>）</button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>flex: none;</code>（<code>flex: 0 0 auto</code>）</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="Flex アイテムは初期値 min-width: auto により中身より小さく縮めません。min-width: 0 を指定して縮小を許可することで、はじめて overflow: hidden と text-overflow: ellipsis が機能します。">
+          <div class="quiz-q">Q3. Flex コンテナ内の子要素に <code>flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;</code> を書いたのに、長文が省略されず横にはみ出すとき、追加すべき1行は？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>flex-shrink: 0;</code></button>
+            <button class="quiz-opt" type="button" data-correct="true">B. <code>min-width: 0;</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>flex-wrap: wrap;</code></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習1：レスポンシブなアプリヘッダー（ロゴ左・検索中央伸縮・ボタン右）</span>
+            <span class="pill pill-accent">レイアウト実践</span>
+          </div>
+          <p>
+            次の HTML を使い、<strong>① 左端にロゴ（縮まない）、② 中央に最大幅 <code>420px</code> まで伸縮する検索ボックス、③ 右端に「通知」「プロフィール」ボタン（<code>margin-left: auto</code> 活用）</strong>を横1列・縦中央揃えで並べる CSS を書いてください。
+          </p>
+          <div class="code-block" style="margin:10px 0 12px;">
+            <div class="code-header"><span>ベース HTML</span><button class="copy-btn" type="button">コピー</button></div>
+            <pre><code class="lang-html">&lt;header class="app-header"&gt;
+  &lt;a class="logo" href="#"&gt;DevNotes&lt;/a&gt;
+  &lt;input class="search-box" type="search" placeholder="記事を検索..." /&gt;
+  &lt;button class="icon-btn notify-btn" type="button"&gt;通知&lt;/button&gt;
+  &lt;button class="icon-btn" type="button"&gt;アカウント&lt;/button&gt;
+&lt;/header&gt;</code></pre>
+          </div>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s1c2-ex1-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを隠す">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s1c2-ex1-ans" data-label-show="模範解答＋解説を見る" data-label-hide="模範解答＋解説を隠す">模範解答＋解説を見る</button>
+          </div>
+          <div id="s1c2-ex1-hint" class="reveal-panel">
+            親に <code>display: flex; align-items: center; gap: 12px;</code>。<code>.logo</code> と <code>.icon-btn</code> に <code>flex-shrink: 0;</code>、<code>.search-box</code> に <code>flex: 1; max-width: 420px; min-width: 0;</code>、そして <code>.notify-btn</code> に <code>margin-left: auto;</code> を指定します。
+          </div>
+          <div id="s1c2-ex1-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0 0 10px;">
+              <div class="code-header"><span>模範解答 CSS</span><button class="copy-btn" type="button">コピー</button></div>
+              <pre><code class="lang-css">.app-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.logo {
+  flex-shrink: 0;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.search-box {
+  flex: 1;
+  min-width: 0;
+  max-width: 420px;
+  padding: 8px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+}
+
+.notify-btn {
+  margin-left: auto; /* 検索窓の右側の余白をすべて吸収して右寄せ */
+}
+
+.icon-btn {
+  flex-shrink: 0;
+  padding: 8px 12px;
+  border-radius: 6px;
+}</code></pre>
+            </div>
+            <p style="font-size:0.9rem; margin:0;">
+              <strong>解説：</strong><code>.search-box</code> が <code>max-width: 420px</code> に達して伸び止まったあと、残りの余白を <code>.notify-btn { margin-left: auto; }</code> が吸収することで、画面が広くても狭くても崩れないヘッダーになります。狭い画面で入力欄がはみ出さないよう <code>min-width: 0</code> も添えています。
+            </p>
+          </div>
+        </div>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習2：アイコン＋長文省略タイトル＋右端バッジのカード行レイアウト</span>
+            <span class="pill pill-accent">難所実践</span>
+          </div>
+          <p>
+            通知一覧の各行で、<strong>① 左に 40×40px の丸アバター（絶対に楕円に潰れない）、② 中央にタイトル（1行で <code>...</code> 省略）とサブテキスト、③ 右端に固定幅のステータスバッジ</strong>を配置する HTML と CSS を書いてください。
+          </p>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s1c2-ex2-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを隠す">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s1c2-ex2-ans" data-label-show="模範解答＋解説を見る" data-label-hide="模範解答＋解説を隠す">模範解答＋解説を見る</button>
+          </div>
+          <div id="s1c2-ex2-hint" class="reveal-panel">
+            アバターとバッジには <code>flex-shrink: 0</code>。中央のテキストコンテナ <code>.item-body</code> に <code>flex: 1; min-width: 0;</code> を付け、その中の <code>.item-title</code> に <code>overflow: hidden; text-overflow: ellipsis; white-space: nowrap;</code> を書きます。
+          </div>
+          <div id="s1c2-ex2-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0 0 10px;">
+              <div class="code-header"><span>模範解答 HTML</span><button class="copy-btn" type="button">コピー</button></div>
+              <pre><code class="lang-html">&lt;article class="notice-row"&gt;
+  &lt;div class="avatar" aria-hidden="true"&gt;KT&lt;/div&gt;
+  &lt;div class="notice-body"&gt;
+    &lt;h3 class="notice-title"&gt;第4四半期フロントエンド設計レビュー議事録と今後のUIコンポーネント刷新方針について&lt;/h3&gt;
+    &lt;p class="notice-sub"&gt;更新：5分前・デザインシステムチーム&lt;/p&gt;
+  &lt;/div&gt;
+  &lt;span class="status-badge"&gt;未読&lt;/span&gt;
+&lt;/article&gt;</code></pre>
+            </div>
+            <div class="code-block" style="margin:0 0 10px;">
+              <div class="code-header"><span>模範解答 CSS</span><button class="copy-btn" type="button">コピー</button></div>
+              <pre><code class="lang-css">.notice-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+}
+
+.avatar {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #2563eb;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.notice-body {
+  flex: 1;
+  min-width: 0; /* これがないと子 h3 が省略されず横にはみ出す！ */
+}
+
+.notice-title {
+  margin: 0 0 2px;
+  font-size: 0.95rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notice-sub {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #64748b;
+}
+
+.status-badge {
+  flex-shrink: 0;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #2563eb;
+  font-size: 0.75rem;
+  font-weight: 700;
+}</code></pre>
+            </div>
+            <p style="font-size:0.9rem; margin:0;">
+              <strong>解説：</strong>「固定幅アイテムに <code>flex-shrink: 0</code>、可変テキスト領域に <code>flex: 1; min-width: 0;</code>」という組み合わせは、実務のリスト UI で最も出番が多い黄金パターンです。
+            </p>
+          </div>
+        </div>
+
+        <!-- Chapter Footer -->
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第2章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch01-boxmodel-specificity.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第1章：ボックスモデル・詳細度・カスケード</span>
+          </a>
+          <a class="nav-next" href="./ch03-css-grid.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第3章：CSS Grid 完全攻略</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+  <script>
+    (function () {
+      const dirEl = document.getElementById("fx-dir");
+      const justifyEl = document.getElementById("fx-justify");
+      const alignEl = document.getElementById("fx-align");
+      const wrapEl = document.getElementById("fx-wrap");
+      const gapEl = document.getElementById("fx-gap");
+      const gapVal = document.getElementById("fx-gap-val");
+      const stage = document.getElementById("fx-stage");
+      const axisBadge = document.getElementById("fx-axis-badge");
+      const cssOut = document.getElementById("fx-css-out");
+      const items = stage.querySelectorAll("[data-fx-item]");
+      const presetBtns = document.querySelectorAll("[data-fx-preset]");
+
+      let currentPreset = "initial";
+
+      const presetConfigs = {
+        initial: {
+          apply: (el) => { el.style.flex = "0 1 auto"; },
+          label: () => "flex: 0 1 auto",
+          css: ".item {\n  flex: 0 1 auto; /* 初期値 */\n}"
+        },
+        equal: {
+          apply: (el) => { el.style.flex = "1"; },
+          label: () => "flex: 1 (1 1 0%)",
+          css: ".item {\n  flex: 1; /* 基準0%で均等割り */\n}"
+        },
+        auto: {
+          apply: (el) => { el.style.flex = "auto"; },
+          label: () => "flex: auto (1 1 auto)",
+          css: ".item {\n  flex: auto; /* 文字幅＋残り均等 */\n}"
+        },
+        middle: {
+          apply: (el, idx) => { el.style.flex = idx === 1 ? "1" : "0 0 auto"; },
+          label: (idx) => (idx === 1 ? "flex: 1（伸縮）" : "flex: none"),
+          css: ".item {\n  flex: none;\n}\n.item-b {\n  flex: 1; /* Bだけ余白を埋める */\n}"
+        },
+        none: {
+          apply: (el) => { el.style.flex = "none"; },
+          label: () => "flex: none (0 0 auto)",
+          css: ".item {\n  flex: none; /* 伸びも縮みもしない */\n}"
+        }
+      };
+
+      function updateFlexSim() {
+        const dir = dirEl.value;
+        const justify = justifyEl.value;
+        const align = alignEl.value;
+        const wrap = wrapEl.value;
+        const gap = gapEl.value + "px";
+
+        gapVal.textContent = gap;
+        stage.style.flexDirection = dir;
+        stage.style.justifyContent = justify;
+        stage.style.alignItems = align;
+        stage.style.flexWrap = wrap;
+        stage.style.gap = gap;
+
+        const isCol = dir.startsWith("column");
+        axisBadge.textContent = isCol
+          ? "主軸：縦（justify-content で上下） ／ 交差軸：横（align-items で左右）"
+          : "主軸：横（justify-content で左右） ／ 交差軸：縦（align-items で上下）";
+
+        const preset = presetConfigs[currentPreset];
+        items.forEach((el, idx) => {
+          preset.apply(el, idx);
+          const meta = el.querySelector(".flex-item-meta");
+          if (meta) meta.textContent = preset.label(idx);
+        });
+
+        cssOut.textContent = [
+          ".container {",
+          "  display: flex;",
+          "  flex-direction: " + dir + ";",
+          "  justify-content: " + justify + ";",
+          "  align-items: " + align + ";",
+          "  flex-wrap: " + wrap + ";",
+          "  gap: " + gap + ";",
+          "}",
+          "",
+          preset.css
+        ].join("\n");
+      }
+
+      [dirEl, justifyEl, alignEl, wrapEl, gapEl].forEach((el) => {
+        el.addEventListener("input", updateFlexSim);
+        el.addEventListener("change", updateFlexSim);
+      });
+
+      presetBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          currentPreset = btn.dataset.fxPreset;
+          presetBtns.forEach((b) => b.classList.toggle("active", b.dataset.fxPreset === currentPreset));
+          updateFlexSim();
+        });
+      });
+
+      updateFlexSim();
+    })();
+  </script>
+</body>
+</html>

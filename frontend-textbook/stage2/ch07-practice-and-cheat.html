@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第7章：JavaScript 総合演習＆チートシート｜フロントエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage2" data-chapter-id="s2-ch07">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 2</span>
+        <span>フロントエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第2段階：JavaScript 基礎完全網羅</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-accent">第2段階・総仕上げ</span>
+            <span class="pill">第7章 / 全7章</span>
+            <span class="pill">目安：75分</span>
+          </div>
+          <h1>第7章：JavaScript 総合ハンズオン演習＆モダン JS チートシート</h1>
+          <p class="lead">
+            第1〜6章の知識を総動員して「バグを見抜いて直せる」「状態と DOM を安全に設計してゼロから書ける」実戦力へ仕上げる章です。まずは全8問の総合ドリルを解き、次に Vanilla JS のミニアプリを自力で組み上げましょう。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li>参照・演算子・配列変換・クロージャ・イベントループ・非同期・XSS・<code>this</code> の典型バグを自力で診断＆修正できる</li>
+            <li>イミュータブルな状態配列・イベント委譲・<code>textContent</code>・<code>localStorage</code> を組み合わせてミニアプリを構築できる</li>
+            <li>第3段階（React）へ進む前に、JS の基礎体力が揃っているかをチェックリストで確認できる</li>
+          </ul>
+        </div>
+
+        <!-- Part 1: 総合ドリル全8問 -->
+        <h2 id="js-drills">1. JavaScript 総合ドリル＆バグ修正レビュー（全8問）</h2>
+        <p>ブラウザの DevTools Console または <code>node</code> で実際に動かしながら、まず自分で考えてから解答を開きましょう。</p>
+
+        <!-- Q1 -->
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">Q1（データ型・演算子）：<code>0</code> や空文字が消える <code>||</code> バグ修正</span>
+            <span class="pill">初級</span>
+          </div>
+          <p>ページネーション設定で <code>page: 0</code> や <code>query: ""</code> を渡したのに既定値で上書きされてしまいます。意図通りに動くよう修正してください。</p>
+          <div class="code-block"><div class="code-header"><span>バグありコード</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">function normalizeParams(input) {
+  return {
+    page: input?.page || 1,
+    query: input?.query || "all",
+    limit: input?.limit || 20
+  };
+}
+console.log(normalizeParams({ page: 0, query: "", limit: 0 }));
+// 現状: { page: 1, query: "all", limit: 20 } ← すべて壊れている！</code></pre></div>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s2c7-q1-hint" data-label-show="ヒント" data-label-hide="ヒントを閉じる">ヒント</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s2c7-q1-ans" data-label-show="模範解答＋解説" data-label-hide="解答を閉じる">模範解答＋解説</button>
+          </div>
+          <div id="s2c7-q1-hint" class="reveal-panel">Falsy 全体ではなく <code>null</code> / <code>undefined</code> のみ反応する Null 合体演算子 <code>??</code> に置き換えます。</div>
+          <div id="s2c7-q1-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0 0 8px;"><div class="code-header"><span>解答</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">function normalizeParams(input) {
+  return {
+    page: input?.page ?? 1,
+    query: input?.query ?? "all",
+    limit: input?.limit ?? 20
+  };
+}
+// 結果: { page: 0, query: "", limit: 0 }</code></pre></div>
+            <p style="font-size:0.9rem; margin:0;"><strong>解説：</strong><code>||</code> は <code>0</code>・<code>""</code>・<code>false</code> をすべてフォールバックしてしまうため、数値・文字列・真偽値の既定値指定には原則 <code>??</code> を使います。</p>
+          </div>
+        </div>
+
+        <!-- Q2 -->
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">Q2（参照・コピー）：ネスト設定オブジェクトの意図しない書き換え修正</span>
+            <span class="pill">初級</span>
+          </div>
+          <p><code>baseConfig</code> をもとに本番用設定 <code>prodConfig</code> を作ったら、元の <code>baseConfig.cache.ttl</code> まで変わってしまいました。元設定を汚さないよう修正してください。</p>
+          <div class="code-block"><div class="code-header"><span>バグありコード</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">const baseConfig = { env: "dev", cache: { enabled: true, ttl: 60 } };
+const prodConfig = Object.assign({}, baseConfig);
+prodConfig.env = "prod";
+prodConfig.cache.ttl = 3600;
+console.log(baseConfig.cache.ttl); // 3600 になってしまう！</code></pre></div>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s2c7-q2-hint" data-label-show="ヒント" data-label-hide="ヒントを閉じる">ヒント</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s2c7-q2-ans" data-label-show="模範解答＋解説" data-label-hide="解答を閉じる">模範解答＋解説</button>
+          </div>
+          <div id="s2c7-q2-hint" class="reveal-panel"><code>Object.assign</code> も Shallow Copy です。<code>structuredClone()</code> か、<code>cache</code> 階層もスプレッドで新しく作ります。</div>
+          <div id="s2c7-q2-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0 0 8px;"><div class="code-header"><span>解答</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">// パターンA：ネスト階層もスプレッドで非破壊生成
+const prodConfig = {
+  ...baseConfig,
+  env: "prod",
+  cache: { ...baseConfig.cache, ttl: 3600 }
+};
+
+// パターンB：structuredClone で完全ディープコピー
+const prodConfig2 = structuredClone(baseConfig);
+prodConfig2.env = "prod";
+prodConfig2.cache.ttl = 3600;</code></pre></div>
+            <p style="font-size:0.9rem; margin:0;"><strong>解説：</strong><code>Object.assign({}, obj)</code> と <code>{ ...obj }</code> はどちらも第1階層しか複製しません。</p>
+          </div>
+        </div>
+
+        <!-- Q3 -->
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">Q3（配列処理）：記事配列からタグ別件数を集計し降順トップ3を抽出</span>
+            <span class="pill">中級</span>
+          </div>
+          <p>以下の <code>articles</code> から全タグの出現回数を集計し、<strong>件数が多い順に上位3件</strong>を <code>[["js", 3], ...]</code> の配列形式で取得してください（元配列は非破壊）。</p>
+          <div class="code-block"><div class="code-header"><span>入力データ</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">const articles = [
+  { id: 1, tags: ["js", "css", "html"] },
+  { id: 2, tags: ["js", "react"] },
+  { id: 3, tags: ["css", "design"] },
+  { id: 4, tags: ["js", "react", "ts"] }
+];
+// 期待: [["js", 3], ["css", 2], ["react", 2]]</code></pre></div>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s2c7-q3-hint" data-label-show="ヒント" data-label-hide="ヒントを閉じる">ヒント</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s2c7-q3-ans" data-label-show="模範解答＋解説" data-label-hide="解答を閉じる">模範解答＋解説</button>
+          </div>
+          <div id="s2c7-q3-hint" class="reveal-panel"><code>flatMap(a =&gt; a.tags)</code> → <code>reduce</code> で件数オブジェクト化 → <code>Object.entries()</code> → <code>toSorted((a, b) =&gt; b[1] - a[1])</code> → <code>slice(0, 3)</code>。</div>
+          <div id="s2c7-q3-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0 0 8px;"><div class="code-header"><span>解答</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">const counts = articles
+  .flatMap((a) =&gt; a.tags)
+  .reduce((acc, tag) =&gt; {
+    acc[tag] = (acc[tag] ?? 0) + 1;
+    return acc;
+  }, {});
+
+const top3 = Object.entries(counts)
+  .toSorted(([, countA], [, countB]) =&gt; countB - countA)
+  .slice(0, 3);
+
+console.log(top3); // [["js", 3], ["css", 2], ["react", 2]]</code></pre></div>
+            <p style="font-size:0.9rem; margin:0;"><strong>解説：</strong><code>flatMap</code>・<code>reduce</code>・<code>Object.entries</code>・<code>toSorted</code>・<code>slice</code> の組み合わせはフロントエンドのダッシュボード集計で定番のパイプラインです。</p>
+          </div>
+        </div>
+
+        <!-- Q4 -->
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">Q4（クロージャ）：1回だけ実行を許可する <code>once(fn)</code> ラッパー関数</span>
+            <span class="pill">中級</span>
+          </div>
+          <p>初期化処理や二重決済防止に使う高階関数 <code>once(fn)</code> を実装してください。最初に呼ばれた1回だけ <code>fn</code> を実行して結果を保存し、2回目以降の呼び出しでは <code>fn</code> を再実行せず初回の戻り値をそのまま返すこと。</p>
+          <div class="code-block"><div class="code-header"><span>動作確認</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">const initApp = once((env) =&gt; {
+  console.log("初期化実行:", env);
+  return `ready:${env}`;
+});
+console.log(initApp("prod")); // "初期化実行: prod" → "ready:prod"
+console.log(initApp("dev"));  // 初期化は再実行されず "ready:prod" が返る</code></pre></div>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s2c7-q4-hint" data-label-show="ヒント" data-label-hide="ヒントを閉じる">ヒント</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s2c7-q4-ans" data-label-show="模範解答＋解説" data-label-hide="解答を閉じる">模範解答＋解説</button>
+          </div>
+          <div id="s2c7-q4-hint" class="reveal-panel">クロージャ変数として <code>let called = false; let result;</code> を保持します。</div>
+          <div id="s2c7-q4-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0 0 8px;"><div class="code-header"><span>解答</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">function once(fn) {
+  let called = false;
+  let cachedResult;
+  return function (...args) {
+    if (!called) {
+      called = true;
+      cachedResult = fn.apply(this, args);
+    }
+    return cachedResult;
+  };
+}</code></pre></div>
+            <p style="font-size:0.9rem; margin:0;"><strong>解説：</strong>初回結果が <code>undefined</code> や <code>0</code> の場合でも再実行されないよう、戻り値ではなく専用の真偽フラグ <code>called</code> で判定するのがポイントです。</p>
+          </div>
+        </div>
+
+        <!-- Q5 -->
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">Q5（イベントループ予測）：同期 / Promise / setTimeout 混在コードの出力順序</span>
+            <span class="pill">中級</span>
+          </div>
+          <p>実行せずに頭の中でイベントループをトレースし、1〜6 の出力順序を予測してください。</p>
+          <div class="code-block"><div class="code-header"><span>トレース問題</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">console.log("1");
+setTimeout(() =&gt; console.log("2"), 0);
+Promise.resolve()
+  .then(() =&gt; {
+    console.log("3");
+    return Promise.resolve();
+  })
+  .then(() =&gt; console.log("4"));
+(async () =&gt; {
+  console.log("5");
+  await null;
+  console.log("6");
+})();</code></pre></div>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s2c7-q5-hint" data-label-show="ヒント" data-label-hide="ヒントを閉じる">ヒント</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s2c7-q5-ans" data-label-show="模範解答＋解説" data-label-hide="解答を閉じる">模範解答＋解説</button>
+          </div>
+          <div id="s2c7-q5-hint" class="reveal-panel"><code>async</code> 関数の <code>await</code> より前は同期実行されます。<code>await</code> より後ろは Microtask キューに積まれます。</div>
+          <div id="s2c7-q5-ans" class="reveal-panel">
+            <p style="margin:0 0 8px;"><strong>正解：<code>1 → 5 → 3 → 6 → 4 → 2</code></strong></p>
+            <p style="font-size:0.9rem; margin:0;">
+              <strong>解説：</strong>① 同期処理で <code>1</code>、続いて即時実行 async 関数の <code>await</code> 前である <code>5</code> が出力される。② Call Stack が空になり第1陣の Microtask（最初の <code>.then</code> の <code>3</code> と <code>await null</code> 再開の <code>6</code>）が順に出力される。③ <code>3</code> の中で返された <code>Promise.resolve()</code> 解決後に2番目の <code>.then</code> である <code>4</code> が Microtask として実行される。④ 最後に Macrotask の <code>2</code> が出力されます。
+            </p>
+          </div>
+        </div>
+
+        <!-- Q6 -->
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">Q6（非同期・並列）：一部失敗に耐える <code>Promise.allSettled</code> 改修</span>
+            <span class="pill">中級〜応用</span>
+          </div>
+          <p>複数ユーザー ID のプロフィールを並列取得する処理で、1人でも 404 エラーになると全員分が表示できなくなっています。<code>Promise.allSettled</code> を使って「成功したユーザー配列」と「失敗件数」を返すよう改修してください。</p>
+          <div class="code-block"><div class="code-header"><span>現状コード（1件失敗で全滅）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">async function fetchUsers(ids, fetcher) {
+  const users = await Promise.all(ids.map((id) =&gt; fetcher(id)));
+  return { users, failedCount: 0 };
+}</code></pre></div>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s2c7-q6-hint" data-label-show="ヒント" data-label-hide="ヒントを閉じる">ヒント</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s2c7-q6-ans" data-label-show="模範解答＋解説" data-label-hide="解答を閉じる">模範解答＋解説</button>
+          </div>
+          <div id="s2c7-q6-hint" class="reveal-panel"><code>Promise.allSettled</code> の各要素は <code>{ status: "fulfilled", value }</code> または <code>{ status: "rejected", reason }</code> です。</div>
+          <div id="s2c7-q6-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0 0 8px;"><div class="code-header"><span>解答</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">async function fetchUsers(ids, fetcher) {
+  const results = await Promise.allSettled(ids.map((id) =&gt; fetcher(id)));
+  const users = results
+    .filter((r) =&gt; r.status === "fulfilled")
+    .map((r) =&gt; r.value);
+  const failedCount = results.filter((r) =&gt; r.status === "rejected").length;
+  return { users, failedCount };
+}</code></pre></div>
+            <p style="font-size:0.9rem; margin:0;"><strong>解説：</strong>ダッシュボードの複数ウィジェット取得や一括バッチ処理では、一部失敗でも残りを有効活用できる <code>Promise.allSettled</code> が重宝します。</p>
+          </div>
+        </div>
+
+        <!-- Q7 -->
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">Q7（DOM・セキュリティ）：<code>innerHTML</code> の XSS 脆弱性修正</span>
+            <span class="pill">重要</span>
+          </div>
+          <p>以下のコメント描画関数には XSS 脆弱性があります。<code>createElement</code> と <code>textContent</code> を使って完全に安全に書き換えてください。</p>
+          <div class="code-block"><div class="code-header"><span>脆弱なコード</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">function renderComment(container, { author, body }) {
+  container.innerHTML += `
+    &lt;article class="comment"&gt;
+      &lt;strong&gt;${author}&lt;/strong&gt;
+      &lt;p&gt;${body}&lt;/p&gt;
+    &lt;/article&gt;
+  `;
+}</code></pre></div>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s2c7-q7-hint" data-label-show="ヒント" data-label-hide="ヒントを閉じる">ヒント</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s2c7-q7-ans" data-label-show="模範解答＋解説" data-label-hide="解答を閉じる">模範解答＋解説</button>
+          </div>
+          <div id="s2c7-q7-hint" class="reveal-panel"><code>innerHTML +=</code> は XSS だけでなく既存要素のイベントリスナーも破壊します。<code>createElement</code> + <code>textContent</code> + <code>append</code> に変えます。</div>
+          <div id="s2c7-q7-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0 0 8px;"><div class="code-header"><span>解答</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">function renderComment(container, { author, body }) {
+  const article = document.createElement("article");
+  article.className = "comment";
+
+  const strong = document.createElement("strong");
+  strong.textContent = author;
+
+  const p = document.createElement("p");
+  p.textContent = body;
+
+  article.append(strong, p);
+  container.append(article);
+}</code></pre></div>
+            <p style="font-size:0.9rem; margin:0;"><strong>解説：</strong><code>innerHTML +=</code> は親の中身を一度すべて再パースし直すため、既存 DOM のフォーカスやイベントも消えてしまいます。<code>append</code>＋<code>textContent</code> で安全性と品質の両方を満たせます。</p>
+          </div>
+        </div>
+
+        <!-- Q8 -->
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">Q8（<code>this</code> の罠）：コールバック渡しで <code>this</code> が失われるバグ修正</span>
+            <span class="pill">応用</span>
+          </div>
+          <p><code>button.addEventListener("click", counter.increment)</code> を実行してボタンを押したところ <code>NaN</code> や <code>TypeError</code> になりました。原因を説明し、2通りの修正方法を書いてください。</p>
+          <div class="code-block"><div class="code-header"><span>バグありコード</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">const counter = {
+  count: 0,
+  increment() {
+    this.count += 1;
+    console.log("count:", this.count);
+  }
+};
+button.addEventListener("click", counter.increment); // クリック時に this が button になってしまう！</code></pre></div>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s2c7-q8-hint" data-label-show="ヒント" data-label-hide="ヒントを閉じる">ヒント</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s2c7-q8-ans" data-label-show="模範解答＋解説" data-label-hide="解答を閉じる">模範解答＋解説</button>
+          </div>
+          <div id="s2c7-q8-hint" class="reveal-panel"><code>addEventListener</code> のハンドラとして関数を直接渡すと、実行時の <code>this</code> はイベント対象の <code>button</code> 要素になります。アロー関数で包むか <code>bind(counter)</code> を使います。</div>
+          <div id="s2c7-q8-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0 0 8px;"><div class="code-header"><span>解答（2通り）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">// 修正1：アロー関数でメソッド呼び出し（ドットの左側に counter を維持）
+button.addEventListener("click", () =&gt; counter.increment());
+
+// 修正2：bind() で this を counter に固定した関数を渡す
+button.addEventListener("click", counter.increment.bind(counter));</code></pre></div>
+            <p style="font-size:0.9rem; margin:0;"><strong>解説：</strong>元のコードは <code>counter.increment</code> という関数オブジェクトだけを渡しているため、クリック時に <code>button</code> が <code>this</code> になって <code>button.count</code>（<code>undefined</code>）に <code>+ 1</code> → <code>NaN</code> となっていました。</p>
+          </div>
+        </div>
+
+        <!-- 理解度クイッククイズ 2問 -->
+        <h2 id="quick-review-quiz">2. 総復習クイッククイズ</h2>
+
+        <div class="quiz-box" data-explain="イベント委譲では親要素（ul 等）に1つだけイベントリスナーを登録し、バブリングしてきたイベントを e.target.closest() で判定します。これにより動的追加要素にも対応でき、メモリ消費も最小化できます。">
+          <div class="quiz-q">Q1. 動的に追加・削除されるメモ一覧の「削除ボタン」を Vanilla JS で最も保守性高く実装する手法はどれ？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. 要素を追加するたびに毎回全 <code>&lt;li&gt;</code> をループして <code>addEventListener</code> を貼り直す</button>
+            <button class="quiz-opt" type="button" data-correct="true">B. 親の <code>&lt;ul&gt;</code> に1つだけリスナーを貼り、<code>e.target.closest("[data-action='delete']")</code> で判定する（イベント委譲）</button>
+            <button class="quiz-opt" type="button" data-correct="false">C. HTML 文字列に <code>onclick="deleteItem(1)"</code> を埋め込んで <code>innerHTML</code> で流し込む</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="状態配列を直接 push/splice せず、必ず新しい配列を作って再代入（state = [...state, newItem]）し、render() で画面全体を一貫再描画する設計にすると、DOM とデータの不整合バグが激減し、React の思考法にもそのまま移行できます。">
+          <div class="quiz-q">Q2. Vanilla JS で中規模の UI を作るとき、React の設計思想にも直結する最もバグが少ない状態管理パターンはどれ？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="true">A. JS の状態配列を「唯一の真実（Single Source of Truth）」としてイミュータブルに更新し、<code>render()</code> 関数で DOM を同期する</button>
+            <button class="quiz-opt" type="button" data-correct="false">B. 状態配列は持たず、毎回 DOM の <code>textContent</code> や <code>classList</code> を読み取って現在状態を推測する</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <!-- Part 3: 総合ハンズオン制作チャレンジ -->
+        <h2 id="capstone-app">3. 総合ハンズオン制作：ブラウザ完結「クイックメモ＆検索ツール」</h2>
+        <p>
+          ここまでの総まとめとして、フレームワークなしの素の HTML / CSS / JavaScript（1ファイル完結）で実用的なミニアプリを自作しましょう。<strong>「状態配列 → イミュータブル更新 → <code>save()</code> → <code>render()</code>」</strong>という流れを体験すると、次の第3段階（React）が驚くほどスッと理解できるようになります。
+        </p>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">制作チャレンジ：クイックメモ＆検索ツール（<code>quick-notes.html</code>）</span>
+            <span class="pill pill-primary">総合制作・1ファイル完結</span>
+          </div>
+          <p><strong>必須仕様：</strong></p>
+          <ol>
+            <li><strong>メモ追加</strong>：タイトル入力＋カテゴリ選択（<code>仕事</code> / <code>学習</code> / <code>アイデア</code>）でメモを追加（空文字は無視）。</li>
+            <li><strong>リアルタイム絞り込み</strong>：カテゴリタブ切替とキーワード検索（大文字小文字無視）を組み合わせて即座に絞り込み表示。</li>
+            <li><strong>完了トグル＆削除</strong>：親 <code>&lt;ul&gt;</code> への<strong>イベント委譲</strong>だけで、完了状態の切替と削除を処理する。</li>
+            <li><strong>XSS 安全＆永続化</strong>：描画はすべて <code>createElement</code> + <code>textContent</code>（<code>innerHTML</code> 禁止）、データ変更ごとに <code>localStorage</code> へ自動保存しリロード後も復元する。</li>
+          </ol>
+
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s2c7-app-steps" data-label-show="設計手順を見る" data-label-hide="設計手順を閉じる">設計手順を見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s2c7-app-code" data-label-show="完全模範コードを見る" data-label-hide="完全模範コードを閉じる">完全模範コードを見る</button>
+          </div>
+
+          <div id="s2c7-app-steps" class="reveal-panel">
+            <ol style="margin:0;">
+              <li><strong>状態定義</strong>：<code>let notes = loadNotes();</code>、<code>let selectedCategory = "all";</code>、<code>let keyword = "";</code> の3変数に集約。</li>
+              <li><strong>導出関数</strong>：<code>getFilteredNotes()</code> で <code>notes.filter(...)</code> により表示対象を毎回計算（元配列は変更しない）。</li>
+              <li><strong>描画関数</strong>：<code>render()</code> で <code>list.replaceChildren()</code> してから <code>DocumentFragment</code> に安全な DOM ノードを組み立てて一括追加。</li>
+              <li><strong>イベント登録</strong>：フォーム <code>submit</code>、検索 <code>input</code>、カテゴリボタン群（イベント委譲）、メモ一覧（イベント委譲）の4箇所で状態をイミュータブル更新 → <code>saveNotes()</code> → <code>render()</code>。</li>
+            </ol>
+          </div>
+
+          <div id="s2c7-app-code" class="reveal-panel">
+            <div class="code-block" style="margin:0;">
+              <div class="code-header"><span>quick-notes.html（そのまま保存してブラウザで動作）</span><button class="copy-btn" type="button">コピー</button></div>
+              <pre><code class="lang-html">&lt;!DOCTYPE html&gt;
+&lt;html lang="ja"&gt;
+&lt;head&gt;
+  &lt;meta charset="UTF-8"&gt;
+  &lt;meta name="viewport" content="width=device-width, initial-scale=1.0"&gt;
+  &lt;title&gt;クイックメモ＆検索ツール&lt;/title&gt;
+  &lt;style&gt;
+    body { font-family: system-ui, sans-serif; max-width: 680px; margin: 32px auto; padding: 0 16px; background: #f8fafc; color: #0f172a; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    input, select, button { padding: 8px 12px; border-radius: 6px; border: 1px solid #cbd5e1; font: inherit; }
+    button { cursor: pointer; background: #fff; }
+    button.primary { background: #2563eb; color: #fff; border-color: #2563eb; }
+    button.active { background: #0f172a; color: #fff; border-color: #0f172a; }
+    ul { list-style: none; padding: 0; display: grid; gap: 8px; }
+    li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; }
+    li.done .title { text-decoration: line-through; color: #64748b; }
+    .tag { font-size: 0.75rem; padding: 2px 8px; border-radius: 999px; background: #eff6ff; color: #2563eb; }
+    .title { flex: 1; }
+  &lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+  &lt;h1&gt;クイックメモ＆検索ツール&lt;/h1&gt;
+
+  &lt;form id="note-form" class="row"&gt;
+    &lt;input id="note-input" type="text" placeholder="メモを入力..." style="flex:1;" required&gt;
+    &lt;select id="note-category"&gt;
+      &lt;option value="仕事"&gt;仕事&lt;/option&gt;
+      &lt;option value="学習"&gt;学習&lt;/option&gt;
+      &lt;option value="アイデア"&gt;アイデア&lt;/option&gt;
+    &lt;/select&gt;
+    &lt;button class="primary" type="submit"&gt;追加&lt;/button&gt;
+  &lt;/form&gt;
+
+  &lt;div class="row"&gt;
+    &lt;input id="search-input" type="search" placeholder="キーワード検索..." style="flex:1;"&gt;
+    &lt;div id="filter-bar" class="row" style="margin:0;"&gt;
+      &lt;button type="button" data-cat="all" class="active"&gt;すべて&lt;/button&gt;
+      &lt;button type="button" data-cat="仕事"&gt;仕事&lt;/button&gt;
+      &lt;button type="button" data-cat="学習"&gt;学習&lt;/button&gt;
+      &lt;button type="button" data-cat="アイデア"&gt;アイデア&lt;/button&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+
+  &lt;p id="summary" style="font-size:0.88rem; color:#475569;"&gt;&lt;/p&gt;
+  &lt;ul id="note-list"&gt;&lt;/ul&gt;
+
+  &lt;script&gt;
+    (() =&gt; {
+      const STORAGE_KEY = "quick_notes_v1";
+      const loadNotes = () =&gt; {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          return raw ? JSON.parse(raw) : [];
+        } catch {
+          return [];
+        }
+      };
+      const saveNotes = (items) =&gt; {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(items)); } catch {}
+      };
+
+      let notes = loadNotes();
+      let selectedCategory = "all";
+      let keyword = "";
+
+      const form = document.querySelector("#note-form");
+      const input = document.querySelector("#note-input");
+      const catSelect = document.querySelector("#note-category");
+      const searchInput = document.querySelector("#search-input");
+      const filterBar = document.querySelector("#filter-bar");
+      const summaryEl = document.querySelector("#summary");
+      const listEl = document.querySelector("#note-list");
+
+      function getFilteredNotes() {
+        const q = keyword.trim().toLowerCase();
+        return notes.filter((n) =&gt; {
+          const matchCat = selectedCategory === "all" || n.category === selectedCategory;
+          const matchText = !q || n.title.toLowerCase().includes(q);
+          return matchCat &amp;&amp; matchText;
+        });
+      }
+
+      function render() {
+        const visible = getFilteredNotes();
+        const doneCount = notes.filter((n) =&gt; n.done).length;
+        summaryEl.textContent = `表示中: ${visible.length}件 / 全${notes.length}件（完了: ${doneCount}件）`;
+
+        const frag = document.createDocumentFragment();
+        visible.forEach((note) =&gt; {
+          const li = document.createElement("li");
+          li.dataset.id = note.id;
+          if (note.done) li.classList.add("done");
+
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.checked = note.done;
+          cb.dataset.action = "toggle";
+
+          const badge = document.createElement("span");
+          badge.className = "tag";
+          badge.textContent = note.category;
+
+          const span = document.createElement("span");
+          span.className = "title";
+          span.textContent = note.title;
+
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.dataset.action = "delete";
+          delBtn.textContent = "削除";
+
+          li.append(cb, badge, span, delBtn);
+          frag.append(li);
+        });
+        listEl.replaceChildren(frag);
+      }
+
+      form.addEventListener("submit", (e) =&gt; {
+        e.preventDefault();
+        const title = input.value.trim();
+        if (!title) return;
+        const newNote = { id: String(Date.now()), title, category: catSelect.value, done: false };
+        notes = [newNote, ...notes];
+        saveNotes(notes);
+        input.value = "";
+        render();
+      });
+
+      searchInput.addEventListener("input", (e) =&gt; {
+        keyword = e.target.value;
+        render();
+      });
+
+      filterBar.addEventListener("click", (e) =&gt; {
+        const btn = e.target.closest("button[data-cat]");
+        if (!btn) return;
+        selectedCategory = btn.dataset.cat;
+        filterBar.querySelectorAll("button").forEach((b) =&gt; b.classList.toggle("active", b === btn));
+        render();
+      });
+
+      listEl.addEventListener("click", (e) =&gt; {
+        const actionEl = e.target.closest("[data-action]");
+        if (!actionEl) return;
+        const id = actionEl.closest("li")?.dataset.id;
+        if (actionEl.dataset.action === "delete") {
+          notes = notes.filter((n) =&gt; n.id !== id);
+        } else if (actionEl.dataset.action === "toggle") {
+          notes = notes.map((n) =&gt; (n.id === id ? { ...n, done: !n.done } : n));
+        }
+        saveNotes(notes);
+        render();
+      });
+
+      render();
+    })();
+  &lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+            </div>
+          </div>
+        </div>
+
+        <!-- Part 4: 第2段階 到達度チェックリスト -->
+        <h2 id="stage2-checklist">4. 第2段階 到達度セルフチェック</h2>
+        <p>各項目に自信を持って「説明できる・書ける」と言えるか確認しましょう（チェック状態は自動保存されます）。</p>
+        <ul class="checklist">
+          <li>
+            <input type="checkbox" id="s2-goal-1" data-check-id="s2-goal-1">
+            <label for="s2-goal-1"><strong>変数・参照・演算子：</strong><code>const/let</code> と TDZ、Shallow Copy vs <code>structuredClone()</code>、Falsy 8種と <code>?.</code> / <code>??</code> を正確に使い分けられる</label>
+          </li>
+          <li>
+            <input type="checkbox" id="s2-goal-2" data-check-id="s2-goal-2">
+            <label for="s2-goal-2"><strong>関数・クロージャ・<code>this</code>：</strong>アロー関数のオブジェクト返却、クロージャによる状態保持・<code>debounce</code>、<code>this</code> の決定ルールを説明できる</label>
+          </li>
+          <li>
+            <input type="checkbox" id="s2-goal-3" data-check-id="s2-goal-3">
+            <label for="s2-goal-3"><strong>イミュータブル処理：</strong>スプレッド構文と <code>map / filter / reduce / toSorted</code> で元配列を破壊せずに追加・更新・削除・集計ができる</label>
+          </li>
+          <li>
+            <input type="checkbox" id="s2-goal-4" data-check-id="s2-goal-4">
+            <label for="s2-goal-4"><strong>DOM・イベント・Storage：</strong><code>textContent</code> で XSS を防ぎつつ、イベント委譲（<code>closest</code>）と <code>localStorage</code> の安全な JSON 保存を書ける</label>
+          </li>
+          <li>
+            <input type="checkbox" id="s2-goal-5" data-check-id="s2-goal-5">
+            <label for="s2-goal-5"><strong>非同期処理・<code>fetch</code>：</strong>Microtask / Macrotask の優先順位を説明でき、<code>async/await</code>・<code>Promise.all</code>・<code>res.ok</code>・<code>AbortController</code> を使える</label>
+          </li>
+          <li>
+            <input type="checkbox" id="s2-goal-6" data-check-id="s2-goal-6">
+            <label for="s2-goal-6"><strong>モジュール・エラー・クラス：</strong>ESM の名前付き/デフォルト <code>import/export</code>、カスタムエラー分岐、プロトタイプチェーンと <code>class</code> を理解している</label>
+          </li>
+        </ul>
+
+        <!-- Part 5: モダン JavaScript チートシート -->
+        <h2 id="cheatsheet">5. モダン JavaScript チートシート</h2>
+
+        <h3>配列メソッド：非破壊 vs 破壊的 早見表</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>分類</th><th>メソッド</th><th>役割・注意点</th></tr>
+            </thead>
+            <tbody>
+              <tr class="hl-match">
+                <td><strong>非破壊（安全）</strong></td>
+                <td><code>map</code>, <code>filter</code>, <code>flatMap</code>, <code>slice</code>, <code>concat</code>, <code>toSorted</code>, <code>toReversed</code>, <code>toSpliced</code>, <code>with</code></td>
+                <td>常に新しい配列を返す。React State の更新やメソッドチェーンにそのまま使える</td>
+              </tr>
+              <tr class="hl-match">
+                <td><strong>非破壊（単一値）</strong></td>
+                <td><code>find</code>, <code>findIndex</code>, <code>some</code>, <code>every</code>, <code>includes</code>, <code>reduce</code></td>
+                <td>条件判定・検索・集計に使う（元配列は変更しない）</td>
+              </tr>
+              <tr class="hl-danger">
+                <td><strong>破壊的（要注意）</strong></td>
+                <td><code>push</code>, <code>pop</code>, <code>shift</code>, <code>unshift</code>, <code>splice</code>, <code>sort</code>, <code>reverse</code></td>
+                <td>元配列そのものを変更する。使う前に <code>[...arr]</code> で複製するか非破壊版を使う</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Falsy・演算子・等価比較 早見表</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>構文 / 概念</th><th>仕様・動作</th><th>実務の鉄則</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Falsy（全8種）</td>
+                <td><code>false</code>, <code>0</code>, <code>-0</code>, <code>0n</code>, <code>""</code>, <code>null</code>, <code>undefined</code>, <code>NaN</code></td>
+                <td><code>[]</code> や <code>{}</code> や <code>"0"</code> はすべて Truthy！</td>
+              </tr>
+              <tr>
+                <td><code>a ?? b</code></td>
+                <td><code>a</code> が <code>null</code> / <code>undefined</code> のときだけ <code>b</code></td>
+                <td><code>0</code> や <code>""</code> を壊さないデフォルト値指定の第一選択</td>
+              </tr>
+              <tr>
+                <td><code>a || b</code></td>
+                <td><code>a</code> が Falsy 全般のとき <code>b</code></td>
+                <td>空文字や <code>0</code> も弾きたい明示的な場合のみ使用</td>
+              </tr>
+              <tr>
+                <td><code>obj?.a?.[0]?.()</code></td>
+                <td>途中が <code>null</code> / <code>undefined</code> なら例外を出さず <code>undefined</code></td>
+                <td><code>??</code> と組み合わせて安全にデフォルト値を補完する</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>非同期パターン 比較表</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>パターン</th><th>コード例</th><th>使いどころ</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>直列（依存あり）</td>
+                <td><code>const a = await f1(); const b = await f2(a.id);</code></td>
+                <td>前の結果が次の引数に必要なときだけ使う</td>
+              </tr>
+              <tr>
+                <td>並列・全必須</td>
+                <td><code>const [a, b] = await Promise.all([f1(), f2()]);</code></td>
+                <td>独立した API を同時実行（1件失敗で全体失敗）</td>
+              </tr>
+              <tr>
+                <td>並列・一部失敗許容</td>
+                <td><code>const res = await Promise.allSettled([f1(), f2()]);</code></td>
+                <td>成功分だけ画面表示・失敗分を個別ログ出力したいとき</td>
+              </tr>
+              <tr>
+                <td>安全な <code>fetch</code></td>
+                <td><code>if (!res.ok) throw new Error(res.status);</code></td>
+                <td>404/500 でも自動 reject されないため毎回必須</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>DOM ＆ Web Storage 頻出 API 表</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>やりたいこと</th><th>推奨 API</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>要素検索</td><td><code>document.querySelector(sel)</code> / <code>querySelectorAll(sel)</code></td></tr>
+              <tr><td>安全なテキスト設定</td><td><code>el.textContent = text</code>（ユーザー入力に <code>innerHTML</code> 禁止）</td></tr>
+              <tr><td>クラス・カスタム属性</td><td><code>el.classList.toggle("active")</code> / <code>el.dataset.itemId</code></td></tr>
+              <tr><td>イベント委譲の判定</td><td><code>const btn = e.target.closest("button[data-action]")</code></td></tr>
+              <tr><td>フォーム既定送信防止</td><td><code>e.preventDefault()</code></td></tr>
+              <tr><td>永続化（安全 JSON）</td><td><code>localStorage.setItem(k, JSON.stringify(v))</code> / <code>try { JSON.parse(...) } catch</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Chapter Footer -->
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第7章 完了チェック（第2段階コンプリート！）</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch06-modules-errors-classes.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第6章：ES Modules・エラー処理・クラス</span>
+          </a>
+          <a class="nav-next" href="../stage3/ch01-react-jsx-props.html">
+            <span class="nav-dir">次の段階へ →</span>
+            <span class="nav-title">第3段階 第1章：React の思想・JSX・Props</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

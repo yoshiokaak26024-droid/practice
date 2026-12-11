@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第5章：HTML/CSS 総合演習＆チートシート｜フロントエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <style>
+    .diag-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin: 12px 0;
+    }
+    .diag-card {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+    }
+    .diag-card h4 {
+      margin: 0 0 6px;
+      font-size: 0.9rem;
+    }
+    @media (max-width: 720px) {
+      .diag-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body data-stage="stage1" data-chapter-id="s1-ch05">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 1</span>
+        <span>フロントエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第1段階：HTML / CSS 難所攻略</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-accent">第1段階・仕上げ</span>
+            <span class="pill">第5章 / 全5章</span>
+            <span class="pill">目安：60分</span>
+          </div>
+          <h1>第5章：HTML / CSS 総合ハンズオン演習＆難所チートシート</h1>
+          <p class="lead">
+            第1〜4章で攻略した難所を「知っている」から「初見の崩れを即座に診断・修正し、自力で組める」へ引き上げる総仕上げ章です。実務最頻出の<strong>CSS バグ診断ドリル5問</strong>と、<strong>ナレッジ記事一覧ダッシュボード UI の総合制作</strong>に挑戦しましょう。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li>現場で遭遇する 5 大 CSS 崩れ（<code>border-box</code> / <code>min-width: 0</code> / <code>sticky</code> / Stacking Context / <code>minmax(0, 1fr)</code>）の原因を数秒で見抜いて修正できる</li>
+            <li>Flexbox・CSS Grid・Position・CSS 変数・セマンティック HTML を総動員し、レスポンシブなダッシュボード UI を一から構築できる</li>
+            <li>Flex vs Grid の選定表やレイアウト鉄板スニペットをいつでも参照できる状態にする</li>
+          </ul>
+        </div>
+
+        <!-- 0. インタラクティブ即効診断ツール -->
+        <h2 id="quick-diagnose">1. CSS 5大崩れ・即効診断シミュレーター</h2>
+        <p>
+          まずは第1〜4章の総復習として、実務で最もよく遭遇する「5つのレイアウト事故」を症状別に整理しました。タブを押して、<strong>疑うべき原因と最短の修正コード</strong>を確認しましょう。
+        </p>
+
+        <div class="sim-box" id="s1-diag-sim">
+          <div class="sim-tabs">
+            <button class="sim-tab active" type="button" data-diag="box">① 横にはみ出す (100%+padding)</button>
+            <button class="sim-tab" type="button" data-diag="flex">② ellipsis が効かない</button>
+            <button class="sim-tab" type="button" data-diag="sticky">③ sticky が追従しない</button>
+            <button class="sim-tab" type="button" data-diag="zindex">④ z-index: 9999 が負ける</button>
+            <button class="sim-tab" type="button" data-diag="grid">⑤ 1fr カラムが膨張する</button>
+          </div>
+          <div class="diag-grid">
+            <div class="diag-card">
+              <h4 style="color:var(--danger);">💥 起きている症状＆根本原因</h4>
+              <p id="diag-cause" style="font-size:0.88rem; margin:0;"></p>
+            </div>
+            <div class="diag-card">
+              <h4 style="color:var(--accent);">🛠 デバッグチェックポイント</h4>
+              <p id="diag-check" style="font-size:0.88rem; margin:0;"></p>
+            </div>
+          </div>
+          <div class="code-block" style="margin:10px 0 0;">
+            <div class="code-header">
+              <span id="diag-code-title">修正パターン</span>
+              <button class="copy-btn" type="button">コピー</button>
+            </div>
+            <pre><code id="diag-code"></code></pre>
+          </div>
+        </div>
+
+        <!-- 1. CSS バグ診断＆修正ドリル（全5問） -->
+        <h2 id="bug-drills">2. CSS バグ診断＆修正ドリル（全5問）</h2>
+        <p>
+          各問題のコードと現象を読み、まずは自力で「どの行が原因で、どう直すべきか」を考えてからヒントと解説を開いてください。
+        </p>
+
+        <!-- Drill 1 -->
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">問題1：<code>width: 100%</code> の入力欄が親カードを突き破り横スクロール発生</span>
+            <span class="pill">第1章の復習</span>
+          </div>
+          <p><strong>現象：</strong>幅 <code>360px</code> のログインカード内に置いたメールアドレス入力欄が、カードの右枠を <code>36px</code> ほど突き破ってはみ出してしまう（リセット CSS なし環境）。</p>
+          <div class="code-block" style="margin:8px 0 12px;">
+            <div class="code-header"><span>バグのある CSS</span><button class="copy-btn" type="button">コピー</button></div>
+            <pre><code class="lang-css">.login-card {
+  width: 360px;
+  padding: 24px;
+  border: 1px solid #cbd5e1;
+}
+.email-input {
+  width: 100%;
+  padding: 12px 16px;
+  border: 2px solid #94a3b8;
+}</code></pre>
+          </div>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s1c5-d1-hint" data-label-show="ヒント" data-label-hide="ヒントを閉じる">ヒント</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s1c5-d1-ans" data-label-show="解説＋修正コード" data-label-hide="解答を閉じる">解説＋修正コード</button>
+          </div>
+          <div id="s1c5-d1-hint" class="reveal-panel"><code>box-sizing</code> の初期値（<code>content-box</code>）では、<code>width: 100%</code> の外側に左右の <code>padding</code> と <code>border</code> が足されます。</div>
+          <div id="s1c5-d1-ans" class="reveal-panel">
+            <p style="font-size:0.9rem;"><strong>原因：</strong><code>content-box</code> のため <code>100% + 16px×2 + 2px×2 = 100% + 36px</code> になっていました。全要素に <code>border-box</code> を設定します。</p>
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>修正 CSS</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-css">*, *::before, *::after {
+  box-sizing: border-box;
+}
+.email-input {
+  display: block;
+  width: 100%;
+  padding: 12px 16px;
+  border: 2px solid #94a3b8;
+}</code></pre></div>
+          </div>
+        </div>
+
+        <!-- Drill 2 -->
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">問題2：Flex アイテム内の長文タイトルが <code>...</code> で省略されず横にはみ出す</span>
+            <span class="pill">第2章の復習</span>
+          </div>
+          <p><strong>現象：</strong>アイコンとタイトルと日付を横並びにしたリスト行で、タイトルに <code>text-overflow: ellipsis</code> を付けたにもかかわらず、長いタイトルが省略されず画面右端を突き抜ける。</p>
+          <div class="code-block" style="margin:8px 0 12px;">
+            <div class="code-header"><span>バグのある HTML / CSS</span><button class="copy-btn" type="button">コピー</button></div>
+            <pre><code class="lang-css">.list-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.list-main {
+  flex: 1;
+}
+.list-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}</code></pre>
+          </div>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s1c5-d2-hint" data-label-show="ヒント" data-label-hide="ヒントを閉じる">ヒント</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s1c5-d2-ans" data-label-show="解説＋修正コード" data-label-hide="解答を閉じる">解説＋修正コード</button>
+          </div>
+          <div id="s1c5-d2-hint" class="reveal-panel">Flex アイテムである <code>.list-main</code> の初期最小幅は何でしょう？</div>
+          <div id="s1c5-d2-ans" class="reveal-panel">
+            <p style="font-size:0.9rem;"><strong>原因：</strong>Flex アイテム <code>.list-main</code> の初期値 <code>min-width: auto</code> が縮小をブロックしていたためです。<code>min-width: 0;</code> を追加します。</p>
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>修正 CSS</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-css">.list-main {
+  flex: 1;
+  min-width: 0; /* 縮小を許可して子の ellipsis を有効化 */
+}</code></pre></div>
+          </div>
+        </div>
+
+        <!-- Drill 3 -->
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">問題3：<code>position: sticky</code> の目次サイドバーがスクロールに追従しない</span>
+            <span class="pill">第4章の復習</span>
+          </div>
+          <p><strong>現象：</strong>2カラムの記事ページで、右側の目次に <code>position: sticky; top: 80px;</code> を書いたのに、スクロールしても一切貼り付かずに流れていってしまう。</p>
+          <div class="code-block" style="margin:8px 0 12px;">
+            <div class="code-header"><span>バグのある CSS</span><button class="copy-btn" type="button">コピー</button></div>
+            <pre><code class="lang-css">.page-wrapper {
+  overflow: hidden; /* 横はみ出し防止のつもりで追加 */
+}
+.article-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 240px;
+  gap: 24px;
+}
+.toc {
+  position: sticky;
+  top: 80px;
+}</code></pre>
+          </div>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s1c5-d3-hint" data-label-show="ヒント" data-label-hide="ヒントを閉じる">ヒント</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s1c5-d3-ans" data-label-show="解説＋修正コード" data-label-hide="解答を閉じる">解説＋修正コード</button>
+          </div>
+          <div id="s1c5-d3-hint" class="reveal-panel">実は原因が<strong>2つ同時に</strong>潜んでいます！① <code>.page-wrapper</code> の <code>overflow</code>、② Grid の子である <code>.toc</code> の縦ストレッチ。</div>
+          <div id="s1c5-d3-ans" class="reveal-panel">
+            <p style="font-size:0.9rem;"><strong>原因：</strong>① 祖先の <code>overflow: hidden</code> が sticky のスクロール基準を壊しています。② Grid アイテムは初期値 <code>align-self: stretch</code> で左本文と同じ高さまで伸びるため、移動余地が 0 になっていました。</p>
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>修正 CSS</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-css">.page-wrapper {
+  overflow-x: clip; /* sticky を生かしたまま横はみ出しをクリップ */
+}
+.toc {
+  position: sticky;
+  top: 80px;
+  align-self: start; /* コンテンツ高さに縮めてスクロール余地を作る */
+}</code></pre></div>
+          </div>
+        </div>
+
+        <!-- Drill 4 -->
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">問題4：<code>z-index: 9999</code> のドロップダウンが下のセクションに隠れる</span>
+            <span class="pill">第4章の復習</span>
+          </div>
+          <p><strong>現象：</strong>ヘッダー内のユーザーメニュー（<code>z-index: 9999</code>）を開くと、直下のヒーローバナー（<code>z-index: 2</code>）の後ろに潜り込んでしまいクリックできない。</p>
+          <div class="code-block" style="margin:8px 0 12px;">
+            <div class="code-header"><span>バグのある CSS</span><button class="copy-btn" type="button">コピー</button></div>
+            <pre><code class="lang-css">.site-header {
+  position: relative;
+  z-index: 1;
+  backdrop-filter: blur(8px);
+}
+.user-dropdown {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 9999;
+}
+.hero-banner {
+  position: relative;
+  z-index: 2;
+}</code></pre>
+          </div>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s1c5-d4-hint" data-label-show="ヒント" data-label-hide="ヒントを閉じる">ヒント</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s1c5-d4-ans" data-label-show="解説＋修正コード" data-label-hide="解答を閉じる">解説＋修正コード</button>
+          </div>
+          <div id="s1c5-d4-hint" class="reveal-panel"><code>.site-header</code> は <code>z-index: 1</code> と <code>backdrop-filter</code> で Stacking Context（階層 1）を作っています。それと並んでいる <code>.hero-banner</code> は階層 2 です！</div>
+          <div id="s1c5-d4-ans" class="reveal-panel">
+            <p style="font-size:0.9rem;"><strong>原因：</strong>親 <code>.site-header</code> が <code>z-index: 1</code> の Stacking Context を作っているため、中の <code>9999</code> は <code>.hero-banner</code> の <code>z-index: 2</code> に絶対に勝てません。親同士の階層設計（<code>--z-header: 100</code> 等）を整理して <code>.site-header</code> を手前にします。</p>
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>修正 CSS（z-index レイヤーを CSS 変数で一元管理）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-css">:root {
+  --z-base: 1;
+  --z-header: 100;
+  --z-modal: 200;
+}
+.site-header {
+  position: relative;
+  z-index: var(--z-header); /* 親ヘッダー自体をヒーローより上の階層にする */
+  backdrop-filter: blur(8px);
+}
+.hero-banner {
+  position: relative;
+  z-index: var(--z-base);
+}</code></pre></div>
+          </div>
+        </div>
+
+        <!-- Drill 5 -->
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">問題5：<code>1fr</code> の Grid メインカラムがコードブロックで押し広げられる</span>
+            <span class="pill">第3章の復習</span>
+          </div>
+          <p><strong>現象：</strong>左サイドバー <code>240px</code>＋右メイン <code>1fr</code> のドキュメント画面で、右メイン内に <code>overflow-x: auto</code> の長い <code>&lt;pre&gt;&lt;code&gt;</code> を配置したところ、コード内が横スクロールせずメインカラムごと画面外に突き抜けた。</p>
+          <div class="code-block" style="margin:8px 0 12px;">
+            <div class="code-header"><span>バグのある CSS</span><button class="copy-btn" type="button">コピー</button></div>
+            <pre><code class="lang-css">.docs-shell {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  gap: 24px;
+}
+.docs-main pre {
+  overflow-x: auto;
+}</code></pre>
+          </div>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s1c5-d5-hint" data-label-show="ヒント" data-label-hide="ヒントを閉じる">ヒント</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s1c5-d5-ans" data-label-show="解説＋修正コード" data-label-hide="解答を閉じる">解説＋修正コード</button>
+          </div>
+          <div id="s1c5-d5-hint" class="reveal-panel"><code>1fr</code> の省略前の形 <code>minmax(auto, 1fr)</code> を思い出してください！</div>
+          <div id="s1c5-d5-ans" class="reveal-panel">
+            <p style="font-size:0.9rem;"><strong>原因：</strong><code>1fr</code> は <code>minmax(auto, 1fr)</code> なので、中の長い <code>&lt;pre&gt;</code> の幅に合わせてトラック最小幅が膨らみ、<code>overflow-x: auto</code> が発動する余地がなくなっていました。<code>minmax(0, 1fr)</code> に修正します。</p>
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>修正 CSS</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-css">.docs-shell {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 24px;
+}</code></pre></div>
+          </div>
+        </div>
+
+        <!-- 2. 総合ハンズオン制作チャレンジ -->
+        <h2 id="capstone-project">3. 総合ハンズオン制作チャレンジ：ナレッジ記事一覧ダッシュボード UI</h2>
+        <p>
+          第1段階の総仕上げとして、手元のエディタに <code>knowledge-dashboard.html</code> を1ファイル作り、ブラウザでプレビューしながら以下のダッシュボード UI を構築してみましょう！
+        </p>
+
+        <div class="diagram-box">
+          <svg viewBox="0 0 640 240" width="100%" style="max-width:620px; height:auto;" role="img" aria-label="ナレッジ記事一覧ダッシュボードUIのワイヤーフレーム構成">
+            <!-- Header -->
+            <rect x="20" y="14" width="600" height="40" rx="6" fill="#2563eb"/>
+            <text x="38" y="39" fill="#fff" font-size="13" font-weight="700">固定ヘッダー (position: sticky; top: 0; z-index: 100 / Flexbox)</text>
+            <rect x="460" y="23" width="144" height="22" rx="4" fill="rgba(255,255,255,0.22)"/>
+            <text x="532" y="38" text-anchor="middle" fill="#fff" font-size="11">検索 + 新規投稿ボタン</text>
+            <!-- Sidebar -->
+            <rect x="20" y="66" width="148" height="158" rx="6" fill="rgba(13,148,136,0.14)" stroke="#0d9488" stroke-width="2"/>
+            <text x="94" y="92" text-anchor="middle" fill="#0d9488" font-size="12" font-weight="700">左サイドバー</text>
+            <text x="94" y="112" text-anchor="middle" fill="#0d9488" font-size="11">220px / sticky</text>
+            <text x="94" y="130" text-anchor="middle" fill="#0d9488" font-size="11">align-self: start</text>
+            <!-- Main Grid -->
+            <rect x="180" y="66" width="440" height="158" rx="6" fill="rgba(79,70,229,0.08)" stroke="#4f46e5" stroke-width="1.5"/>
+            <text x="196" y="88" fill="#4f46e5" font-size="12" font-weight="700">メイン領域 minmax(0, 1fr) → auto-fit カードグリッド</text>
+            <!-- 3 cards -->
+            <rect x="196" y="102" width="128" height="106" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+            <rect x="282" y="108" width="36" height="16" rx="8" fill="#dc2626"/>
+            <text x="300" y="120" text-anchor="middle" fill="#fff" font-size="9.5" font-weight="700">NEW</text>
+            <text x="206" y="142" fill="#0f172a" font-size="11" font-weight="700">長文タイトル...</text>
+            <text x="206" y="196" fill="#2563eb" font-size="10.5">詳細を見る →</text>
+
+            <rect x="336" y="102" width="128" height="106" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+            <text x="346" y="142" fill="#0f172a" font-size="11" font-weight="700">記事カード 2</text>
+            <text x="346" y="196" fill="#2563eb" font-size="10.5">詳細を見る →</text>
+
+            <rect x="476" y="102" width="128" height="106" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+            <text x="486" y="142" fill="#0f172a" font-size="11" font-weight="700">記事カード 3</text>
+            <text x="486" y="196" fill="#2563eb" font-size="10.5">詳細を見る →</text>
+          </svg>
+          <div class="diagram-caption">図5-1：制作する「ナレッジ記事一覧ダッシュボード UI」の全体レイアウト設計</div>
+        </div>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">総合制作課題：ナレッジ記事一覧ダッシュボード UI</span>
+            <span class="pill pill-accent">総合チャレンジ</span>
+          </div>
+          <p><strong>必須要件（第1〜4章の総動員）：</strong></p>
+          <ol>
+            <li><strong>リセット＆CSS変数：</strong><code>border-box</code> リセットと <code>:root</code> のカラートークン（<code>--primary</code>, <code>--surface</code>, <code>--z-header</code> 等）を定義する。</li>
+            <li><strong>固定ヘッダー（Flexbox）：</strong><code>&lt;header&gt;</code> を <code>position: sticky; top: 0; z-index: 100;</code> で固定し、左にロゴ・中央に伸縮検索欄・右に「新規投稿」ボタン（<code>margin-left: auto</code>）を配置。</li>
+            <li><strong>2カラム骨格（CSS Grid）：</strong>モバイルは1列、<code>768px</code> 以上は <code>220px minmax(0, 1fr)</code>。左のカテゴリナビ（<code>&lt;aside&gt;</code>）は <code>position: sticky; top: 80px; align-self: start;</code> で追従させ、親に <code>overflow-x: clip;</code> を使う。</li>
+            <li><strong>記事カード一覧（自動レスポンシブ Grid）：</strong><code>repeat(auto-fit, minmax(min(250px, 100%), 1fr))</code>。カードは <code>position: relative</code> にして右上に <code>NEW</code> バッジを <code>absolute</code> 配置し、タイトルは <code>min-width: 0</code> ＋ <code>ellipsis</code> で1行省略、下部リンクは <code>margin-top: auto</code> で下揃え。</li>
+            <li><strong>セマンティック HTML：</strong><code>&lt;header&gt;</code> / <code>&lt;nav&gt;</code> / <code>&lt;aside&gt;</code> / <code>&lt;main&gt;</code> / <code>&lt;article&gt;</code>・<code>&lt;button type="button"&gt;</code>・<code>&lt;label&gt;</code>・適切な見出し階層を守る。</li>
+          </ol>
+
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s1c5-cap-steps" data-label-show="実装ステップのヒント" data-label-hide="ヒントを閉じる">実装ステップのヒント</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s1c5-cap-html" data-label-show="模範解答①：HTML全文" data-label-hide="HTMLを閉じる">模範解答①：HTML全文</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s1c5-cap-css" data-label-show="模範解答②：CSS全文＋解説" data-label-hide="CSSを閉じる">模範解答②：CSS全文＋解説</button>
+          </div>
+
+          <div id="s1c5-cap-steps" class="reveal-panel">
+            <strong>おすすめ制作手順：</strong><br>
+            Step 1：まず CSS を書かずにセマンティック HTML（<code>header</code> / <code>div.shell</code> 内に <code>aside</code> と <code>main</code> / <code>article.card</code> × 4枚）を完成させる。<br>
+            Step 2：<code>border-box</code> リセットと <code>:root</code> 変数を書く。<br>
+            Step 3：<code>.shell</code>（モバイル1列 → 768px 以上で2列）と <code>.card-grid</code>（<code>auto-fit</code>）を組む。<br>
+            Step 4：最後にヘッダーの Flexbox、サイドバーの <code>sticky</code>、カードの <code>NEW</code> バッジと <code>ellipsis</code> を仕上げてブラウザ幅を縮めて確認する！
+          </div>
+
+          <div id="s1c5-cap-html" class="reveal-panel">
+            <div class="code-block" style="margin:0;">
+              <div class="code-header"><span>模範解答①：セマンティック HTML</span><button class="copy-btn" type="button">コピー</button></div>
+              <pre><code class="lang-html">&lt;header class="site-header"&gt;
+  &lt;a class="brand-logo" href="#"&gt;KnowledgeHub&lt;/a&gt;
+  &lt;form class="search-form" role="search"&gt;
+    &lt;label class="sr-only" for="q"&gt;記事を検索&lt;/label&gt;
+    &lt;input id="q" class="search-input" type="search" placeholder="キーワード検索..." /&gt;
+  &lt;/form&gt;
+  &lt;button class="new-post-btn" type="button"&gt;＋ 新規投稿&lt;/button&gt;
+&lt;/header&gt;
+
+&lt;div class="app-shell"&gt;
+  &lt;aside class="sidebar" aria-label="カテゴリ一覧"&gt;
+    &lt;h2 class="sidebar-heading"&gt;カテゴリ&lt;/h2&gt;
+    &lt;nav&gt;
+      &lt;ul class="cat-list"&gt;
+        &lt;li&gt;&lt;a class="cat-link active" href="#"&gt;すべて (12)&lt;/a&gt;&lt;/li&gt;
+        &lt;li&gt;&lt;a class="cat-link" href="#"&gt;CSS レイアウト&lt;/a&gt;&lt;/li&gt;
+        &lt;li&gt;&lt;a class="cat-link" href="#"&gt;JavaScript&lt;/a&gt;&lt;/li&gt;
+        &lt;li&gt;&lt;a class="cat-link" href="#"&gt;React 設計&lt;/a&gt;&lt;/li&gt;
+      &lt;/ul&gt;
+    &lt;/nav&gt;
+  &lt;/aside&gt;
+
+  &lt;main class="main-area"&gt;
+    &lt;h1 class="page-title"&gt;チームナレッジ一覧&lt;/h1&gt;
+    &lt;section class="card-grid" aria-label="記事カード一覧"&gt;
+      &lt;article class="article-card"&gt;
+        &lt;span class="badge-new"&gt;NEW&lt;/span&gt;
+        &lt;div class="card-head"&gt;
+          &lt;h2 class="card-title"&gt;実務で絶対につまずく Flexbox の min-width: 0 と Grid の minmax(0, 1fr) 完全ガイド&lt;/h2&gt;
+        &lt;/div&gt;
+        &lt;p class="card-excerpt"&gt;長文タイトルの省略やコードブロックのはみ出しを根本から防ぐ設計パターンを解説します。&lt;/p&gt;
+        &lt;div class="card-footer"&gt;
+          &lt;span class="tag"&gt;CSS&lt;/span&gt;
+          &lt;a class="read-link" href="#"&gt;記事を読む →&lt;/a&gt;
+        &lt;/div&gt;
+      &lt;/article&gt;
+      &lt;!-- 同様の &lt;article class="article-card"&gt; を複数並べる --&gt;
+    &lt;/section&gt;
+  &lt;/main&gt;
+&lt;/div&gt;</code></pre>
+            </div>
+          </div>
+
+          <div id="s1c5-cap-css" class="reveal-panel">
+            <div class="code-block" style="margin:0 0 10px;">
+              <div class="code-header"><span>模範解答②：モダン CSS 全文</span><button class="copy-btn" type="button">コピー</button></div>
+              <pre><code class="lang-css">*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+:root {
+  --bg: #f8fafc;
+  --surface: #ffffff;
+  --border: #e2e8f0;
+  --text: #0f172a;
+  --muted: #475569;
+  --primary: #2563eb;
+  --danger: #dc2626;
+  --z-header: 100;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* 1. 固定ヘッダー（Flexbox） */
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-header);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.brand-logo {
+  flex-shrink: 0;
+  font-weight: 800;
+  color: var(--primary);
+  text-decoration: none;
+}
+
+.search-form {
+  flex: 1;
+  min-width: 0;
+  max-width: 380px;
+}
+
+.search-input {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.new-post-btn {
+  margin-left: auto;
+  flex-shrink: 0;
+  padding: 8px 14px;
+  border: none;
+  border-radius: 6px;
+  background: var(--primary);
+  color: #ffffff;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* 2. モバイルファースト 2カラム骨格（CSS Grid） */
+.app-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 24px 16px;
+  overflow-x: clip; /* sticky を殺さない横はみ出し防止 */
+}
+
+@media (min-width: 768px) {
+  .app-shell {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+  .sidebar {
+    position: sticky;
+    top: 80px;
+    align-self: start;
+  }
+}
+
+.page-title {
+  margin: 0 0 16px;
+  font-size: clamp(1.35rem, 2vw + 0.8rem, 1.85rem);
+}
+
+/* 3. メディアクエリ不要の自動レスポンシブカード一覧 */
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr));
+  gap: 18px;
+}
+
+.article-card {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.badge-new {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--danger);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.card-head {
+  padding-right: 48px; /* NEW バッジとの重なりを防止 */
+  min-width: 0;
+}
+
+.card-title {
+  margin: 0;
+  font-size: 1rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card-excerpt {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.card-footer {
+  margin-top: auto; /* 全カードのフッターを下端にピシッと揃える */
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 8px;
+}</code></pre>
+            </div>
+            <p style="font-size:0.9rem; margin:0;">
+              <strong>設計ポイント：</strong>「外枠（ページ骨格＆カードグリッド）は CSS Grid、内部（ヘッダー行＆カード縦構成＆フッター）は Flexbox」という現場標準の役割分担になっています。詳細度もすべて単一クラス <code>(0, 1, 0)</code> で揃っているため、保守性も抜群です。
+            </p>
+          </div>
+        </div>
+
+        <!-- 総復習ミニクイズ -->
+        <h2 id="final-quiz">4. 第1段階 総復習クイズ</h2>
+
+        <div class="quiz-box" data-explain="カード一覧の2次元グリッドは CSS Grid（auto-fit/auto-fill + minmax）、各カード内部の横並びボタングループ（1次元）は Flexbox という組み合わせが最もシンプルで堅牢です。">
+          <div class="quiz-q">Q1. 「画面幅に応じて列数が変わるカード一覧」と「各カードのフッターに置くボタン2つの両端揃え」を作るのに最適な組み合わせは？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="true">A. カード一覧は CSS Grid（<code>auto-fit / auto-fill + minmax</code>）、フッター内は Flexbox</button>
+            <button class="quiz-opt" type="button" data-correct="false">B. カード一覧は <code>float: left</code>、フッター内は <code>position: absolute</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">C. すべて <code>display: inline-block</code> と <code>margin</code> のみで組む</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="overflow-x: clip はスクロールコンテナを作らずにはみ出しを視覚的に切り落とすため sticky を壊しません。また align-self: start で Grid による縦の引き伸ばしを解除することで sticky の移動余地が生まれます。">
+          <div class="quiz-q">Q2. 次のうち、実務におけるモダン CSS のベストプラクティスとして<strong>正しい</strong>組み合わせはどれ？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>#id</code> セレクタと <code>!important</code> を積極的に使ってスタイル上書きを確実にする</button>
+            <button class="quiz-opt" type="button" data-correct="true">B. 全要素 <code>border-box</code>、Grid 可変列は <code>minmax(0, 1fr)</code>、Flex 省略対象には <code>min-width: 0</code>、<code>sticky</code> 親には <code>overflow-x: clip</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">C. モバイル全画面は常に <code>height: 100vh</code>、フォントサイズはすべて <code>px</code> 固定にする</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <!-- 3. 第1段階 到達度チェックリスト -->
+        <h2 id="stage1-checklist">5. 第1段階 到達度チェックリスト</h2>
+        <p>
+          チェックした項目はブラウザに自動保存されます。すべてに自信を持ってチェックできたら、第2段階（JavaScript 基礎完全網羅）へ進みましょう！
+        </p>
+
+        <ul class="checklist">
+          <li>
+            <input type="checkbox" id="chk-s1-1" data-check-id="s1-goal-1">
+            <label for="chk-s1-1"><strong>ボックスモデル＆詳細度：</strong><code>box-sizing: border-box</code> の理由、マージン相殺、詳細度 <code>(ID, Class, Element)</code> と <code>:where()</code>、CSS 変数のスコープを説明できる</label>
+          </li>
+          <li>
+            <input type="checkbox" id="chk-s1-2" data-check-id="s1-goal-2">
+            <label for="chk-s1-2"><strong>Flexbox：</strong><code>flex-direction</code> による軸の回転、<code>flex: 1</code> vs <code>flex: auto</code> vs <code>flex: none</code>、<code>min-width: 0</code> の必要性、<code>margin-left: auto</code> を使いこなせる</label>
+          </li>
+          <li>
+            <input type="checkbox" id="chk-s1-3" data-check-id="s1-goal-3">
+            <label for="chk-s1-3"><strong>CSS Grid：</strong>Flexbox との使い分け、<code>repeat(auto-fit/auto-fill, minmax(min(240px, 100%), 1fr))</code>、<code>grid-template-areas</code>、<code>minmax(0, 1fr)</code> によるはみ出し防止を書ける</label>
+          </li>
+          <li>
+            <input type="checkbox" id="chk-s1-4" data-check-id="s1-goal-4">
+            <label for="chk-s1-4"><strong>Position＆重ね合わせ：</strong><code>sticky</code> が効かない3大原因を直し、Stacking Context（<code>z-index</code>・<code>transform</code>・<code>opacity</code>・<code>isolation: isolate</code>）による重なりバグを解決できる</label>
+          </li>
+          <li>
+            <input type="checkbox" id="chk-s1-5" data-check-id="s1-goal-5">
+            <label for="chk-s1-5"><strong>レスポンシブ＆セマンティック：</strong><code>rem</code>・<code>dvh</code>・<code>clamp()</code>・モバイルファースト設計と、<code>&lt;button type="button"&gt;</code>・<code>&lt;label for&gt;</code>・ランドマーク要素を適切に書ける</label>
+          </li>
+        </ul>
+
+        <!-- 4. チートシート -->
+        <h2 id="cheatsheet">6. HTML / CSS 難所チートシート</h2>
+        <p>レイアウト実装中に迷ったとき、いつでも戻って見返せる早見表と鉄板スニペット集です。</p>
+
+        <h3>Flexbox vs CSS Grid 選定早見表</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>作りたい UI パターン</th>
+                <th>推奨</th>
+                <th>決め手となるプロパティ</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>ヘッダー・ナビバー・ツールバー</td>
+                <td><span class="badge-good">Flexbox</span></td>
+                <td><code>display: flex; align-items: center; gap: 12px;</code> + <code>margin-left: auto;</code></td>
+              </tr>
+              <tr>
+                <td>アイコン＋1行省略タイトル＋右バッジ</td>
+                <td><span class="badge-good">Flexbox</span></td>
+                <td>中央に <code>flex: 1; min-width: 0;</code>、両端に <code>flex-shrink: 0;</code></td>
+              </tr>
+              <tr>
+                <td>レスポンシブなカード一覧・ギャラリー</td>
+                <td><span class="badge-good">CSS Grid</span></td>
+                <td><code>grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));</code></td>
+              </tr>
+              <tr>
+                <td>ページ全体骨格（Header/Sidebar/Main）</td>
+                <td><span class="badge-good">CSS Grid</span></td>
+                <td><code>grid-template-columns: 240px minmax(0, 1fr);</code> + <code>grid-template-areas</code></td>
+              </tr>
+              <tr>
+                <td>上下左右ど真ん中配置（1要素）</td>
+                <td><span class="badge-good">CSS Grid</span></td>
+                <td><code>display: grid; place-items: center;</code>（最短2行！）</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>主要 CSS 単位の使い分け早見表</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>単位</th>
+                <th>計算基準</th>
+                <th>推奨用途</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><code>rem</code></td><td><code>html</code> の文字サイズ（標準 16px）</td><td>フォントサイズ、余白（padding/margin/gap）、コンポーネント幅</td></tr>
+              <tr><td><code>em</code></td><td>その要素の文字サイズ</td><td>ボタン余白など文字サイズに比例させたい距離</td></tr>
+              <tr><td><code>px</code></td><td>固定ピクセル</td><td>枠線（<code>1px</code>）、シャドウ、極小の微調整</td></tr>
+              <tr><td><code>%</code></td><td>親要素の対応寸法</td><td><code>width: 100%</code>、画像の <code>max-width: 100%</code></td></tr>
+              <tr><td><code>fr</code></td><td>Grid の残り余白の比率</td><td>Grid カラム幅（安全のため <code>minmax(0, 1fr)</code> を意識）</td></tr>
+              <tr><td><code>dvh</code></td><td>動的ビューポート高さ</td><td>スマホ対応の全画面セクション（<code>min-height: 100dvh</code>）</td></tr>
+              <tr><td><code>clamp()</code></td><td>最小〜推奨〜最大で自動制限</td><td>流体フォントサイズ <code>clamp(1.25rem, 2vw + 1rem, 2.25rem)</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>よく使うレイアウト鉄板スニペット集</h3>
+        <div class="code-block">
+          <div class="code-header">
+            <span>CSS（そのまま実務に持ち込める5大鉄板スニペット）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-css">/* 1. プロジェクト先頭のリセット鉄則 */
+*, *::before, *::after { box-sizing: border-box; }
+img, svg, video { display: block; max-width: 100%; }
+
+/* 2. メディアクエリ不要の自動レスポンシブ Grid（はみ出し完全防止） */
+.auto-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 20px;
+}
+
+/* 3. Flex アイテム内の1行テキスト省略（...） */
+.flex-ellipsis-wrap { flex: 1; min-width: 0; }
+.flex-ellipsis-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 4. Grid 内で確実に効くスティッキーサイドバー */
+.sticky-parent { overflow-x: clip; }
+.sticky-side   { position: sticky; top: 80px; align-self: start; }
+
+/* 5. 上下左右の中央揃え（最短2行）＆ Stacking Context の安全な隔離 */
+.center-all    { display: grid; place-items: center; }
+.isolated-root { isolation: isolate; }</code></pre>
+        </div>
+
+        <!-- Chapter Footer -->
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第5章（第1段階・完了）チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch04-position-stacking-responsive.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第4章：Position・重ね合わせ・レスポンシブ</span>
+          </a>
+          <a class="nav-next" href="../stage2/ch01-values-types-references.html">
+            <span class="nav-dir">次の段階へ →</span>
+            <span class="nav-title">第2段階 第1章：変数・型・参照と演算子</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+  <script>
+    (function () {
+      const data = {
+        box: {
+          title: "修正パターン：box-sizing: border-box リセット",
+          cause: "box-sizing の初期値が content-box のため、width: 100% に左右の padding と border が加算され親幅を超過しています。",
+          check: "DevTools の Computed タブでボックス図を確認し、padding/border が width の外に足されていないか確認します。",
+          code: "*, *::before, *::after {\n  box-sizing: border-box;\n}"
+        },
+        flex: {
+          title: "修正パターン：Flex アイテムに min-width: 0",
+          cause: "Flex アイテムは初期値 min-width: auto のため、中身（折り返さない長文）より小さく縮めず親を突き破ります。",
+          check: "ellipsis を書いた要素の親 Flex アイテム（入れ子なら経路上のすべて）に min-width: 0 が入っているか確認します。",
+          code: ".flex-item {\n  flex: 1;\n  min-width: 0; /* 縮小を許可 */\n}\n.title {\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}"
+        },
+        sticky: {
+          title: "修正パターン：overflow-x: clip ＋ align-self: start",
+          cause: "① top 未指定、② 祖先に overflow: hidden/auto/scroll がある、③ Flex/Grid 内で align-self: stretch により移動余地がない、のいずれかです。",
+          check: "親を辿って overflow の指定を探し、hidden なら overflow-x: clip に置換。さらに Grid/Flex の子なら align-self: start を付けます。",
+          code: ".layout-wrapper { overflow-x: clip; }\n.sidebar {\n  position: sticky;\n  top: 80px;\n  align-self: start;\n}"
+        },
+        zindex: {
+          title: "修正パターン：親の Stacking Context と階層設計を見直す",
+          cause: "親要素に z-index・transform・opacity < 1・filter 等があり新しい Stacking Context が生成され、子の 9999 が外へ出られなくなっています。",
+          check: "親要素の transform や z-index を点検し、CSS 変数でページ全体のレイヤー順（header / dropdown / modal）を親レベルで統一します。",
+          code: ":root {\n  --z-base: 1;\n  --z-header: 100;\n  --z-modal: 200;\n}\n.header { position: relative; z-index: var(--z-header); }"
+        },
+        grid: {
+          title: "修正パターン：1fr を minmax(0, 1fr) に書き換える",
+          cause: "1fr は実は minmax(auto, 1fr) の省略形のため、中の長いコードブロックやテーブルの幅が優先されてカラムが膨張します。",
+          check: "grid-template-columns に裸の 1fr があれば minmax(0, 1fr) に変更するか、子グリッドアイテムに min-width: 0 を指定します。",
+          code: ".grid-layout {\n  display: grid;\n  grid-template-columns: 240px minmax(0, 1fr);\n}"
+        }
+      };
+
+      const btns = document.querySelectorAll("[data-diag]");
+      const causeEl = document.getElementById("diag-cause");
+      const checkEl = document.getElementById("diag-check");
+      const titleEl = document.getElementById("diag-code-title");
+      const codeEl = document.getElementById("diag-code");
+
+      function render(key) {
+        const d = data[key];
+        btns.forEach((b) => b.classList.toggle("active", b.dataset.diag === key));
+        causeEl.textContent = d.cause;
+        checkEl.textContent = d.check;
+        titleEl.textContent = d.title;
+        codeEl.textContent = d.code;
+      }
+
+      btns.forEach((b) => b.addEventListener("click", () => render(b.dataset.diag)));
+      render("box");
+    })();
+  </script>
+</body>
+</html>

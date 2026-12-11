@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第5章：非同期・イベントループ・fetch｜フロントエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage2" data-chapter-id="s2-ch05">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 2</span>
+        <span>フロントエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第2段階：JavaScript 基礎完全網羅</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-primary">第2段階</span>
+            <span class="pill">第5章 / 全7章</span>
+            <span class="pill">目安：50分</span>
+          </div>
+          <h1>第5章：非同期処理（イベントループ・Promise・async/await・fetch）</h1>
+          <p class="lead">
+            API 通信・タイマー・ユーザー入力を扱うフロントエンドでは非同期処理が不可欠です。なぜシングルスレッドの JavaScript が画面を止めずに通信できるのか、イベントループの内部構造と <code>Promise</code> / <code>async/await</code> / <code>fetch</code> の実戦ノウハウを完全に理解しましょう。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li>Call Stack・Web APIs・Microtask Queue・Macrotask Queue の関係と実行順序を説明できる</li>
+            <li><code>Promise</code> の3状態（<code>pending</code> / <code>fulfilled</code> / <code>rejected</code>）と <code>async / await</code> の対応関係を理解できる</li>
+            <li>直列 <code>await</code> の罠を回避し、<code>Promise.all</code> / <code>Promise.allSettled</code> / <code>Promise.race</code> を使い分けられる</li>
+            <li><code>fetch</code> の <code>res.ok</code> チェック、JSON 送信、<code>AbortController</code> によるキャンセル＆タイムアウトを実装できる</li>
+          </ul>
+        </div>
+
+        <!-- 1. イベントループ -->
+        <h2 id="event-loop">1. シングルスレッドとイベントループの仕組み</h2>
+        <p>
+          ブラウザ上の JavaScript は<strong>シングルスレッド</strong>（メインスレッド1本）で動き、UI の描画やクリック処理も同じスレッドで行われます。そのため、通信の完了を同期的に待ってしまうと画面全体がフリーズします。
+        </p>
+        <p>
+          そこでブラウザは、タイマー（<code>setTimeout</code>）や通信（<code>fetch</code>）などの待ち処理を <strong>Web APIs</strong> へ逃がし、完了したコールバックをキューに積んで、<strong>Call Stack（同期処理）が空になった瞬間にイベントループが取り出して実行する</strong>設計になっています。
+        </p>
+
+        <div class="diagram-box">
+          <svg viewBox="0 0 760 285" width="100%" style="max-width:740px;" role="img" aria-label="JavaScriptイベントループの構造図">
+            <!-- Call Stack -->
+            <rect x="16" y="18" width="185" height="160" rx="10" fill="var(--surface-alt)" stroke="var(--primary)" stroke-width="2"/>
+            <text x="108" y="42" text-anchor="middle" font-size="13" font-weight="700" fill="var(--primary)">Call Stack</text>
+            <text x="108" y="60" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">同期コードを1つずつ実行</text>
+            <rect x="34" y="126" width="150" height="36" rx="6" fill="var(--surface)" stroke="var(--primary)"/>
+            <text x="109" y="149" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--text)">main() 実行中</text>
+
+            <!-- Web APIs -->
+            <rect x="250" y="18" width="210" height="106" rx="10" fill="var(--surface-alt)" stroke="var(--purple)" stroke-width="2"/>
+            <text x="355" y="42" text-anchor="middle" font-size="13" font-weight="700" fill="var(--purple)">ブラウザ Web APIs</text>
+            <text x="355" y="68" text-anchor="middle" font-size="11" fill="var(--text)">fetch() / setTimeout()</text>
+            <text x="355" y="88" text-anchor="middle" font-size="11" fill="var(--text)">DOM イベント待機</text>
+            <text x="355" y="108" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">メインスレッド外で待機</text>
+
+            <!-- Arrow Stack -> Web APIs -->
+            <line x1="201" y1="70" x2="244" y2="70" stroke="var(--purple)" stroke-width="2"/>
+            <polygon points="249,70 239,65 239,75" fill="var(--purple)"/>
+
+            <!-- Microtask Queue -->
+            <rect x="510" y="18" width="234" height="106" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+            <text x="627" y="42" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--accent)">① Microtask Queue（最優先！）</text>
+            <text x="627" y="68" text-anchor="middle" font-size="11" fill="var(--text)">Promise.then / catch / finally</text>
+            <text x="627" y="88" text-anchor="middle" font-size="11" fill="var(--text)">await の再開後処理</text>
+            <text x="627" y="108" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--accent)">空になるまで全部消化！</text>
+
+            <!-- Macrotask Queue -->
+            <rect x="510" y="148" width="234" height="106" rx="10" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="2"/>
+            <text x="627" y="172" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--warn)">② Macrotask Queue（後回し）</text>
+            <text x="627" y="198" text-anchor="middle" font-size="11" fill="var(--text)">setTimeout / setInterval</text>
+            <text x="627" y="218" text-anchor="middle" font-size="11" fill="var(--text)">クリック等の UI イベント</text>
+            <text x="627" y="238" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">1件実行→またMicrotask確認</text>
+
+            <!-- Event Loop Box -->
+            <rect x="220" y="196" width="250" height="62" rx="10" fill="var(--surface)" stroke="var(--danger)" stroke-width="2"/>
+            <text x="345" y="220" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--danger)">Event Loop（監視役）</text>
+            <text x="345" y="242" text-anchor="middle" font-size="10.5" fill="var(--text)">Stack空 → Micro全消化 → Macro1件</text>
+
+            <!-- Arrows -->
+            <line x1="460" y1="84" x2="504" y2="178" stroke="var(--warn)" stroke-width="1.8" stroke-dasharray="4 3"/>
+            <line x1="510" y1="100" x2="472" y2="210" stroke="var(--accent)" stroke-width="2"/>
+            <line x1="510" y1="210" x2="472" y2="232" stroke="var(--warn)" stroke-width="2"/>
+            <line x1="220" y1="227" x2="108" y2="227" stroke="var(--danger)" stroke-width="2"/>
+            <line x1="108" y1="227" x2="108" y2="184" stroke="var(--danger)" stroke-width="2"/>
+            <polygon points="108,178 103,188 113,188" fill="var(--danger)"/>
+          </svg>
+          <div class="diagram-caption">図5-1：Call Stack が空になると、Macrotask より必ず Microtask（Promise）が優先して全件実行される</div>
+        </div>
+
+        <div class="callout callout-info">
+          <div class="callout-title">なぜ <code>Promise.resolve().then(...)</code> は <code>setTimeout(..., 0)</code> より先に動くのか？</div>
+          <p>
+            イベントループは Call Stack が空になった直後、まず <strong>Microtask Queue（<code>Promise.then</code> / <code>await</code> の続き）を空になるまで全件処理</strong>します。<code>setTimeout(..., 0)</code> が入る Macrotask Queue に順番が回るのはその後です。
+          </p>
+        </div>
+
+        <!-- 2. インタラクティブ・イベントループシミュレーター -->
+        <h2 id="eventloop-simulator">2. インタラクティブ体験：イベントループ・ステップ実行シミュレーター</h2>
+        <p>
+          下のコードを実行したとき、各キューとコンソール出力が1ステップごとにどう変化するかを「次のステップ →」ボタンで追体験してみましょう。
+        </p>
+
+        <div class="sim-box" id="el-sim">
+          <div class="code-block" style="margin:0 0 14px;">
+            <div class="code-header">
+              <span>トレース対象コード</span>
+              <span id="el-step-badge">Step 0 / 8</span>
+            </div>
+            <pre><code id="el-code-view" class="lang-js">1: console.log("A: 同期スタート");
+2: setTimeout(() =&gt; console.log("B: setTimeout (Macrotask)"), 0);
+3: Promise.resolve().then(() =&gt; console.log("C: Promise.then (Microtask)"));
+4: console.log("D: 同期エンド");</code></pre>
+          </div>
+
+          <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:14px;">
+            <button class="btn" type="button" id="el-prev-btn">← 前へ</button>
+            <button class="btn btn-primary" type="button" id="el-next-btn">次のステップ →</button>
+            <button class="btn" type="button" id="el-reset-btn">リセット</button>
+            <span id="el-desc" style="font-weight:600; font-size:0.9rem; margin-left:4px;"></span>
+          </div>
+
+          <div class="grid-3" style="margin:0 0 14px;">
+            <div class="card" style="padding:12px;">
+              <h4 style="margin:0 0 8px; color:var(--primary); font-size:0.9rem;">Call Stack</h4>
+              <div id="el-stack" style="font-family:monospace; font-size:0.82rem; min-height:56px;"></div>
+            </div>
+            <div class="card" style="padding:12px;">
+              <h4 style="margin:0 0 8px; color:var(--accent); font-size:0.9rem;">Microtask Queue</h4>
+              <div id="el-micro" style="font-family:monospace; font-size:0.82rem; min-height:56px;"></div>
+            </div>
+            <div class="card" style="padding:12px;">
+              <h4 style="margin:0 0 8px; color:var(--warn); font-size:0.9rem;">Macrotask Queue</h4>
+              <div id="el-macro" style="font-family:monospace; font-size:0.82rem; min-height:56px;"></div>
+            </div>
+          </div>
+
+          <h4 style="margin:0 0 6px; font-size:0.9rem;">Console 出力</h4>
+          <div class="demo-log" id="el-console" style="margin-top:0; min-height:68px;"></div>
+        </div>
+
+        <!-- 3. Promise と async/await -->
+        <h2 id="promise-async-await">3. <code>Promise</code> の3状態と <code>async / await</code></h2>
+        <p>
+          <code>Promise</code> は「今はまだ結果が出ていないが、将来成功または失敗する非同期処理の引換券」を表すオブジェクトです。必ず以下の3状態のいずれかを取り、一度確定（settled）すると二度と状態は変わりません。
+        </p>
+        <ul>
+          <li><code>pending</code>（処理中）→ 成功すると <code>fulfilled</code>（<code>resolve(value)</code>）、失敗すると <code>rejected</code>（<code>reject(error)</code>）。</li>
+          <li><strong><code>async</code> 関数は、中で何を <code>return</code> しても必ず <code>Promise</code> を返します</strong>。例外を <code>throw</code> すると rejected な Promise になります。</li>
+          <li><code>await</code> は Promise が確定するまで<strong>その <code>async</code> 関数内の進行だけを一時停止</strong>し、結果の値を取り出します（メインスレッド自体はブロックしません）。</li>
+        </ul>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>JS（Promise 作成と async / await + try / catch / finally）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-js">// 指定ミリ秒だけ待つ sleep ユーティリティ
+const sleep = (ms) =&gt; new Promise((resolve) =&gt; setTimeout(resolve, ms));
+
+async function loadUserProfile(userId) {
+  console.log("読み込み開始...");
+  try {
+    await sleep(300); // 擬似待機
+    if (userId &lt;= 0) throw new Error("不正なユーザーIDです");
+    return { id: userId, name: "Sakura" };
+  } catch (err) {
+    console.error("取得失敗:", err.message);
+    return null;
+  } finally {
+    console.log("ローディング表示を終了（成功・失敗どちらでも実行）");
+  }
+}
+
+loadUserProfile(1).then((user) =&gt; console.log("結果:", user));</code></pre>
+        </div>
+
+        <!-- 4. 直列 vs 並列 -->
+        <h2 id="parallel-promises">4. 直列 <code>await</code> の罠と並列実行メソッド比較</h2>
+        <p>
+          互いに依存しない複数の API リクエストを <code>await</code> で1つずつ順番に待つと、合計待機時間が足し算になって画面表示が極端に遅くなります。依存関係がない処理は<strong>同時に開始して並列に待つ</strong>のが鉄則です。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>JS（遅い直列 await vs 高速な並列 Promise.all）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-js">// ❌ 遅い（直列）：各1秒かかるなら合計3秒待たされる
+const user = await fetchUser();
+const posts = await fetchPosts();
+const notices = await fetchNotices();
+
+// ✅ 速い（並列）：3本同時に投げ、最長の1秒で完了！
+const [user2, posts2, notices2] = await Promise.all([
+  fetchUser(),
+  fetchPosts(),
+  fetchNotices()
+]);</code></pre>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>メソッド</th>
+                <th>完了条件</th>
+                <th>1件でも失敗（reject）したとき</th>
+                <th>主な使いどころ</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="hl-match">
+                <td><code>Promise.all(list)</code></td>
+                <td>すべて成功したとき</td>
+                <td><strong>即座に全体が reject</strong></td>
+                <td>画面描画に全データが必須な並列取得</td>
+              </tr>
+              <tr class="hl-match">
+                <td><code>Promise.allSettled(list)</code></td>
+                <td>成否問わずすべて終了したとき</td>
+                <td>reject せず各結果を <code>{ status: "fulfilled"|"rejected", ... }</code> で返す</td>
+                <td>一部失敗しても成功分だけ表示・ログ集計したいとき</td>
+              </tr>
+              <tr>
+                <td><code>Promise.race(list)</code></td>
+                <td>最初に1つ確定（成功or失敗）したとき</td>
+                <td>最初の確定が失敗なら reject</td>
+                <td>タイムアウト競合、最速ミラーサーバー採用</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- 5. fetch API と AbortController -->
+        <h2 id="fetch-api">5. <code>fetch</code> API の落とし穴と <code>AbortController</code></h2>
+        <p>
+          ブラウザ標準の HTTP クライアント <code>fetch()</code> には、初学者がほぼ全員踏む有名な仕様があります。それは<strong>「HTTP 404 や 500 のエラー応答が返っても <code>fetch</code> の Promise は reject されない（成功扱いになる）」</strong>という点です。reject されるのはネットワーク断絶や CORS ブロック、手動キャンセル時のみです。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>JS（安全な fetch：res.ok チェック・POST JSON・AbortController）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-js">// 1. GET：必ず if (!res.ok) を確認してから res.json() を呼ぶ
+async function getArticle(id, signal) {
+  const res = await fetch(`https://api.example.com/articles/${id}`, { signal });
+  if (!res.ok) {
+    throw new Error(`HTTPエラー: ${res.status} ${res.statusText}`);
+  }
+  return res.json();
+}
+
+// 2. POST：Content-Type ヘッダと JSON.stringify をセットで指定
+async function createArticle(payload) {
+  const res = await fetch("https://api.example.com/articles", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  if (!res.ok) throw new Error(`作成失敗: ${res.status}`);
+  return res.json();
+}
+
+// 3. AbortController でリクエストを途中キャンセル（React の useEffect クリーンアップでも必須！）
+const controller = new AbortController();
+getArticle(10, controller.signal).catch((err) =&gt; {
+  if (err.name === "AbortError") {
+    console.log("リクエストはキャンセルされました");
+  } else {
+    console.error("その他のエラー:", err);
+  }
+});
+// 画面遷移や再検索時にキャンセル実行
+controller.abort();
+
+// 補足：単純なタイムアウトだけならモダンブラウザでは AbortSignal.timeout(5000) も使える</code></pre>
+        </div>
+
+        <!-- 6. クイズ＆演習 -->
+        <h2 id="practice">6. 理解度チェック＆ハンズオン演習</h2>
+
+        <div class="quiz-box" data-explain="まず同期処理の '1' と '4' が順に実行されます。Call Stack が空になると Microtask である Promise.then の '3' が実行され、最後に Macrotask である setTimeout の '2' が実行されます。">
+          <div class="quiz-q">Q1. 次のコードを実行したとき、コンソールに出力される順序は？<br><code>console.log(1); setTimeout(() =&gt; console.log(2), 0); Promise.resolve().then(() =&gt; console.log(3)); console.log(4);</code></div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>1 → 2 → 3 → 4</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">B. <code>1 → 4 → 2 → 3</code></button>
+            <button class="quiz-opt" type="button" data-correct="true">C. <code>1 → 4 → 3 → 2</code></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="fetch() はサーバーからレスポンスが返ってきている限り（たとえ 404 Not Found や 500 Internal Server Error でも）fulfilled になります。そのため必ず if (!res.ok) throw new Error(...) でチェックする必要があります。">
+          <div class="quiz-q">Q2. <code>fetch("/not-found")</code> に対してサーバーがステータス <code>404</code> を返したとき、<code>try / catch</code> の <code>catch</code> ブロックは自動で実行される？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. はい、400番台・500番台は自動で reject されて <code>catch</code> に入る</button>
+            <button class="quiz-opt" type="button" data-correct="true">B. いいえ、<code>fetch</code> 自体は成功扱いになるため <code>if (!res.ok)</code> で自前に <code>throw</code> しないと <code>catch</code> に入らない</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <!-- Exercise 1 -->
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習1：直列 <code>await</code> を <code>Promise.all</code> ＋ <code>res.ok</code> チェックで高速化しよう</span>
+            <span class="pill pill-accent">実務リファクタリング</span>
+          </div>
+          <p>
+            以下のコードは3つのエンドポイントを直列に取得しており遅いうえ、HTTP エラーチェックも抜けています。<code>fetchJson(url)</code> ヘルパーを作成したうえで <code>Promise.all</code> を使って並列取得に書き換えてください。
+          </p>
+          <div class="code-block">
+            <div class="code-header">
+              <span>改善前（遅く・エラーチェック不足）</span>
+              <button class="copy-btn" type="button">コピー</button>
+            </div>
+            <pre><code class="lang-js">async function loadDashboard(userId) {
+  const profileRes = await fetch(`/api/users/${userId}`);
+  const profile = await profileRes.json();
+
+  const tasksRes = await fetch(`/api/users/${userId}/tasks`);
+  const tasks = await tasksRes.json();
+
+  const statsRes = await fetch(`/api/users/${userId}/stats`);
+  const stats = await statsRes.json();
+
+  return { profile, tasks, stats };
+}</code></pre>
+          </div>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s2c5-ex1-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを隠す">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s2c5-ex1-ans" data-label-show="模範解答＋解説を見る" data-label-hide="解答を閉じる">模範解答＋解説を見る</button>
+          </div>
+          <div id="s2c5-ex1-hint" class="reveal-panel">
+            まず <code>async function fetchJson(url)</code> に <code>fetch</code>・<code>if (!res.ok) throw ...</code>・<code>return res.json()</code> をまとめ、<code>loadDashboard</code> 内で <code>const [profile, tasks, stats] = await Promise.all([...])</code> とします。
+          </div>
+          <div id="s2c5-ex1-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0 0 10px;">
+              <div class="code-header"><span>模範解答</span><button class="copy-btn" type="button">コピー</button></div>
+              <pre><code class="lang-js">async function fetchJson(url) {
+  const res = await fetch(url);
+  if (!res.ok) {
+    throw new Error(`Request failed (${res.status}): ${url}`);
+  }
+  return res.json();
+}
+
+async function loadDashboard(userId) {
+  const [profile, tasks, stats] = await Promise.all([
+    fetchJson(`/api/users/${userId}`),
+    fetchJson(`/api/users/${userId}/tasks`),
+    fetchJson(`/api/users/${userId}/stats`)
+  ]);
+  return { profile, tasks, stats };
+}</code></pre>
+            </div>
+            <p style="font-size:0.9rem; margin:0;">
+              <strong>解説：</strong>3本同時にネットワーク通信を開始するため、体感速度が劇的に向上します。また共通ヘルパー <code>fetchJson</code> を切り出すことで、<code>res.ok</code> チェック漏れも防げます。
+            </p>
+          </div>
+        </div>
+
+        <!-- Exercise 2 -->
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習2：<code>AbortController</code> でタイムアウト付き <code>fetchWithTimeout(url, ms)</code> を実装しよう</span>
+            <span class="pill pill-accent">応用実践</span>
+          </div>
+          <p>
+            指定した <code>ms</code> ミリ秒以内に応答が返らなかったら通信を強制キャンセルし、成功・失敗どちらの場合も必ずタイマーを後片付け（<code>clearTimeout</code>）する関数 <code>fetchWithTimeout(url, ms = 5000)</code> を実装してください。
+          </p>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s2c5-ex2-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを隠す">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s2c5-ex2-ans" data-label-show="模範解答＋解説を見る" data-label-hide="解答を閉じる">模範解答＋解説を見る</button>
+          </div>
+          <div id="s2c5-ex2-hint" class="reveal-panel">
+            <code>const controller = new AbortController();</code> を作り、<code>const id = setTimeout(() =&gt; controller.abort(), ms);</code> を設定。<code>try { return await fetch(url, { signal: controller.signal }); } finally { clearTimeout(id); }</code> でタイマーを確実に解除します。
+          </div>
+          <div id="s2c5-ex2-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0 0 10px;">
+              <div class="code-header"><span>模範解答</span><button class="copy-btn" type="button">コピー</button></div>
+              <pre><code class="lang-js">async function fetchWithTimeout(url, ms = 5000) {
+  const controller = new AbortController();
+  const timerId = setTimeout(() =&gt; controller.abort(), ms);
+
+  try {
+    const res = await fetch(url, { signal: controller.signal });
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}: ${res.statusText}`);
+    }
+    return await res.json();
+  } catch (err) {
+    if (err.name === "AbortError") {
+      throw new Error(`タイムアウトしました（${ms}ms）`);
+    }
+    throw err;
+  } finally {
+    clearTimeout(timerId); // メモリ・タイマーリーク防止
+  }
+}</code></pre>
+            </div>
+            <p style="font-size:0.9rem; margin:0;">
+              <strong>解説：</strong><code>finally</code> で <code>clearTimeout(timerId)</code> を呼ぶのがポイントです。また <code>return await res.json()</code> にすると、JSON パース中にタイムアウトした場合も <code>catch</code> で捕捉できます。
+            </p>
+          </div>
+        </div>
+
+        <!-- Chapter Footer -->
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第5章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch04-dom-events-storage.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第4章：DOM 操作・イベント伝播・Storage</span>
+          </a>
+          <a class="nav-next" href="./ch06-modules-errors-classes.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第6章：ES Modules・エラー処理・クラス</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+  <script>
+    (function () {
+      const steps = [
+        {
+          desc: "初期状態：スクリプト全体の実行が Call Stack に積まれます。",
+          stack: ["global()"],
+          micro: [],
+          macro: [],
+          logs: []
+        },
+        {
+          desc: "1行目：console.log('A') は同期処理なので即座に実行・出力されます。",
+          stack: ["global()", "console.log('A')"],
+          micro: [],
+          macro: [],
+          logs: ["A: 同期スタート"]
+        },
+        {
+          desc: "2行目：setTimeout は Web APIs へ渡され、0ms 経過後にコールバックが Macrotask Queue に入ります。",
+          stack: ["global()", "setTimeout(..., 0)"],
+          micro: [],
+          macro: ["() => log('B')"],
+          logs: ["A: 同期スタート"]
+        },
+        {
+          desc: "3行目：解決済み Promise の .then コールバックが Microtask Queue に積まれます。",
+          stack: ["global()", "Promise.then(...)"],
+          micro: ["() => log('C')"],
+          macro: ["() => log('B')"],
+          logs: ["A: 同期スタート"]
+        },
+        {
+          desc: "4行目：console.log('D') が同期実行され、すぐ出力されます。",
+          stack: ["global()", "console.log('D')"],
+          micro: ["() => log('C')"],
+          macro: ["() => log('B')"],
+          logs: ["A: 同期スタート", "D: 同期エンド"]
+        },
+        {
+          desc: "同期コード終了：Call Stack が空に！Event Loop はまず Microtask Queue を確認します。",
+          stack: [],
+          micro: ["() => log('C')"],
+          macro: ["() => log('B')"],
+          logs: ["A: 同期スタート", "D: 同期エンド"]
+        },
+        {
+          desc: "Microtask 実行：setTimeout より先に Promise.then の 'C' が Call Stack で実行されます！",
+          stack: ["() => log('C')"],
+          micro: [],
+          macro: ["() => log('B')"],
+          logs: ["A: 同期スタート", "D: 同期エンド", "C: Promise.then (Microtask)"]
+        },
+        {
+          desc: "Microtask が空になったため、ようやく Macrotask Queue から setTimeout の 'B' を取り出して実行します。",
+          stack: ["() => log('B')"],
+          micro: [],
+          macro: [],
+          logs: ["A: 同期スタート", "D: 同期エンド", "C: Promise.then (Microtask)", "B: setTimeout (Macrotask)"]
+        },
+        {
+          desc: "全処理完了！最終出力順は A → D → C → B です。",
+          stack: [],
+          micro: [],
+          macro: [],
+          logs: ["A: 同期スタート", "D: 同期エンド", "C: Promise.then (Microtask)", "B: setTimeout (Macrotask)"]
+        }
+      ];
+
+      let idx = 0;
+      const badgeEl = document.getElementById("el-step-badge");
+      const descEl = document.getElementById("el-desc");
+      const stackEl = document.getElementById("el-stack");
+      const microEl = document.getElementById("el-micro");
+      const macroEl = document.getElementById("el-macro");
+      const consoleEl = document.getElementById("el-console");
+      const prevBtn = document.getElementById("el-prev-btn");
+      const nextBtn = document.getElementById("el-next-btn");
+      const resetBtn = document.getElementById("el-reset-btn");
+
+      function renderQueue(container, items, emptyText) {
+        container.replaceChildren();
+        if (items.length === 0) {
+          const empty = document.createElement("span");
+          empty.style.color = "var(--text-light)";
+          empty.textContent = emptyText;
+          container.append(empty);
+          return;
+        }
+        items.forEach((item) => {
+          const box = document.createElement("div");
+          box.style.cssText = "padding:4px 8px; margin-bottom:4px; border-radius:4px; background:var(--surface-alt); border:1px solid var(--border-strong);";
+          box.textContent = item;
+          container.append(box);
+        });
+      }
+
+      function render() {
+        const s = steps[idx];
+        badgeEl.textContent = `Step ${idx} / ${steps.length - 1}`;
+        descEl.textContent = s.desc;
+        renderQueue(stackEl, [...s.stack].reverse(), "(空)");
+        renderQueue(microEl, s.micro, "(空)");
+        renderQueue(macroEl, s.macro, "(空)");
+        consoleEl.textContent = s.logs.length > 0 ? s.logs.join("\n") : "(まだ出力はありません)";
+        prevBtn.disabled = idx === 0;
+        nextBtn.disabled = idx === steps.length - 1;
+      }
+
+      prevBtn.addEventListener("click", () => { if (idx > 0) { idx -= 1; render(); } });
+      nextBtn.addEventListener("click", () => { if (idx < steps.length - 1) { idx += 1; render(); } });
+      resetBtn.addEventListener("click", () => { idx = 0; render(); });
+      render();
+    })();
+  </script>
+</body>
+</html>

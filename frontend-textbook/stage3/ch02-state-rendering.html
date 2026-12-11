@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第2章：State と再レンダリングの仕組み｜フロントエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage3" data-chapter-id="s3-ch02">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 3</span>
+        <span>フロントエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第3段階：React 基礎完全網羅</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-primary">第3段階</span>
+            <span class="pill">第2章 / 全7章</span>
+            <span class="pill">目安：45分</span>
+          </div>
+          <h1>第2章：State と再レンダリングの仕組み</h1>
+          <p class="lead">
+            React でインタラクティブな画面を動かす心臓部が <strong>State（<code>useState</code>）</strong> です。「なぜ <code>let</code> ではダメなのか」「なぜ同じハンドラで <code>setCount(count + 1)</code> を3回書いても +1 しか増えないのか」「なぜ配列の <code>push()</code> で画面が更新されないのか」—— React 初学者がつまずく3大疑問を、スナップショットと参照比較の仕組みから完全に腹落ちさせましょう。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li>普通のローカル変数（<code>let</code>）ではなく <code>useState</code> が必要な2つの理由を説明できる</li>
+            <li>React のレンダリング3ステップ（トリガー → レンダー → コミット）の流れを説明できる</li>
+            <li>「State はそのレンダー時点のスナップショット」というメンタルモデルと、関数型アップデータ <code>prev =&gt; prev + 1</code>・自動バッチングを理解して使い分けられる</li>
+            <li><code>Object.is</code> の参照比較を踏まえ、オブジェクト・配列の State をイミュータブル（非破壊）に更新できる</li>
+            <li>重たい初期値の計算を毎回走らせない遅延初期化 <code>useState(() =&gt; ...)</code> を書ける</li>
+          </ul>
+        </div>
+
+        <!-- 1. なぜ let では画面が更新されないのか -->
+        <h2 id="why-usestate">1. なぜ普通の <code>let count = 0</code> では画面が更新されないのか？</h2>
+        <p>
+          ボタンをクリックしたら数値を増やしたいとき、素の JavaScript の感覚で次のように書きたくなるかもしれません。しかし、このコードはボタンを押しても画面の数字が <code>0</code> のままピクリとも動きません。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>❌ 普通のローカル変数では画面が更新されない</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-jsx">export default function BrokenCounter() {
+  let count = 0;
+
+  function handleClick() {
+    count = count + 1; // 変数は増えるが、React は変化を知らない！
+    console.log(count);
+  }
+
+  return &lt;button onClick={handleClick}&gt;カウント: {count}&lt;/button&gt;;
+}</code></pre>
+        </div>
+
+        <p>普通のローカル変数 <code>let</code> には決定的な弱点が2つあります。</p>
+        <ol>
+          <li><strong>再レンダリングのトリガーにならない：</strong>ローカル変数を書き換えても、React には「画面を描き直してほしい」という通知が一切届きません。</li>
+          <li><strong>レンダー間で値が保持されない：</strong>仮に親の都合でこの関数が再実行されたとしても、先頭の <code>let count = 0;</code> が毎回実行されて値が <code>0</code> にリセットされてしまいます。</li>
+        </ol>
+
+        <p>
+          この2つを一挙に解決するのが <strong><code>useState</code> フック</strong>です。<code>useState(初期値)</code> は「① React 側が記憶している現在の State 値」と「② 値を更新して再レンダリングを予約するセッター関数」の2要素からなる配列を返すため、配列の分割代入で受け取ります。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>✅ useState を使った正しいカウンター</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-jsx">import { useState } from "react";
+
+export default function Counter() {
+  // [現在の値, 更新用セッター関数] = useState(初期値)
+  const [count, setCount] = useState(0);
+
+  return (
+    &lt;button type="button" onClick={() =&gt; setCount(count + 1)}&gt;
+      カウント: {count}
+    &lt;/button&gt;
+  );
+}</code></pre>
+        </div>
+
+        <!-- 2. レンダリングの3ステップ -->
+        <h2 id="render-lifecycle">2. React レンダリングの3ステップ</h2>
+        <p>
+          <code>setCount</code> を呼ぶと画面が書き換わりますが、React は内部で<strong>「① トリガー → ② レンダー → ③ コミット」</strong>という3段階のパイプラインを踏んでいます。ここを押さえておくと、後続の Hooks やパフォーマンス最適化の理解が一気に楽になります。
+        </p>
+
+        <div class="diagram-box">
+          <svg viewBox="0 0 760 205" width="100%" style="max-width:740px; height:auto;" role="img" aria-label="Reactレンダリングの3ステップ：トリガー、レンダー、コミット">
+            <!-- Step 1 -->
+            <rect x="14" y="24" width="214" height="156" rx="12" fill="var(--primary-soft)" stroke="var(--primary-border)" stroke-width="1.5"/>
+            <rect x="28" y="38" width="84" height="24" rx="12" fill="var(--primary)"/>
+            <text x="70" y="54" text-anchor="middle" font-size="11.5" font-weight="700" fill="#ffffff">STEP 1</text>
+            <text x="121" y="84" text-anchor="middle" font-size="15" font-weight="700" fill="var(--primary)">トリガー（Trigger）</text>
+            <text x="121" y="109" text-anchor="middle" font-size="11.5" fill="var(--text)">・初回マウント時</text>
+            <text x="121" y="129" text-anchor="middle" font-size="11.5" fill="var(--text)">・setState() 呼び出し</text>
+            <text x="121" y="152" text-anchor="middle" font-size="11" fill="var(--text-muted)">「次のレンダーを予約する」</text>
+
+            <text x="249" y="108" text-anchor="middle" font-size="22" font-weight="700" fill="var(--text-muted)">→</text>
+
+            <!-- Step 2 -->
+            <rect x="272" y="24" width="216" height="156" rx="12" fill="var(--purple-soft)" stroke="var(--purple-border)" stroke-width="1.5"/>
+            <rect x="286" y="38" width="84" height="24" rx="12" fill="var(--purple)"/>
+            <text x="328" y="54" text-anchor="middle" font-size="11.5" font-weight="700" fill="#ffffff">STEP 2</text>
+            <text x="380" y="84" text-anchor="middle" font-size="15" font-weight="700" fill="var(--purple)">レンダー（Render）</text>
+            <text x="380" y="109" text-anchor="middle" font-size="11.5" fill="var(--text)">・コンポーネント関数を再実行</text>
+            <text x="380" y="129" text-anchor="middle" font-size="11.5" fill="var(--text)">・新旧 JSX ツリーの差分計算</text>
+            <text x="380" y="152" text-anchor="middle" font-size="11" fill="var(--text-muted)">※ まだ画面 DOM は触らない</text>
+
+            <text x="509" y="108" text-anchor="middle" font-size="22" font-weight="700" fill="var(--text-muted)">→</text>
+
+            <!-- Step 3 -->
+            <rect x="532" y="24" width="214" height="156" rx="12" fill="var(--accent-soft)" stroke="var(--accent-border)" stroke-width="1.5"/>
+            <rect x="546" y="38" width="84" height="24" rx="12" fill="var(--accent)"/>
+            <text x="588" y="54" text-anchor="middle" font-size="11.5" font-weight="700" fill="#ffffff">STEP 3</text>
+            <text x="639" y="84" text-anchor="middle" font-size="15" font-weight="700" fill="var(--accent)">コミット（Commit）</text>
+            <text x="639" y="109" text-anchor="middle" font-size="11.5" fill="var(--text)">・差分がある箇所だけ</text>
+            <text x="639" y="129" text-anchor="middle" font-size="11.5" fill="var(--text)">　実 DOM に最小限反映</text>
+            <text x="639" y="152" text-anchor="middle" font-size="11" fill="var(--text-muted)">その後ブラウザが画面を描画</text>
+          </svg>
+          <div class="diagram-caption">図2-1：React における「レンダー」は関数を再実行して差分を計算する工程であり、DOM 書換は「コミット」で行われる</div>
+        </div>
+
+        <div class="callout callout-tip">
+          <div class="callout-title">誤解しやすいポイント：「再レンダー＝DOM 全体の作り直し」ではない</div>
+          <p>
+            コンポーネント関数が丸ごと再実行されても、React が実 DOM を書き換えるのは<strong>前回の結果と差分が出たノードだけ</strong>です。たとえばカウントの数字だけが変わった場合、同じコンポーネント内にある <code>&lt;input&gt;</code> の入力文字やフォーカス位置は消えずにそのまま保たれます。
+          </p>
+        </div>
+
+        <!-- 3. スナップショット・関数型アップデータ・自動バッチング -->
+        <h2 id="state-snapshot">3. 最重要メンタルモデル：State は「そのレンダーのスナップショット」</h2>
+        <p>
+          React 学習で最も重要な事実の一つが、<strong>「<code>setCount(next)</code> を呼んでも、今実行中のコード内にある変数 <code>count</code> は即座には変わらない」</strong>ということです。<code>count</code> は <code>const</code> で受け取った通り、その回のレンダーを撮影した<strong>写真（スナップショット）</strong>のように固定されています。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>なぜ +3 ではなく +1 しか増えないのか？</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-jsx">function TripleCounter() {
+  const [count, setCount] = useState(0);
+
+  // ❌ 値渡しを3回呼んでも、このレンダー中の count はずっと 0 のまま！
+  function handleBadPlus3() {
+    setCount(count + 1); // setCount(0 + 1) → 次は 1 に予約
+    setCount(count + 1); // setCount(0 + 1) → 次は 1 に上書き予約
+    setCount(count + 1); // setCount(0 + 1) → 次は 1 に上書き予約
+    console.log(count);  // ここもまだ 0 が表示される！
+  }
+
+  // ✅ 関数型アップデータ（Updater Function）をキューに積む
+  function handleGoodPlus3() {
+    setCount((prev) =&gt; prev + 1); // 0 =&gt; 1
+    setCount((prev) =&gt; prev + 1); // 1 =&gt; 2
+    setCount((prev) =&gt; prev + 1); // 2 =&gt; 3
+  }
+
+  return (
+    &lt;div&gt;
+      &lt;p&gt;カウント: {count}&lt;/p&gt;
+      &lt;button onClick={handleBadPlus3}&gt;NG (+3 のつもり)&lt;/button&gt;
+      &lt;button onClick={handleGoodPlus3}&gt;OK (+3)&lt;/button&gt;
+    &lt;/div&gt;
+  );
+}</code></pre>
+        </div>
+
+        <p>
+          さらに React 18 以降では<strong>自動バッチング（Automatic Batching）</strong>が導入されています。イベントハンドラ内だけでなく、<code>setTimeout</code> や <code>fetch</code> の <code>await</code> 後であっても、複数の <code>setState</code> 呼び出しは1回分の再レンダリングへまとめて処理されます。直前の更新結果をもとに連続して State を更新したい場合は、必ず<strong>関数型アップデータ <code>setState((prev) =&gt; ...)</code></strong> を使いましょう。
+        </p>
+
+        <!-- Interactive Simulator -->
+        <h2 id="snapshot-simulator">4. インタラクティブ体感：スナップショット vs 関数型アップデータ</h2>
+        <p>
+          下のシミュレーターでモードを切り替え、<strong>「ハンドラを実行（×3回）」</strong>ボタンを押してみてください。同じ1回のクリックイベント内で3回 <code>setCount</code> を呼んだとき、React の更新キュー（Queue）がどう処理されて次のレンダーの値が決まるかをリアルタイムで確認できます。
+        </p>
+
+        <div class="sim-box" id="s3-ch02-sim">
+          <div class="sim-tabs">
+            <button class="sim-tab active" type="button" data-sim-mode="value">❌ 値渡し：setCount(count + 1) × 3</button>
+            <button class="sim-tab" type="button" data-sim-mode="updater">✅ 関数型：setCount(prev =&gt; prev + 1) × 3</button>
+          </div>
+
+          <div class="demo-controls" style="align-items:center; justify-content:space-between;">
+            <div style="display:flex; gap:14px; flex-wrap:wrap; align-items:center;">
+              <div>
+                <span style="font-size:0.78rem; color:var(--text-muted); display:block;">現在のレンダー番号</span>
+                <strong id="sim2-render-num" style="font-size:1.15rem; color:var(--purple);">Render #1</strong>
+              </div>
+              <div>
+                <span style="font-size:0.78rem; color:var(--text-muted); display:block;">画面に表示中の count（スナップショット）</span>
+                <strong id="sim2-count-val" style="font-size:1.45rem; color:var(--primary);">0</strong>
+              </div>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button id="sim2-run-btn" class="btn btn-primary" type="button">ハンドラを実行（setCount × 3回）</button>
+              <button id="sim2-reset-btn" class="btn" type="button">リセット</button>
+            </div>
+          </div>
+
+          <div class="grid-2" style="margin:12px 0 0;">
+            <div class="card" style="padding:14px;">
+              <h4 style="margin:0 0 8px; font-size:0.9rem;">このクリックで積まれた更新キュー</h4>
+              <ol id="sim2-queue-list" style="margin:0; font-size:0.86rem; font-family:Consolas, monospace;"></ol>
+            </div>
+            <div class="card" style="padding:14px;">
+              <h4 style="margin:0 0 8px; font-size:0.9rem;">次のレンダーの計算結果</h4>
+              <p id="sim2-summary" style="margin:0; font-size:0.88rem; color:var(--text-muted);"></p>
+            </div>
+          </div>
+
+          <div id="sim2-log" class="demo-log" aria-live="polite"></div>
+        </div>
+
+        <!-- 5. オブジェクト・配列のイミュータブル更新 -->
+        <h2 id="immutable-updates">5. オブジェクト・配列 State のイミュータブル更新完全ガイド</h2>
+        <p>
+          React は <code>setState(nextValue)</code> が呼ばれたとき、<strong><code>Object.is(prevValue, nextValue)</code></strong> で前回と同じ値かどうかを比較します。もし <code>Object.is</code> が <code>true</code>（まったく同じ参照）を返すと、React は「何も変わっていない」と判断して<strong>再レンダリング自体をスキップ</strong>します。
+        </p>
+        <p>
+          第2段階第1章・第3章で学んだ通り、配列やオブジェクトは「参照（メモリアドレス）」で管理されています。<code>items.push(newItem)</code> や <code>user.name = "新名前"</code> のように中身を直接書き換えて（ミューテートして）そのまま <code>setItems(items)</code> を渡しても、参照は前と同じままなので画面は更新されません！
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>やりたい操作</th>
+                <th>❌ 破壊的（絶対 NG）</th>
+                <th>✅ イミュータブル（新しい配列・オブジェクトを作る）</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>配列の末尾に追加</td>
+                <td><code>items.push(item)</code></td>
+                <td><code>setItems((prev) =&gt; [...prev, item])</code></td>
+              </tr>
+              <tr>
+                <td>配列の先頭に追加</td>
+                <td><code>items.unshift(item)</code></td>
+                <td><code>setItems((prev) =&gt; [item, ...prev])</code></td>
+              </tr>
+              <tr>
+                <td>条件に合う要素を削除</td>
+                <td><code>items.splice(index, 1)</code></td>
+                <td><code>setItems((prev) =&gt; prev.filter((x) =&gt; x.id !== targetId))</code></td>
+              </tr>
+              <tr>
+                <td>特定要素のプロパティ更新</td>
+                <td><code>items[i].done = true</code></td>
+                <td><code>setItems((prev) =&gt; prev.map((x) =&gt; x.id === id ? { ...x, done: !x.done } : x))</code></td>
+              </tr>
+              <tr>
+                <td>配列の並び替え</td>
+                <td><code>items.sort(...)</code></td>
+                <td><code>setItems((prev) =&gt; [...prev].sort(...))</code> または <code>prev.toSorted(...)</code></td>
+              </tr>
+              <tr>
+                <td>オブジェクトの1項目更新</td>
+                <td><code>user.name = "佐藤"</code></td>
+                <td><code>setUser((prev) =&gt; ({ ...prev, name: "佐藤" }))</code></td>
+              </tr>
+              <tr>
+                <td>ネストされたオブジェクト更新</td>
+                <td><code>user.address.city = "大阪"</code></td>
+                <td><code>setUser((prev) =&gt; ({ ...prev, address: { ...prev.address, city: "大阪" } }))</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>ネストしたオブジェクトと配列を安全に更新する実践例</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-jsx">import { useState } from "react";
+
+export default function UserProfileEditor() {
+  const [user, setUser] = useState({
+    name: "鈴木 花子",
+    address: { city: "東京", zip: "100-0001" }
+  });
+
+  // 変更する階層までスプレッドで新しく作り直す（浅いコピーの組み合わせ）
+  function handleCityChange(nextCity) {
+    setUser((prev) =&gt; ({
+      ...prev,
+      address: {
+        ...prev.address,
+        city: nextCity
+      }
+    }));
+  }
+
+  return (
+    &lt;div&gt;
+      &lt;p&gt;{user.name}（{user.address.city} / {user.address.zip}）&lt;/p&gt;
+      &lt;button type="button" onClick={() =&gt; handleCityChange("札幌")}&gt;
+        都市を札幌に変更
+      &lt;/button&gt;
+    &lt;/div&gt;
+  );
+}</code></pre>
+        </div>
+
+        <!-- 6. 遅延初期化 -->
+        <h2 id="lazy-init">6. 重たい初期計算を避ける「遅延初期化」</h2>
+        <p>
+          <code>localStorage</code> からの読み込み＋<code>JSON.parse</code> や、大きな配列の初期生成を <code>useState</code> の初期値にしたいとき、書き方1つでパフォーマンスが大きく変わります。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>関数の「戻り値」を渡す vs 関数そのものを渡す（遅延初期化）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-jsx">function loadSavedTasks() {
+  console.log("localStorage を読み込みました");
+  const raw = localStorage.getItem("tasks");
+  return raw ? JSON.parse(raw) : [];
+}
+
+// ❌ 括弧 () を付けて呼ぶと、毎レンダーごとに loadSavedTasks() が実行されてしまう！
+// （2回目以降の戻り値は React に捨てられるが、計算コストは毎回発生する）
+const [tasks, setTasks] = useState(loadSavedTasks());
+
+// ✅ 関数そのもの（またはアロー関数）を渡すと、初回マウント時の1回だけ実行される！
+const [tasks, setTasks] = useState(loadSavedTasks);
+// 引数が必要な場合はアロー関数で包む
+const [theme, setTheme] = useState(() =&gt; localStorage.getItem("theme") ?? "light");</code></pre>
+        </div>
+
+        <!-- 7. 理解度チェッククイズ -->
+        <h2 id="quiz">7. 理解度チェッククイズ</h2>
+
+        <div class="quiz-box" data-explain="クリック時のレンダーでは count は 0 のスナップショットとして固定されています。1回目の setCount(count + 5) でキューに「5 へ置換」、2回目の setCount(prev => prev + 1) は前のキュー結果 5 を受け取って 6 にし、3回目の setCount(count + 1) は再びスナップショットの 0 + 1 = 1 で上書きします。したがって最終結果は 1 です！">
+          <div class="quiz-q">Q1. 初期状態 <code>count = 0</code> で次のクリックハンドラを1回実行すると、次のレンダーで画面に表示される <code>count</code> はいくつ？<br><code>setCount(count + 5); setCount((prev) =&gt; prev + 1); setCount(count + 1);</code></div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>7</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">B. <code>6</code></button>
+            <button class="quiz-opt" type="button" data-correct="true">C. <code>1</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">D. <code>5</code></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="Object.is(prev, next) が true（同一参照）だと React は再レンダーを行いません。配列へ要素を追加・変更するときは必ずスプレッド構文や map / filter で新しい配列インスタンスを作って渡す必要があります。">
+          <div class="quiz-q">Q2. <code>const [tags, setTags] = useState(["React"]);</code> に対し、次のうち画面が<strong>正しく再レンダリングされる</strong>更新方法はどれ？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>tags.push("CSS"); setTags(tags);</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">B. <code>tags[0] = "JS"; setTags(tags);</code></button>
+            <button class="quiz-opt" type="button" data-correct="true">C. <code>setTags((prev) =&gt; [...prev, "CSS"]);</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">D. <code>const next = tags; next.push("CSS"); setTags(next);</code></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <!-- 8. ハンズオン演習 -->
+        <h2 id="exercises">8. ハンズオン演習</h2>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習1：ショッピングカートのイミュータブル操作（追加・数量増減・削除）</span>
+            <span class="pill pill-accent">配列 State</span>
+          </div>
+          <p>
+            次の初期カートデータに対して、イミュータブルな操作関数3つを実装し、商品ごとの「＋」「−」「削除」ボタンと「新商品を追加」ボタンが正しく動く <code>ShoppingCart</code> コンポーネントを完成させてください。
+          </p>
+          <ul>
+            <li><code>handleQuantity(id, delta)</code>：対象商品の <code>qty</code> を <code>delta</code>（<code>+1</code> または <code>-1</code>）増減する。ただし <code>qty</code> が <code>0</code> 以下になる場合はカートから削除する。</li>
+            <li><code>handleRemove(id)</code>：指定 ID の商品をカートから削除する。</li>
+            <li><code>handleAddSample()</code>：新しい商品 <code>{ id: crypto.randomUUID(), name: "メカニカルキーボード", price: 12800, qty: 1 }</code> を末尾に追加する。</li>
+          </ul>
+          <div class="code-block">
+            <div class="code-header">
+              <span>スターターコード（ShoppingCart.jsx）</span>
+              <button class="copy-btn" type="button">コピー</button>
+            </div>
+            <pre><code class="lang-jsx">import { useState } from "react";
+
+const INITIAL_CART = [
+  { id: "p1", name: "ノートPCスタンド", price: 4200, qty: 1 },
+  { id: "p2", name: "USB-C ハブ", price: 3600, qty: 2 }
+];
+
+export default function ShoppingCart() {
+  const [cart, setCart] = useState(INITIAL_CART);
+
+  function handleQuantity(id, delta) {
+    // 実装してください（イミュータブルに更新し、qty &lt;= 0 は除外）
+  }
+
+  function handleRemove(id) {
+    // 実装してください
+  }
+
+  function handleAddSample() {
+    // 実装してください
+  }
+
+  return &lt;div&gt;{/* 商品一覧と合計金額を描画 */}&lt;/div&gt;;
+}</code></pre>
+          </div>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s3c2-ex1-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを隠す">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s3c2-ex1-ans" data-label-show="模範解答＋解説を見る" data-label-hide="模範解答を隠す">模範解答＋解説を見る</button>
+          </div>
+          <div id="s3c2-ex1-hint" class="reveal-panel">
+            <code>handleQuantity</code> では <code>prev.map(...)</code> で対象要素の <code>qty</code> を更新した新オブジェクトを返したあと、続けて <code>.filter((item) =&gt; item.qty &gt; 0)</code> を繋げると簡潔かつ安全に書けます。
+          </div>
+          <div id="s3c2-ex1-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0 0 12px;">
+              <div class="code-header">
+                <span>模範解答（ShoppingCart.jsx）</span>
+                <button class="copy-btn" type="button">コピー</button>
+              </div>
+              <pre><code class="lang-jsx">import { useState } from "react";
+
+const INITIAL_CART = [
+  { id: "p1", name: "ノートPCスタンド", price: 4200, qty: 1 },
+  { id: "p2", name: "USB-C ハブ", price: 3600, qty: 2 }
+];
+
+export default function ShoppingCart() {
+  const [cart, setCart] = useState(INITIAL_CART);
+
+  function handleQuantity(id, delta) {
+    setCart((prev) =&gt;
+      prev
+        .map((item) =&gt;
+          item.id === id ? { ...item, qty: item.qty + delta } : item
+        )
+        .filter((item) =&gt; item.qty &gt; 0)
+    );
+  }
+
+  function handleRemove(id) {
+    setCart((prev) =&gt; prev.filter((item) =&gt; item.id !== id));
+  }
+
+  function handleAddSample() {
+    const newItem = {
+      id: crypto.randomUUID(),
+      name: "メカニカルキーボード",
+      price: 12800,
+      qty: 1
+    };
+    setCart((prev) =&gt; [...prev, newItem]);
+  }
+
+  const totalPrice = cart.reduce((sum, item) =&gt; sum + item.price * item.qty, 0);
+
+  return (
+    &lt;section&gt;
+      &lt;h2&gt;ショッピングカート&lt;/h2&gt;
+      &lt;ul&gt;
+        {cart.map((item) =&gt; (
+          &lt;li key={item.id}&gt;
+            {item.name}（¥{item.price.toLocaleString()} × {item.qty}）
+            &lt;button type="button" onClick={() =&gt; handleQuantity(item.id, -1)}&gt;−&lt;/button&gt;
+            &lt;button type="button" onClick={() =&gt; handleQuantity(item.id, 1)}&gt;＋&lt;/button&gt;
+            &lt;button type="button" onClick={() =&gt; handleRemove(item.id)}&gt;削除&lt;/button&gt;
+          &lt;/li&gt;
+        ))}
+      &lt;/ul&gt;
+      &lt;p&gt;合計金額：¥{totalPrice.toLocaleString()}&lt;/p&gt;
+      &lt;button type="button" onClick={handleAddSample}&gt;サンプル商品を追加&lt;/button&gt;
+    &lt;/section&gt;
+  );
+}</code></pre>
+            </div>
+            <p style="margin:0; font-size:0.9rem;">
+              <strong>解説：</strong>すべての更新で関数型アップデータ <code>prev =&gt; ...</code> を使い、配列本体も対象オブジェクトも新しく生成しています。また合計金額 <code>totalPrice</code> は別の <code>useState</code> にせず、<code>cart</code> から毎回計算している点も重要です（第4章で詳しく学びます）。
+            </p>
+          </div>
+        </div>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習2：ネストされたプロフィールオブジェクト State の安全な更新</span>
+            <span class="pill pill-accent">ネスト Object</span>
+          </div>
+          <p>
+            次のネスト構造を持つ <code>user</code> State について、「表示名（<code>user.name</code>）」「自己紹介（<code>user.profile.bio</code>）」「メール通知ON/OFF（<code>user.profile.notifications.email</code>）」の3つを、他のプロパティを一切壊さずに更新するフォームコンポーネントを実装してください。
+          </p>
+          <div class="code-block">
+            <div class="code-header">
+              <span>スターターデータ</span>
+              <button class="copy-btn" type="button">コピー</button>
+            </div>
+            <pre><code class="lang-jsx">const INITIAL_USER = {
+  name: "高橋 誠",
+  profile: {
+    bio: "React とデザインシステムを勉強中",
+    notifications: {
+      email: true,
+      push: false
+    }
+  }
+};</code></pre>
+          </div>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s3c2-ex2-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを隠す">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s3c2-ex2-ans" data-label-show="模範解答＋解説を見る" data-label-hide="模範解答を隠す">模範解答＋解説を見る</button>
+          </div>
+          <div id="s3c2-ex2-hint" class="reveal-panel">
+            <code>notifications.email</code> を変えるときは、<code>...prev</code>、<code>profile: { ...prev.profile, notifications: { ...prev.profile.notifications, email: e.target.checked } }</code> のように3階層すべてをスプレッドでコピーします。
+          </div>
+          <div id="s3c2-ex2-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0 0 12px;">
+              <div class="code-header">
+                <span>模範解答（ProfileSettings.jsx）</span>
+                <button class="copy-btn" type="button">コピー</button>
+              </div>
+              <pre><code class="lang-jsx">import { useState } from "react";
+
+const INITIAL_USER = {
+  name: "高橋 誠",
+  profile: {
+    bio: "React とデザインシステムを勉強中",
+    notifications: {
+      email: true,
+      push: false
+    }
+  }
+};
+
+export default function ProfileSettings() {
+  const [user, setUser] = useState(INITIAL_USER);
+
+  function handleNameChange(e) {
+    setUser((prev) =&gt; ({ ...prev, name: e.target.value }));
+  }
+
+  function handleBioChange(e) {
+    setUser((prev) =&gt; ({
+      ...prev,
+      profile: {
+        ...prev.profile,
+        bio: e.target.value
+      }
+    }));
+  }
+
+  function handleEmailNotifyToggle(e) {
+    setUser((prev) =&gt; ({
+      ...prev,
+      profile: {
+        ...prev.profile,
+        notifications: {
+          ...prev.profile.notifications,
+          email: e.target.checked
+        }
+      }
+    }));
+  }
+
+  return (
+    &lt;form&gt;
+      &lt;div&gt;
+        &lt;label htmlFor="u-name"&gt;表示名&lt;/label&gt;
+        &lt;input id="u-name" value={user.name} onChange={handleNameChange} /&gt;
+      &lt;/div&gt;
+      &lt;div&gt;
+        &lt;label htmlFor="u-bio"&gt;自己紹介&lt;/label&gt;
+        &lt;textarea id="u-bio" value={user.profile.bio} onChange={handleBioChange} /&gt;
+      &lt;/div&gt;
+      &lt;label&gt;
+        &lt;input
+          type="checkbox"
+          checked={user.profile.notifications.email}
+          onChange={handleEmailNotifyToggle}
+        /&gt;
+        メール通知を受け取る（Push通知設定: {user.profile.notifications.push ? "ON" : "OFF"}）
+      &lt;/label&gt;
+    &lt;/form&gt;
+  );
+}</code></pre>
+            </div>
+            <p style="margin:0; font-size:0.9rem;">
+              <strong>解説：</strong>深いネストを更新するコードが冗長になりやすいことも体感できたはずです。そのため実務の React 設計では、そもそも<strong>State を深くネストしすぎずフラットに保つ</strong>のが鉄則となります（第4章で詳しく学びます）。
+            </p>
+          </div>
+        </div>
+
+        <!-- Chapter Footer -->
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第2章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch01-react-jsx-props.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第1章：React の思想・JSX・Props</span>
+          </a>
+          <a class="nav-next" href="./ch03-lists-events-forms.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第3章：条件分岐・リストと key・フォーム</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+  <script>
+    (function () {
+      let mode = "value";
+      let count = 0;
+      let renderNum = 1;
+      const logs = ["[初期マウント] Render #1: count のスナップショット = 0"];
+
+      const tabs = document.querySelectorAll("#s3-ch02-sim [data-sim-mode]");
+      const renderNumEl = document.getElementById("sim2-render-num");
+      const countValEl = document.getElementById("sim2-count-val");
+      const queueListEl = document.getElementById("sim2-queue-list");
+      const summaryEl = document.getElementById("sim2-summary");
+      const logEl = document.getElementById("sim2-log");
+      const runBtn = document.getElementById("sim2-run-btn");
+      const resetBtn = document.getElementById("sim2-reset-btn");
+
+      function updateUI(queueItems, summaryText) {
+        tabs.forEach((t) => t.classList.toggle("active", t.dataset.simMode === mode));
+        renderNumEl.textContent = "Render #" + renderNum;
+        countValEl.textContent = String(count);
+        queueListEl.textContent = "";
+        queueItems.forEach((q) => {
+          const li = document.createElement("li");
+          li.textContent = q;
+          queueListEl.appendChild(li);
+        });
+        summaryEl.textContent = summaryText;
+        logEl.textContent = logs.join("\n");
+        logEl.scrollTop = logEl.scrollHeight;
+      }
+
+      function setIdleView() {
+        if (mode === "value") {
+          updateUI(
+            [
+              "待機中：ボタンを押すと setCount(count + 1) を3回呼びます"
+            ],
+            "値渡しモードでは、クリック時点のスナップショット count（現在 " + count + "）が3回すべてに埋め込まれます。"
+          );
+        } else {
+          updateUI(
+            [
+              "待機中：ボタンを押すと setCount(prev => prev + 1) を3回呼びます"
+            ],
+            "関数型アップデータモードでは、更新関数がキューに3つ積まれ、前の結果を受け取りながら順番に計算されます。"
+          );
+        }
+      }
+
+      tabs.forEach((tab) => {
+        tab.addEventListener("click", () => {
+          mode = tab.dataset.simMode;
+          setIdleView();
+        });
+      });
+
+      runBtn.addEventListener("click", () => {
+        const snapshot = count;
+        let nextCount = snapshot;
+        let queueItems = [];
+        let summaryText = "";
+
+        if (mode === "value") {
+          const fixedNext = snapshot + 1;
+          queueItems = [
+            "setCount(" + snapshot + " + 1) → 値 " + fixedNext + " で置換予約",
+            "setCount(" + snapshot + " + 1) → 値 " + fixedNext + " で置換予約",
+            "setCount(" + snapshot + " + 1) → 値 " + fixedNext + " で置換予約"
+          ];
+          nextCount = fixedNext;
+          summaryText =
+            "スナップショット count=" + snapshot + " が固定されているため、3回とも同じ " + fixedNext + " を予約！バッチ処理後の Render #" + (renderNum + 1) + " では +" + (nextCount - snapshot) + " の " + nextCount + " になります。";
+          logs.push(
+            "[クリック / 値渡し] Render #" + renderNum + " (snapshot=" + snapshot + "): setCount(" + fixedNext + ") × 3 → 次は Render #" + (renderNum + 1) + " (count=" + nextCount + ")"
+          );
+        } else {
+          const s1 = snapshot + 1;
+          const s2 = s1 + 1;
+          const s3 = s2 + 1;
+          queueItems = [
+            "prev(" + snapshot + ") => " + snapshot + " + 1 = " + s1,
+            "prev(" + s1 + ") => " + s1 + " + 1 = " + s2,
+            "prev(" + s2 + ") => " + s2 + " + 1 = " + s3
+          ];
+          nextCount = s3;
+          summaryText =
+            "3つの更新関数が順番に前の結果を受け継ぎ（" + snapshot + " → " + s1 + " → " + s2 + " → " + s3 + "）、1回のバッチ再レンダー Render #" + (renderNum + 1) + " で確実に +3 されます！";
+          logs.push(
+            "[クリック / 関数型] Render #" + renderNum + " (snapshot=" + snapshot + "): キュー順実行 " + snapshot + "→" + s1 + "→" + s2 + "→" + s3 + " → Render #" + (renderNum + 1) + " (count=" + nextCount + ")"
+          );
+        }
+
+        count = nextCount;
+        renderNum += 1;
+        updateUI(queueItems, summaryText);
+      });
+
+      resetBtn.addEventListener("click", () => {
+        count = 0;
+        renderNum = 1;
+        logs.length = 0;
+        logs.push("[リセット] Render #1: count のスナップショット = 0");
+        setIdleView();
+      });
+
+      setIdleView();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第7章：React 総合演習＆チートシート｜フロントエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage3" data-chapter-id="s3-ch07">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 3</span>
+        <span>フロントエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第3段階：React 基礎完全網羅</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-accent">第3段階・総仕上げ</span>
+            <span class="pill">第7章 / 全7章</span>
+            <span class="pill">目安：70分</span>
+          </div>
+          <h1>第7章：React 総合ハンズオン演習＆Hooks・設計チートシート</h1>
+          <p class="lead">
+            フロントエンド学習テキスト全3段階の最終章です。まずは実務コードレビュー形式で<strong>React の典型バグ＆アンチパターン5問</strong>を見抜き、次に HTML/CSS（第1段階）・モダン JavaScript（第2段階）・React（第3段階）のすべてを総動員する<strong>「学習タスク＆メモ管理ダッシュボード」</strong>を完成させましょう。章末には現場でいつでも引き出せる完全チートシートを収録しています。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li>現場で頻出する5大 React バグ（直接ミューテーション・不要な <code>useEffect</code>・スナップショット＆即実行・<code>0</code> 表示＆<code>key={index}</code>・非同期競合状態）を即座に見抜いて修正できる</li>
+            <li>CSS Grid/Flexbox・<code>localStorage</code>・ES Modules・<code>useReducer</code>・カスタムフック・導出値・<code>useRef</code> を組み合わせた実践アプリを設計・実装できる</li>
+            <li>Hooks の使い分けとトラブルシューティングをチートシートなしで判断できる土台を固める</li>
+          </ul>
+        </div>
+
+        <!-- 1. バグ＆アンチパターン見抜きレビュー演習 -->
+        <h2 id="bug-review">1. React バグ＆アンチパターン見抜きレビュー演習（全5問）</h2>
+        <p>
+          下の5つのコードには、いずれも React 初学者〜中級者が実際にチーム開発で踏みやすい深刻なバグが仕込まれています。まずは模範解答を開かずに<strong>「何が壊れているか」「どう直すのが最もキレイか」</strong>を頭の中でレビューしてみてください。
+        </p>
+
+        <!-- Q1 -->
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">レビュー Q1：ボタンを押しても新しいタグが画面に増えない</span>
+            <span class="pill pill-warn">イミュータブル更新</span>
+          </div>
+          <div class="code-block">
+            <div class="code-header"><span>問題コード（TagEditor.jsx）</span><button class="copy-btn" type="button">コピー</button></div>
+            <pre><code class="lang-jsx">function TagEditor() {
+  const [tags, setTags] = useState(["React", "CSS"]);
+
+  function handleAdd() {
+    tags.push("JavaScript");
+    setTags(tags);
+  }
+
+  return (
+    &lt;div&gt;
+      &lt;button type="button" onClick={handleAdd}&gt;タグ追加&lt;/button&gt;
+      &lt;p&gt;{tags.join(" / ")}&lt;/p&gt;
+    &lt;/div&gt;
+  );
+}</code></pre>
+          </div>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s3c7-q1-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを隠す">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s3c7-q1-ans" data-label-show="解説＆修正コード" data-label-hide="解説を閉じる">解説＆修正コード</button>
+          </div>
+          <div id="s3c7-q1-hint" class="reveal-panel"><code>tags.push()</code> は既存の配列オブジェクトを直接書き換えるため、<code>setTags(tags)</code> に渡した配列の参照が前回と同一（<code>Object.is(prev, next) === true</code>）になっています。</div>
+          <div id="s3c7-q1-ans" class="reveal-panel">
+            <p style="font-size:0.9rem;"><strong>原因と修正：</strong>直接ミューテーションせず、スプレッド構文で新しい配列を作って関数型アップデータで返します。</p>
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>修正後</span><button class="copy-btn" type="button">コピー</button></div>
+            <pre><code class="lang-jsx">function handleAdd() {
+  setTags((prev) =&gt; [...prev, "JavaScript"]);
+}</code></pre></div>
+          </div>
+        </div>
+
+        <!-- Q2 -->
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">レビュー Q2：不要な <code>useEffect</code> 同期と無限レンダリングの罠</span>
+            <span class="pill pill-warn">状態設計 &amp; Effect</span>
+          </div>
+          <div class="code-block">
+            <div class="code-header"><span>問題コード（SummaryPanel.jsx）</span><button class="copy-btn" type="button">コピー</button></div>
+            <pre><code class="lang-jsx">function SummaryPanel({ items }) {
+  const [filtered, setFiltered] = useState([]);
+  const [stats, setStats] = useState({ count: 0 });
+  const filterConfig = { minPrice: 1000 };
+
+  useEffect(() =&gt; {
+    const next = items.filter((x) =&gt; x.price &gt;= filterConfig.minPrice);
+    setFiltered(next);
+    setStats({ count: next.length });
+  }, [items, filterConfig]);
+
+  return &lt;p&gt;対象件数：{stats.count} 件（{filtered.length} 表示）&lt;/p&gt;;
+}</code></pre>
+          </div>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s3c7-q2-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを隠す">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s3c7-q2-ans" data-label-show="解説＆修正コード" data-label-hide="解説を閉じる">解説＆修正コード</button>
+          </div>
+          <div id="s3c7-q2-hint" class="reveal-panel">バグは2つあります：① <code>filterConfig</code> が毎レンダーで新オブジェクトとして作られるため依存配列が毎回変化して無限ループする ② そもそも <code>filtered</code> も <code>stats.count</code> も <code>items</code> から計算できる導出値なので <code>useState</code> も <code>useEffect</code> も不要です！</div>
+          <div id="s3c7-q2-ans" class="reveal-panel">
+            <p style="font-size:0.9rem;"><strong>原因と修正：</strong>導出値をレンダー中に直接計算するだけで、無限ループも余分な2回レンダーも完全に消滅します。</p>
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>修正後</span><button class="copy-btn" type="button">コピー</button></div>
+            <pre><code class="lang-jsx">const MIN_PRICE = 1000;
+
+function SummaryPanel({ items }) {
+  const filtered = items.filter((x) =&gt; x.price &gt;= MIN_PRICE);
+  return &lt;p&gt;対象件数：{filtered.length} 件&lt;/p&gt;;
+}</code></pre></div>
+          </div>
+        </div>
+
+        <!-- Q3 -->
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">レビュー Q3：+2 ボタンが +1 しか増えず、削除ボタンは開いた瞬間に全件消える</span>
+            <span class="pill pill-warn">スナップショット &amp; イベント</span>
+          </div>
+          <div class="code-block">
+            <div class="code-header"><span>問題コード（ScoreList.jsx）</span><button class="copy-btn" type="button">コピー</button></div>
+            <pre><code class="lang-jsx">function ScoreList({ items, onDelete }) {
+  const [score, setScore] = useState(0);
+
+  function handleDoubleBonus() {
+    setScore(score + 1);
+    setScore(score + 1);
+  }
+
+  return (
+    &lt;div&gt;
+      &lt;button type="button" onClick={handleDoubleBonus}&gt;+2（現在: {score}）&lt;/button&gt;
+      {items.map((item) =&gt; (
+        &lt;div key={item.id}&gt;
+          {item.name}
+          &lt;button type="button" onClick={onDelete(item.id)}&gt;削除&lt;/button&gt;
+        &lt;/div&gt;
+      ))}
+    &lt;/div&gt;
+  );
+}</code></pre>
+          </div>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s3c7-q3-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを隠す">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s3c7-q3-ans" data-label-show="解説＆修正コード" data-label-hide="解説を閉じる">解説＆修正コード</button>
+          </div>
+          <div id="s3c7-q3-hint" class="reveal-panel"><code>handleDoubleBonus</code> では同じスナップショット <code>score</code> を2回読んでいます。削除ボタンは <code>onClick={onDelete(item.id)}</code> と書いたためレンダー中に即座に実行されています。</div>
+          <div id="s3c7-q3-ans" class="reveal-panel">
+            <p style="font-size:0.9rem;"><strong>原因と修正：</strong>連続更新は関数型アップデータ <code>prev =&gt; prev + 1</code> を使い、引数付きイベントハンドラはアロー関数で包みます。</p>
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>修正後</span><button class="copy-btn" type="button">コピー</button></div>
+            <pre><code class="lang-jsx">function handleDoubleBonus() {
+  setScore((prev) =&gt; prev + 1);
+  setScore((prev) =&gt; prev + 1);
+}
+
+// 削除ボタン側
+&lt;button type="button" onClick={() =&gt; onDelete(item.id)}&gt;削除&lt;/button&gt;</code></pre></div>
+          </div>
+        </div>
+
+        <!-- Q4 -->
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">レビュー Q4：空のときに謎の「0」が出て、1行目を消すとメモ欄がズレる</span>
+            <span class="pill pill-warn">条件分岐 &amp; key</span>
+          </div>
+          <div class="code-block">
+            <div class="code-header"><span>問題コード（ChecklistView.jsx）</span><button class="copy-btn" type="button">コピー</button></div>
+            <pre><code class="lang-jsx">function ChecklistView({ tasks, onRemove }) {
+  return (
+    &lt;div&gt;
+      {tasks.length &amp;&amp; (
+        &lt;ul&gt;
+          {tasks.map((task, index) =&gt; (
+            &lt;li key={index}&gt;
+              &lt;span&gt;{task.title}&lt;/span&gt;
+              &lt;input placeholder="一言メモ" /&gt;
+              &lt;button type="button" onClick={() =&gt; onRemove(task.id)}&gt;削除&lt;/button&gt;
+            &lt;/li&gt;
+          ))}
+        &lt;/ul&gt;
+      )}
+    &lt;/div&gt;
+  );
+}</code></pre>
+          </div>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s3c7-q4-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを隠す">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s3c7-q4-ans" data-label-show="解説＆修正コード" data-label-hide="解説を閉じる">解説＆修正コード</button>
+          </div>
+          <div id="s3c7-q4-hint" class="reveal-panel"><code>tasks.length</code> が <code>0</code> のとき React は <code>0</code> を描画します。また <code>key={index}</code> のせいで先頭削除時に各 <code>&lt;input&gt;</code> の値が別タスクへズレます。</div>
+          <div id="s3c7-q4-ans" class="reveal-panel">
+            <p style="font-size:0.9rem;"><strong>原因と修正：</strong>左辺を明示的な真偽値 <code>tasks.length &gt; 0</code>（または三項演算子）にし、<code>key</code> には一意な <code>task.id</code> を使います。</p>
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>修正後</span><button class="copy-btn" type="button">コピー</button></div>
+            <pre><code class="lang-jsx">function ChecklistView({ tasks, onRemove }) {
+  if (tasks.length === 0) {
+    return &lt;p&gt;タスクはありません。&lt;/p&gt;;
+  }
+  return (
+    &lt;ul&gt;
+      {tasks.map((task) =&gt; (
+        &lt;li key={task.id}&gt;
+          &lt;span&gt;{task.title}&lt;/span&gt;
+          &lt;input placeholder="一言メモ" /&gt;
+          &lt;button type="button" onClick={() =&gt; onRemove(task.id)}&gt;削除&lt;/button&gt;
+        &lt;/li&gt;
+      ))}
+    &lt;/ul&gt;
+  );
+}</code></pre></div>
+          </div>
+        </div>
+
+        <!-- Q5 -->
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">レビュー Q5：<code>useEffect</code> に <code>async</code> を直接渡し、検索結果が古いレスポンスで上書きされる</span>
+            <span class="pill pill-warn">非同期 &amp; クリーンアップ</span>
+          </div>
+          <div class="code-block">
+            <div class="code-header"><span>問題コード（ArticleDetail.jsx）</span><button class="copy-btn" type="button">コピー</button></div>
+            <pre><code class="lang-jsx">function ArticleDetail({ articleId }) {
+  const [article, setArticle] = useState(null);
+
+  useEffect(async () =&gt; {
+    const res = await fetch(`/api/articles/${articleId}`);
+    const data = await res.json();
+    setArticle(data);
+  }, [articleId]);
+
+  return &lt;h2&gt;{article?.title ?? "読込中..."}&lt;/h2&gt;;
+}</code></pre>
+          </div>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s3c7-q5-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを隠す">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s3c7-q5-ans" data-label-show="解説＆修正コード" data-label-hide="解説を閉じる">解説＆修正コード</button>
+          </div>
+          <div id="s3c7-q5-hint" class="reveal-panel">① <code>useEffect</code> のコールバックを直接 <code>async</code> にすると <code>Promise</code> を返してしまい警告・不具合になる ② <code>res.ok</code> チェックと <code>AbortController</code> によるキャンセルがないため競合状態（Race Condition）が起きます。</div>
+          <div id="s3c7-q5-ans" class="reveal-panel">
+            <p style="font-size:0.9rem;"><strong>原因と修正：</strong>Effect 内部で <code>async</code> 関数を定義し、<code>AbortController</code> の <code>signal</code> とクリーンアップ関数 <code>() =&gt; controller.abort()</code> を組み合わせます。</p>
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>修正後</span><button class="copy-btn" type="button">コピー</button></div>
+            <pre><code class="lang-jsx">function ArticleDetail({ articleId }) {
+  const [article, setArticle] = useState(null);
+
+  useEffect(() =&gt; {
+    const controller = new AbortController();
+    async function load() {
+      try {
+        const res = await fetch(`/api/articles/${articleId}`, {
+          signal: controller.signal
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        setArticle(data);
+      } catch (err) {
+        if (err.name !== "AbortError") console.error(err);
+      }
+    }
+    load();
+    return () =&gt; controller.abort();
+  }, [articleId]);
+
+  return &lt;h2&gt;{article?.title ?? "読込中..."}&lt;/h2&gt;;
+}</code></pre></div>
+          </div>
+        </div>
+
+        <!-- 2. 理解度チェッククイズ -->
+        <h2 id="quiz">2. 総仕上げ 設計判断クイズ</h2>
+
+        <div class="quiz-box" data-explain="親側で CommentEditor に key={articleId} を渡せば、articleId が変わるたびに React が自動的に別インスタンスとしてフォーム State を初期化します。useEffect による手動リセットよりも余分な再レンダーがなくバグも防げます。">
+          <div class="quiz-q">Q1. 記事一覧から別の記事（<code>articleId</code>）を切り替えたとき、右側の <code>CommentEditor</code> コンポーネントが内部に持つ下書き <code>draft</code> State を自動で空にリセットしたい。最もモダンでクリーンな方法はどれ？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>CommentEditor</code> 内で <code>useEffect(() =&gt; setDraft(""), [articleId])</code> を書く</button>
+            <button class="quiz-opt" type="button" data-correct="true">B. 親側で <code>&lt;CommentEditor key={articleId} articleId={articleId} /&gt;</code> と <code>key</code> を渡す</button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>draft</code> を <code>useRef</code> に変更して直接代入する</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="まず最初に確認すべきは構造の改善（頻繁に変わる State を小さい子コンポーネントへ押し下げる・重い部分を children で渡す）と計測です。やみくもな useMemo / useCallback は保守性を落とします。">
+          <div class="quiz-q">Q2. ダッシュボードの検索入力欄に文字を打つと画面全体が重く感じられたとき、最初にとるべきアプローチとして最も適切なものはどれ？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. アプリ中のすべての関数と変数に無条件で <code>useCallback</code> と <code>useMemo</code> を付ける</button>
+            <button class="quiz-opt" type="button" data-correct="true">B. Profiler で重い箇所を計測しつつ、検索 State の影響範囲を小さくする構造改善（State 押し下げ・<code>children</code> 分離）を検討し、本当に重い計算や子だけメモ化する</button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>&lt;StrictMode&gt;</code> を削除して本番ビルドと同じ挙動にする</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <!-- 3. 最終総合プロジェクト制作チャレンジ -->
+        <h2 id="capstone-project">3. 最終総合プロジェクト制作チャレンジ：学習タスク＆メモ管理ダッシュボード</h2>
+        <p>
+          第1段階（HTML/CSS）・第2段階（JavaScript）・第3段階（React）で学んだ知識をすべて統合して、実際に使える<strong>「学習タスク＆メモ管理ダッシュボード」</strong>を Vite + React 環境で構築してみましょう！
+        </p>
+
+        <div class="card" style="margin-bottom:18px;">
+          <h3>アプリ設計仕様（3段階の知識総動員）</h3>
+          <ul style="margin-bottom:0;">
+            <li><strong>第1段階（CSS Grid / Flexbox）：</strong>デスクトップでは左カラム（タスク管理 <code>minmax(0, 1.5fr)</code>）＋右カラム（クイック学習メモ＆統計 <code>minmax(0, 1fr)</code>）の2カラム Grid、モバイル幅では自動で1カラムに折り返すレスポンシブ構成。ヘッダー内やタスク行の横並びには Flexbox ＋ <code>min-width: 0</code> を適用。</li>
+            <li><strong>第2段階（モダン JS）：</strong>ES Modules によるファイル分割、配列の非破壊操作（<code>filter</code> / <code>map</code> / スプレッド）、<code>localStorage</code> 永続化と安全な <code>try / catch</code>。</li>
+            <li><strong>第3段階（React 設計）：</strong>
+              <ul>
+                <li><code>useReducer</code>（<code>taskReducer.js</code>）でタスクの追加・完了トグル・削除・完了済み一括削除・<strong>直前の操作を元に戻す（Undo）</strong>を一元管理</li>
+                <li>カスタムフック <code>useLocalStorage</code>（<code>useLocalStorage.js</code>）でクイック学習メモを自動永続化</li>
+                <li>検索キーワード・ステータス絞り込み（すべて／未完了／完了）・進捗率（%）はすべて<strong>導出値（Derived Value）</strong>として計算</li>
+                <li><code>useRef</code> で追加後の入力欄フォーカス復帰、およびショートカットボタンからの検索欄フォーカスを実現</li>
+              </ul>
+            </li>
+          </ul>
+        </div>
+
+        <h3>推奨フォルダ構成（Vite プロジェクト <code>src/</code> 内）</h3>
+        <div class="code-block">
+          <div class="code-header"><span>フォルダ構成</span><button class="copy-btn" type="button">コピー</button></div>
+          <pre><code class="lang-text">src/
+├── hooks/
+│   └── useLocalStorage.js   # localStorage 自動同期カスタムフック
+├── state/
+│   └── taskReducer.js       # タスク操作 + Undo 履歴を管理する純粋 Reducer
+├── components/
+│   ├── TaskForm.jsx         # 制御フォーム + バリデーション + useRef フォーカス
+│   └── TaskItem.jsx         # 1件分のタスク行（完了切替・削除・優先度バッジ）
+├── App.jsx                  # 全体状態統合・導出フィルタ・ダッシュボード組立て
+└── App.css                  # CSS Grid + Flexbox レスポンシブレイアウト</code></pre>
+        </div>
+
+        <h3>段階的実装ガイド</h3>
+        <ol>
+          <li><strong>Step 1：</strong><code>hooks/useLocalStorage.js</code> と <code>state/taskReducer.js</code> を先に作る（UI に依存しない純粋ロジックから組み立てる）。</li>
+          <li><strong>Step 2：</strong><code>components/TaskForm.jsx</code> と <code>components/TaskItem.jsx</code> を Props のみで動く小さな部品として実装する。</li>
+          <li><strong>Step 3：</strong><code>App.jsx</code> で Reducer・カスタムフック・検索/フィルタ State を繋ぎ、導出値で統計カードと絞り込み一覧を描画する。</li>
+          <li><strong>Step 4：</strong><code>App.css</code> に CSS Grid（<code>grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr)</code> とメディアクエリ）を当てて完成させる。</li>
+        </ol>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">完全模範コード集（全5ファイル＋レイアウト CSS）</span>
+            <span class="pill pill-accent">総仕上げプロジェクト</span>
+          </div>
+          <p>自分でまず1ファイルずつ挑戦したあと、以下のボタンから完全な模範コードを開いて設計を見比べてみてください。</p>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="cap-logic" data-label-show="1. useLocalStorage.js &amp; taskReducer.js" data-label-hide="ロジック実装を閉じる">1. useLocalStorage.js &amp; taskReducer.js</button>
+            <button class="btn" type="button" data-reveal-target="cap-components" data-label-show="2. TaskForm.jsx &amp; TaskItem.jsx" data-label-hide="子コンポーネントを閉じる">2. TaskForm.jsx &amp; TaskItem.jsx</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="cap-app" data-label-show="3. App.jsx &amp; App.css（完成版）" data-label-hide="App.jsx を閉じる">3. App.jsx &amp; App.css（完成版）</button>
+          </div>
+
+          <div id="cap-logic" class="reveal-panel">
+            <div class="code-block" style="margin:0 0 14px;">
+              <div class="code-header"><span>src/hooks/useLocalStorage.js</span><button class="copy-btn" type="button">コピー</button></div>
+              <pre><code class="lang-jsx">import { useEffect, useState } from "react";
+
+export function useLocalStorage(key, initialValue) {
+  const [value, setValue] = useState(() =&gt; {
+    try {
+      const raw = window.localStorage.getItem(key);
+      return raw !== null ? JSON.parse(raw) : initialValue;
+    } catch {
+      return initialValue;
+    }
+  });
+
+  useEffect(() =&gt; {
+    try {
+      window.localStorage.setItem(key, JSON.stringify(value));
+    } catch {
+      // ストレージ制限時は無視
+    }
+  }, [key, value]);
+
+  return [value, setValue];
+}</code></pre>
+            </div>
+
+            <div class="code-block" style="margin:0;">
+              <div class="code-header"><span>src/state/taskReducer.js（Undo 履歴つき純粋 Reducer）</span><button class="copy-btn" type="button">コピー</button></div>
+              <pre><code class="lang-jsx">export const TASKS_STORAGE_KEY = "study_dashboard_tasks_v1";
+
+const DEFAULT_TASKS = [
+  { id: "seed-1", title: "CSS Grid の minmax(0, 1fr) を復習する", priority: "medium", done: true },
+  { id: "seed-2", title: "useEffect と AbortController を整理する", priority: "high", done: false }
+];
+
+export function createInitialTaskState() {
+  try {
+    const raw = window.localStorage.getItem(TASKS_STORAGE_KEY);
+    const saved = raw ? JSON.parse(raw) : DEFAULT_TASKS;
+    return { tasks: Array.isArray(saved) ? saved : DEFAULT_TASKS, past: [] };
+  } catch {
+    return { tasks: DEFAULT_TASKS, past: [] };
+  }
+}
+
+function pushHistory(state, nextTasks) {
+  return {
+    tasks: nextTasks,
+    past: [...state.past.slice(-19), state.tasks] // 最大20手まで Undo 可能
+  };
+}
+
+export function taskReducer(state, action) {
+  switch (action.type) {
+    case "ADD": {
+      const next = [action.task, ...state.tasks];
+      return pushHistory(state, next);
+    }
+    case "TOGGLE": {
+      const next = state.tasks.map((t) =&gt;
+        t.id === action.id ? { ...t, done: !t.done } : t
+      );
+      return pushHistory(state, next);
+    }
+    case "DELETE": {
+      const next = state.tasks.filter((t) =&gt; t.id !== action.id);
+      return pushHistory(state, next);
+    }
+    case "CLEAR_DONE": {
+      const next = state.tasks.filter((t) =&gt; !t.done);
+      return pushHistory(state, next);
+    }
+    case "UNDO": {
+      if (state.past.length === 0) return state;
+      const previous = state.past[state.past.length - 1];
+      return {
+        tasks: previous,
+        past: state.past.slice(0, -1)
+      };
+    }
+    default:
+      throw new Error(`未対応のアクション: ${action.type}`);
+  }
+}</code></pre>
+            </div>
+          </div>
+
+          <div id="cap-components" class="reveal-panel">
+            <div class="code-block" style="margin:0 0 14px;">
+              <div class="code-header"><span>src/components/TaskForm.jsx</span><button class="copy-btn" type="button">コピー</button></div>
+              <pre><code class="lang-jsx">import { useRef, useState } from "react";
+
+export default function TaskForm({ onAdd }) {
+  const [title, setTitle] = useState("");
+  const [priority, setPriority] = useState("medium");
+  const [error, setError] = useState("");
+  const inputRef = useRef(null);
+
+  function handleSubmit(e) {
+    e.preventDefault();
+    const trimmed = title.trim();
+    if (!trimmed) {
+      setError("タスク名を入力してください。");
+      inputRef.current?.focus();
+      return;
+    }
+
+    onAdd({
+      id: crypto.randomUUID(),
+      title: trimmed,
+      priority,
+      done: false
+    });
+    setTitle("");
+    setPriority("medium");
+    setError("");
+    inputRef.current?.focus();
+  }
+
+  return (
+    &lt;form className="task-form" onSubmit={handleSubmit}&gt;
+      &lt;div className="task-form__row"&gt;
+        &lt;input
+          ref={inputRef}
+          type="text"
+          value={title}
+          onChange={(e) =&gt; {
+            setTitle(e.target.value);
+            if (error) setError("");
+          }}
+          placeholder="新しい学習タスクを入力..."
+          aria-label="タスク名"
+        /&gt;
+        &lt;select
+          value={priority}
+          onChange={(e) =&gt; setPriority(e.target.value)}
+          aria-label="優先度"
+        &gt;
+          &lt;option value="high"&gt;高&lt;/option&gt;
+          &lt;option value="medium"&gt;中&lt;/option&gt;
+          &lt;option value="low"&gt;低&lt;/option&gt;
+        &lt;/select&gt;
+        &lt;button type="submit"&gt;追加&lt;/button&gt;
+      &lt;/div&gt;
+      {error &amp;&amp; &lt;p className="error-text" role="alert"&gt;{error}&lt;/p&gt;}
+    &lt;/form&gt;
+  );
+}</code></pre>
+            </div>
+
+            <div class="code-block" style="margin:0;">
+              <div class="code-header"><span>src/components/TaskItem.jsx</span><button class="copy-btn" type="button">コピー</button></div>
+              <pre><code class="lang-jsx">const PRIORITY_LABEL = { high: "高", medium: "中", low: "低" };
+
+export default function TaskItem({ task, onToggle, onDelete }) {
+  return (
+    &lt;li className={`task-item ${task.done ? "is-done" : ""}`}&gt;
+      &lt;label className="task-item__label"&gt;
+        &lt;input
+          type="checkbox"
+          checked={task.done}
+          onChange={() =&gt; onToggle(task.id)}
+        /&gt;
+        &lt;span className="task-item__title"&gt;{task.title}&lt;/span&gt;
+      &lt;/label&gt;
+      &lt;span className={`priority-tag priority--${task.priority}`}&gt;
+        優先度: {PRIORITY_LABEL[task.priority] ?? "中"}
+      &lt;/span&gt;
+      &lt;button type="button" onClick={() =&gt; onDelete(task.id)}&gt;
+        削除
+      &lt;/button&gt;
+    &lt;/li&gt;
+  );
+}</code></pre>
+            </div>
+          </div>
+
+          <div id="cap-app" class="reveal-panel">
+            <div class="code-block" style="margin:0 0 14px;">
+              <div class="code-header"><span>src/App.jsx</span><button class="copy-btn" type="button">コピー</button></div>
+              <pre><code class="lang-jsx">import { useEffect, useReducer, useRef, useState } from "react";
+import { useLocalStorage } from "./hooks/useLocalStorage";
+import {
+  createInitialTaskState,
+  taskReducer,
+  TASKS_STORAGE_KEY
+} from "./state/taskReducer";
+import TaskForm from "./components/TaskForm";
+import TaskItem from "./components/TaskItem";
+import "./App.css";
+
+export default function App() {
+  const [state, dispatch] = useReducer(taskReducer, undefined, createInitialTaskState);
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all"); // "all" | "active" | "done"
+  const [quickMemo, setQuickMemo] = useLocalStorage("study_quick_memo_v1", "");
+  const searchInputRef = useRef(null);
+
+  // tasks が変わったときだけ localStorage と同期する（正当な外部システム同期）
+  useEffect(() =&gt; {
+    try {
+      window.localStorage.setItem(TASKS_STORAGE_KEY, JSON.stringify(state.tasks));
+    } catch {
+      // 無視
+    }
+  }, [state.tasks]);
+
+  // 導出値（すべてレンダー中に計算し、余分な State を持たない）
+  const totalCount = state.tasks.length;
+  const doneCount = state.tasks.filter((t) =&gt; t.done).length;
+  const progressPct = totalCount === 0 ? 0 : Math.round((doneCount / totalCount) * 100);
+
+  const normalizedQuery = query.trim().toLowerCase();
+  const visibleTasks = state.tasks.filter((task) =&gt; {
+    const matchStatus =
+      statusFilter === "all" ||
+      (statusFilter === "active" &amp;&amp; !task.done) ||
+      (statusFilter === "done" &amp;&amp; task.done);
+    const matchQuery = task.title.toLowerCase().includes(normalizedQuery);
+    return matchStatus &amp;&amp; matchQuery;
+  });
+
+  return (
+    &lt;div className="dashboard-page"&gt;
+      &lt;header className="dashboard-header"&gt;
+        &lt;h1&gt;学習タスク＆メモ管理ダッシュボード&lt;/h1&gt;
+        &lt;div className="header-actions"&gt;
+          &lt;button
+            type="button"
+            onClick={() =&gt; searchInputRef.current?.focus()}
+          &gt;
+            検索へ移動
+          &lt;/button&gt;
+          &lt;button
+            type="button"
+            disabled={state.past.length === 0}
+            onClick={() =&gt; dispatch({ type: "UNDO" })}
+          &gt;
+            元に戻す ({state.past.length})
+          &lt;/button&gt;
+        &lt;/div&gt;
+      &lt;/header&gt;
+
+      &lt;div className="dashboard-grid"&gt;
+        &lt;section className="panel"&gt;
+          &lt;h2&gt;タスク一覧（進捗 {progressPct}%：{doneCount} / {totalCount}）&lt;/h2&gt;
+          &lt;TaskForm onAdd={(task) =&gt; dispatch({ type: "ADD", task })} /&gt;
+
+          &lt;div className="filter-bar"&gt;
+            &lt;input
+              ref={searchInputRef}
+              type="search"
+              value={query}
+              onChange={(e) =&gt; setQuery(e.target.value)}
+              placeholder="タスクをキーワード検索..."
+            /&gt;
+            &lt;select
+              value={statusFilter}
+              onChange={(e) =&gt; setStatusFilter(e.target.value)}
+              aria-label="ステータス絞り込み"
+            &gt;
+              &lt;option value="all"&gt;すべて&lt;/option&gt;
+              &lt;option value="active"&gt;未完了のみ&lt;/option&gt;
+              &lt;option value="done"&gt;完了のみ&lt;/option&gt;
+            &lt;/select&gt;
+            {doneCount &gt; 0 &amp;&amp; (
+              &lt;button
+                type="button"
+                onClick={() =&gt; dispatch({ type: "CLEAR_DONE" })}
+              &gt;
+                完了済みを削除
+              &lt;/button&gt;
+            )}
+          &lt;/div&gt;
+
+          {visibleTasks.length === 0 ? (
+            &lt;p className="empty-state"&gt;表示するタスクがありません。&lt;/p&gt;
+          ) : (
+            &lt;ul className="task-list"&gt;
+              {visibleTasks.map((task) =&gt; (
+                &lt;TaskItem
+                  key={task.id}
+                  task={task}
+                  onToggle={(id) =&gt; dispatch({ type: "TOGGLE", id })}
+                  onDelete={(id) =&gt; dispatch({ type: "DELETE", id })}
+                /&gt;
+              ))}
+            &lt;/ul&gt;
+          )}
+        &lt;/section&gt;
+
+        &lt;aside className="panel"&gt;
+          &lt;h2&gt;クイック学習メモ（自動保存）&lt;/h2&gt;
+          &lt;textarea
+            className="memo-pad"
+            rows={12}
+            value={quickMemo}
+            onChange={(e) =&gt; setQuickMemo(e.target.value)}
+            placeholder="気づき・コマンド・復習ポイントを自由にメモ（localStorage に自動保存されます）"
+          /&gt;
+          &lt;p className="memo-count"&gt;文字数：{quickMemo.length} 文字&lt;/p&gt;
+        &lt;/aside&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  );
+}</code></pre>
+            </div>
+
+            <div class="code-block" style="margin:0 0 12px;">
+              <div class="code-header"><span>src/App.css（CSS Grid + Flexbox レスポンシブ設計の要点）</span><button class="copy-btn" type="button">コピー</button></div>
+              <pre><code class="lang-css">.dashboard-page {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 24px 16px;
+}
+
+.dashboard-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.task-form__row,
+.filter-bar,
+.task-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.task-item__label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0; /* 長いタイトルが Flex 行を突き破らないようにする第1段階の鉄則 */
+}
+
+.task-item__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-item.is-done .task-item__title {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+
+.memo-pad {
+  width: 100%;
+  resize: vertical;
+  padding: 10px;
+}
+
+@media (max-width: 768px) {
+  .dashboard-grid {
+    grid-template-columns: 1fr;
+  }
+}</code></pre>
+            </div>
+            <p style="margin:0; font-size:0.9rem;">
+              <strong>設計ポイント解説：</strong><code>useReducer</code> の第3引数（初期化関数 <code>createInitialTaskState</code>）で遅延初期化しつつ、<code>taskReducer</code> 自体を純粋関数に保つことで Undo がわずか数行で実装できています。さらに導出値・<code>key={task.id}</code>・<code>doneCount &gt; 0 &amp;&amp;</code>・<code>minmax(0, ...)</code> など、全3段階のベストプラクティスがすべて噛み合っています。
+            </p>
+          </div>
+        </div>
+
+        <!-- 4. 第3段階 到達度チェックリスト -->
+        <h2 id="s3-checklist">4. 第3段階（React 基礎完全網羅）到達度チェックリスト</h2>
+        <p>自分で説明・実装できるようになった項目にチェックを入れましょう（ブラウザに自動保存されます）。</p>
+        <ul class="checklist">
+          <li>
+            <input type="checkbox" id="chk-s3-1" data-check-id="s3-goal-1">
+            <label for="chk-s3-1"><strong>宣言的 UI・JSX・Props：</strong><code>UI = f(state)</code> の考え方、JSX の制約（Fragment・式のみ・<code>className</code>）、<code>children</code> によるコンポーネント合成を実践できる</label>
+          </li>
+          <li>
+            <input type="checkbox" id="chk-s3-2" data-check-id="s3-goal-2">
+            <label for="chk-s3-2"><strong>State・スナップショット・イミュータブル：</strong>関数型アップデータ <code>prev =&gt; ...</code> を使い分け、オブジェクト・配列の State を破壊せず安全に更新できる</label>
+          </li>
+          <li>
+            <input type="checkbox" id="chk-s3-3" data-check-id="s3-goal-3">
+            <label for="chk-s3-3"><strong>条件分岐・key・フォーム：</strong><code>0</code> 表示バグと <code>key={index}</code> の状態ズレを回避し、制御コンポーネントによるバリデーション付きフォームを書ける</label>
+          </li>
+          <li>
+            <input type="checkbox" id="chk-s3-4" data-check-id="s3-goal-4">
+            <label for="chk-s3-4"><strong>状態設計・リフトアップ・useRef：</strong>導出値（Derived Value）や <code>selectedId</code> 設計で重複 State を排除し、リフトアップと <code>useRef</code> を使い分けられる</label>
+          </li>
+          <li>
+            <input type="checkbox" id="chk-s3-5" data-check-id="s3-goal-5">
+            <label for="chk-s3-5"><strong>useEffect・非同期取得：</strong>依存配列・クリーンアップ・<code>AbortController</code> を正しく実装し、不要な <code>useEffect</code> を避けてイベントハンドラや導出値で書ける</label>
+          </li>
+          <li>
+            <input type="checkbox" id="chk-s3-6" data-check-id="s3-goal-6">
+            <label for="chk-s3-6"><strong>応用 Hooks・最適化：</strong>Hooks の2大鉄則を守り、カスタムフック・<code>useReducer</code>・<code>useContext</code> および <code>memo / useMemo / useCallback</code> を目的に応じて選択できる</label>
+          </li>
+        </ul>
+
+        <!-- 5. React 基礎＆Hooks 完全チートシート -->
+        <h2 id="cheatsheet">5. React 基礎＆Hooks 完全チートシート</h2>
+
+        <h3>① Hooks 使い分け早見表</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>フック / API</th>
+                <th>役割と返すもの</th>
+                <th>使うべき代表的な場面</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>useState(init)</code></td>
+                <td><code>[state, setState]</code>（更新で再レンダー）</td>
+                <td>画面に反映されるローカル状態（入力値・開閉・一覧・タブ）</td>
+              </tr>
+              <tr>
+                <td><code>useReducer(fn, init)</code></td>
+                <td><code>[state, dispatch]</code>（純粋関数で状態遷移）</td>
+                <td>追加・更新・削除・Undo など複数アクションが絡む複雑な状態管理</td>
+              </tr>
+              <tr>
+                <td><code>useRef(init)</code></td>
+                <td><code>{ current: init }</code>（変更しても再レンダーしない）</td>
+                <td>DOM 要素操作（<code>focus</code> / <code>scrollIntoView</code>）、タイマー ID 保持</td>
+              </tr>
+              <tr>
+                <td><code>useEffect(setup, deps)</code></td>
+                <td>コミット後の外部同期＋クリーンアップ登録</td>
+                <td>GET データ取得（<code>AbortController</code>）、<code>window</code> イベント購読、タイマー、<code>localStorage</code> 同期</td>
+              </tr>
+              <tr>
+                <td><code>useContext(Ctx)</code></td>
+                <td>上位 <code>Provider</code> が供給する共有値</td>
+                <td>テーマ・ログインユーザー・トースト・言語設定などツリー横断の共有</td>
+              </tr>
+              <tr>
+                <td><code>useMemo(fn, deps)</code></td>
+                <td>キャッシュされた「計算結果の値」</td>
+                <td>計測上ボトルネックの重い計算、<code>React.memo</code> 子へ渡すオブジェクト安定化</td>
+              </tr>
+              <tr>
+                <td><code>useCallback(fn, deps)</code></td>
+                <td>キャッシュされた「関数参照」</td>
+                <td><code>React.memo</code> 子コンポーネントや <code>useEffect</code> 依存に渡すコールバックの安定化</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>② State イミュータブル操作チート表</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>操作</th>
+                <th>安全なイミュータブル記法</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>配列末尾に追加</td>
+                <td><code>setList((prev) =&gt; [...prev, newItem])</code></td>
+              </tr>
+              <tr>
+                <td>配列先頭に追加</td>
+                <td><code>setList((prev) =&gt; [newItem, ...prev])</code></td>
+              </tr>
+              <tr>
+                <td>ID 指定で削除</td>
+                <td><code>setList((prev) =&gt; prev.filter((x) =&gt; x.id !== id))</code></td>
+              </tr>
+              <tr>
+                <td>ID 指定で1件更新</td>
+                <td><code>setList((prev) =&gt; prev.map((x) =&gt; x.id === id ? { ...x, ...patch } : x))</code></td>
+              </tr>
+              <tr>
+                <td>非破壊ソート</td>
+                <td><code>[...list].sort((a, b) =&gt; a.price - b.price)</code> / <code>list.toSorted(...)</code></td>
+              </tr>
+              <tr>
+                <td>オブジェクト更新</td>
+                <td><code>setObj((prev) =&gt; ({ ...prev, [field]: value }))</code></td>
+              </tr>
+              <tr>
+                <td>ネスト更新</td>
+                <td><code>setObj((prev) =&gt; ({ ...prev, nested: { ...prev.nested, key: val } }))</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>③ 頻出エラー＆ハマりどころ逆引きトラブルシューティング表</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>症状・エラーメッセージ</th>
+                <th>よくある原因</th>
+                <th>即効の対処法</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>Too many re-renders</code></td>
+                <td>レンダー中に直接 <code>setState()</code> を呼んでいる、または <code>onClick={fn()}</code> と即実行している</td>
+                <td><code>onClick={() =&gt; fn()}</code> に直す。状態同期なら導出値にするか条件を見直す</td>
+              </tr>
+              <tr>
+                <td><code>Rendered more/fewer hooks than during the previous render</code></td>
+                <td><code>if</code> 文や早期 <code>return</code> の後ろでフックを呼んでいる</td>
+                <td>すべてのフックをコンポーネント関数の最上部（早期 <code>return</code> より前）へ移す</td>
+              </tr>
+              <tr>
+                <td><code>Each child in a list should have a unique "key" prop</code></td>
+                <td><code>map()</code> で返した最上位要素に <code>key</code> がない・重複している</td>
+                <td>データ固有の一意な ID（<code>key={item.id}</code>）を <code>map</code> 直下の要素へ付ける</td>
+              </tr>
+              <tr>
+                <td>配列やオブジェクトを更新したのに画面が変わらない</td>
+                <td><code>push / splice / sort</code> やプロパティ直接代入で参照が変わっていない</td>
+                <td>スプレッド構文・<code>map</code>・<code>filter</code> で必ず新しい配列/オブジェクトを作る</td>
+              </tr>
+              <tr>
+                <td><code>useEffect</code> が無限ループする</td>
+                <td>依存配列を省略して <code>setState</code> している、または毎レンダー新生成されるオブジェクト/関数を依存に入れている</td>
+                <td>オブジェクト定義を Effect 内に移し、プリミティブ値だけ依存配列に入れる。導出値なら Effect を削除</td>
+              </tr>
+              <tr>
+                <td><code>&lt;input&gt;</code> が編集できない / uncontrolled 警告が出る</td>
+                <td><code>value={x}</code> だけで <code>onChange</code> がない、または初期値が <code>undefined</code> から文字列へ変わった</td>
+                <td>初期値を空文字 <code>""</code> にし、<code>value</code> と <code>onChange</code> を必ずペアで渡す</td>
+              </tr>
+              <tr>
+                <td>開発時にログや <code>fetch</code> が2回走る</td>
+                <td><code>&lt;StrictMode&gt;</code> がクリーンアップ漏れを検証している正常挙動</td>
+                <td><code>StrictMode</code> は消さず、<code>AbortController</code> や <code>removeEventListener</code> のクリーンアップを実装する</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout callout-tip">
+          <div class="callout-title">全3段階 完走おめでとうございます！次のステップへ</div>
+          <p>
+            ここまで読み切り手を動かしたあなたは、HTML/CSS のレイアウト設計、モダン JavaScript の本質、そして React の宣言的 UI・状態設計・Hooks の基礎を体系的に修得しました。次のステップとしては <strong>TypeScript の型導入</strong>、<strong>React Router / Next.js によるルーティング</strong>、<strong>TanStack Query によるサーバー状態管理</strong>へと自然に進んでいけます！
+          </p>
+        </div>
+
+        <!-- Chapter Footer -->
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第7章（最終章）完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch06-hooks-context-perf.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第6章：カスタムフック・Reducer・Context・最適化</span>
+          </a>
+          <a class="nav-next" href="../index.html">
+            <span class="nav-dir">全段階完了 →</span>
+            <span class="nav-title">学習ポータルへ戻る（全段階完了！）</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

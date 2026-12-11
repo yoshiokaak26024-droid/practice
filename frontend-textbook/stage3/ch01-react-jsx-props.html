@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第1章：React の思想・JSX・Props｜フロントエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage3" data-chapter-id="s3-ch01">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 3</span>
+        <span>フロントエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第3段階：React 基礎完全網羅</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-primary">第3段階</span>
+            <span class="pill">第1章 / 全7章</span>
+            <span class="pill">目安：40分</span>
+          </div>
+          <h1>第1章：React の思想・JSX・コンポーネントと Props</h1>
+          <p class="lead">
+            第2段階で学んだ DOM 操作は「要素を探して、クラスを付け替えて、テキストを書き換える」という手順を逐一書くスタイルでした。React はこの発想を根本から転換し、<strong>「状態（State）から画面（UI）を宣言的に記述する」</strong>アプローチを取ります。まずは React の核となる思想・Vite 構成・JSX の文法・Props 設計をしっかり押さえましょう。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li>命令的 DOM 操作と宣言的 UI（<code>UI = f(state)</code>）の違いを自分の言葉で説明できる</li>
+            <li>Vite で作成された React プロジェクトのエントリポイント（<code>index.html</code> → <code>main.jsx</code> → <code>App.jsx</code>）の役割を理解できる</li>
+            <li>JSX の必須ルール（Fragment・タグの閉じ方・<code>className</code>・波括弧 <code>{}</code> に書ける「式」）を迷わず書ける</li>
+            <li>関数コンポーネントを純粋関数として設計し、Props（分割代入・デフォルト値・<code>children</code>）と単方向データフローを使いこなせる</li>
+          </ul>
+        </div>
+
+        <!-- 1. なぜ React なのか -->
+        <h2 id="why-react">1. なぜ React なのか？ — 命令的 UI から宣言的 UI へ</h2>
+        <p>
+          検索キーワードを打ち込むたびに「ヒット件数バッジ」「商品カード一覧」「該当なしメッセージ」「リセットボタンの活性状態」が同時に変わる画面を想像してみてください。素の JavaScript（Vanilla JS）でこれを書くと、<strong>「どの状態のときに、どの DOM を隠して、どの DOM を作って、どのクラスを外すか」</strong>という手順（How）をすべての組み合わせ分だけ手書きすることになり、機能が増えるほど整合性が崩れやすくなります。
+        </p>
+        <p>
+          React が提示する解決策は極めてシンプルです。<strong>「ある状態 <code>state</code> が与えられたとき、画面はどうあるべきか（What）」</strong>だけを関数として記述します。状態が変わったら React がその関数を再実行し、前回との差分だけを効率よく DOM に反映してくれます。これを数式のように表したのが <strong><code>UI = f(state)</code></strong> というメンタルモデルです。
+        </p>
+
+        <div class="diagram-box">
+          <svg viewBox="0 0 760 250" width="100%" style="max-width:740px; height:auto;" role="img" aria-label="命令的 DOM 操作と React の宣言的 UI の比較">
+            <!-- Left: Imperative -->
+            <rect x="12" y="14" width="346" height="222" rx="12" fill="var(--danger-soft)" stroke="var(--danger-border)" stroke-width="1.5"/>
+            <text x="185" y="42" text-anchor="middle" font-size="14" font-weight="700" fill="var(--danger)">命令的 UI（Vanilla JS の DOM 操作）</text>
+            <rect x="34" y="58" width="302" height="36" rx="7" fill="var(--surface)" stroke="var(--border-strong)"/>
+            <text x="185" y="81" text-anchor="middle" font-size="12" fill="var(--text)">1. querySelector で要素を 4 箇所取得</text>
+            <text x="185" y="108" text-anchor="middle" font-size="13" fill="var(--danger)">↓</text>
+            <rect x="34" y="114" width="302" height="44" rx="7" fill="var(--surface)" stroke="var(--border-strong)"/>
+            <text x="185" y="133" text-anchor="middle" font-size="11.5" fill="var(--text)">2. if 文ごとに classList.toggle / textContent /</text>
+            <text x="185" y="149" text-anchor="middle" font-size="11.5" fill="var(--text)">appendChild / remove を手動で同期</text>
+            <text x="185" y="172" text-anchor="middle" font-size="13" fill="var(--danger)">↓</text>
+            <rect x="34" y="178" width="302" height="42" rx="7" fill="var(--surface)" stroke="var(--danger-border)"/>
+            <text x="185" y="197" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--danger)">更新漏れ・DOM と変数のズレが起きやすい</text>
+            <text x="185" y="212" text-anchor="middle" font-size="11" fill="var(--text-muted)">（状態が増えるほど分岐が爆発する）</text>
+
+            <!-- Center Arrow -->
+            <text x="380" y="130" text-anchor="middle" font-size="22" font-weight="700" fill="var(--primary)">⇒</text>
+
+            <!-- Right: Declarative -->
+            <rect x="402" y="14" width="346" height="222" rx="12" fill="var(--accent-soft)" stroke="var(--accent-border)" stroke-width="1.5"/>
+            <text x="575" y="42" text-anchor="middle" font-size="14" font-weight="700" fill="var(--accent)">宣言的 UI（React：UI = f(state)）</text>
+            <rect x="424" y="58" width="302" height="38" rx="7" fill="var(--surface)" stroke="var(--primary-border)"/>
+            <text x="575" y="82" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--primary)">State（データ）を更新するだけ</text>
+            <text x="575" y="110" text-anchor="middle" font-size="13" fill="var(--accent)">↓</text>
+            <rect x="424" y="116" width="302" height="42" rx="7" fill="var(--surface)" stroke="var(--border-strong)"/>
+            <text x="575" y="135" text-anchor="middle" font-size="12" fill="var(--text)">コンポーネント関数 f(state) を再実行し、</text>
+            <text x="575" y="151" text-anchor="middle" font-size="12" fill="var(--text)">「あるべき UI ツリー」を丸ごと返す</text>
+            <text x="575" y="172" text-anchor="middle" font-size="13" fill="var(--accent)">↓</text>
+            <rect x="424" y="178" width="302" height="42" rx="7" fill="var(--surface)" stroke="var(--accent-border)"/>
+            <text x="575" y="197" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--accent)">React が差分だけを計算して DOM を最小更新</text>
+            <text x="575" y="212" text-anchor="middle" font-size="11" fill="var(--text-muted)">（開発者は「見た目とデータの対応」に集中）</text>
+          </svg>
+          <div class="diagram-caption">図1-1：DOM 操作の手順を追う「命令的 UI」と、状態から見た目を定義する「宣言的 UI」の違い</div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h4>命令的アプローチ（手順を指示）</h4>
+            <p style="font-size:0.9rem; color:var(--text-muted); margin:0;">
+              「お気に入りボタンを押したら、ハートを赤に変えて、数値要素の <code>textContent</code> を +1 して、<code>aria-pressed</code> も <code>"true"</code> にして…」と、変化のたびにDOMを直接いじります。
+            </p>
+          </div>
+          <div class="card">
+            <h4>宣言的アプローチ（あるべき姿を記述）</h4>
+            <p style="font-size:0.9rem; color:var(--text-muted); margin:0;">
+              「<code>isLiked</code> が <code>true</code> なら赤いハートと <code>likes</code> 件を表示する」と書くだけ。クリック時は <code>setIsLiked(true)</code> を呼べば画面全体が一貫して更新されます。
+            </p>
+          </div>
+        </div>
+
+        <!-- 2. Vite で始めるモダン React 構成 -->
+        <h2 id="vite-setup">2. Vite で始めるモダン React プロジェクト構成</h2>
+        <p>
+          現在の React 学習や小〜中規模 SPA（Single Page Application）の構築では、高速なビルドツール <strong>Vite（ヴィート）</strong> を使うのが標準です（かつて使われた Create React App は公式でも非推奨となり終了しています）。次のコマンドだけで開発環境が数秒で立ち上がります。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>ターミナル（Vite + React テンプレートの作成と起動）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-bash">npm create vite@latest my-react-app -- --template react
+cd my-react-app
+npm install
+npm run dev</code></pre>
+        </div>
+
+        <p>生成されたプロジェクトで、まず最初に仕組みを理解しておくべき中核ファイルは次の3つです。</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ファイルパス</th>
+                <th>役割</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>index.html</code></td>
+                <td>ブラウザが最初に読み込む唯一の HTML。中に空の <code>&lt;div id="root"&gt;&lt;/div&gt;</code> と <code>src/main.jsx</code> を読み込む <code>&lt;script type="module"&gt;</code> があります。</td>
+              </tr>
+              <tr>
+                <td><code>src/main.jsx</code></td>
+                <td>React の起動点（エントリポイント）。<code>createRoot</code> で <code>#root</code> に React ツリーをマウントし、開発時のバグ検出を助ける <code>&lt;StrictMode&gt;</code> で <code>&lt;App /&gt;</code> を包みます。</td>
+              </tr>
+              <tr>
+                <td><code>src/App.jsx</code></td>
+                <td>画面全体のルートとなるコンポーネント。ここからヘッダーや一覧などの子コンポーネントを組み合わせて UI を構成します。</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>index.html と src/main.jsx のつながり</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-jsx">// === index.html（抜粋） ===
+// &lt;div id="root"&gt;&lt;/div&gt;
+// &lt;script type="module" src="/src/main.jsx"&gt;&lt;/script&gt;
+
+// === src/main.jsx ===
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import App from "./App.jsx";
+import "./index.css";
+
+// #root 要素を React の管理下に置き、&lt;App /&gt; を描画する
+createRoot(document.getElementById("root")).render(
+  &lt;StrictMode&gt;
+    &lt;App /&gt;
+  &lt;/StrictMode&gt;
+);</code></pre>
+        </div>
+
+        <div class="callout callout-info">
+          <div class="callout-title"><code>&lt;StrictMode&gt;</code> は何をしているの？</div>
+          <p>
+            <code>&lt;StrictMode&gt;</code> は<strong>開発モード中だけ有効になる安全チェッカー</strong>です（本番ビルドでは何もしません）。コンポーネントの純粋性や <code>useEffect</code> のクリーンアップ漏れを炙り出すため、開発時のみ意図的にコンポーネント関数や Effect を2回実行します。コンソールにログが2回出ても故障ではなく、バグを早期発見するための正常な仕様です（第5章で詳しく解説します）。
+          </p>
+        </div>
+
+        <!-- 3. JSX の仕組みと必須ルール -->
+        <h2 id="jsx-rules">3. JSX の仕組みと絶対に押さえる必須ルール</h2>
+        <p>
+          React のコードに現れる HTML に似た記法を <strong>JSX（JavaScript XML）</strong> と呼びます。見た目こそ HTML ですが、実体は<strong>ビルド時に通常の JavaScript 関数呼び出し（<code>jsx("h1", { children: "Hello" })</code> のような React 要素オブジェクト生成）へ変換される構文糖衣</strong>です。HTML ではなく JavaScript の拡張であるため、以下の5つのルールが厳格に適用されます。
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ルール</th>
+                <th>HTML での書き方</th>
+                <th>JSX での正しい書き方</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>① 単一のルート要素を返す</td>
+                <td>トップレベルに複数タグを並べられる</td>
+                <td>1つの親要素、または <strong>Fragment <code>&lt;&gt;...&lt;/&gt;</code></strong> で囲む（不要な <code>&lt;div&gt;</code> を DOM に増やさずに済む）</td>
+              </tr>
+              <tr>
+                <td>② すべてのタグを必ず閉じる</td>
+                <td><code>&lt;img src="a.png"&gt;</code>, <code>&lt;br&gt;</code>, <code>&lt;input&gt;</code></td>
+                <td><code>&lt;img src="a.png" /&gt;</code>, <code>&lt;br /&gt;</code>, <code>&lt;input /&gt;</code> のように自己終了スラッシュが必須</td>
+              </tr>
+              <tr>
+                <td>③ 属性名はキャメルケース＆予約語回避</td>
+                <td><code>class</code>, <code>for</code>, <code>tabindex</code>, <code>onclick</code></td>
+                <td><code>className</code>, <code>htmlFor</code>, <code>tabIndex</code>, <code>onClick</code>（例外：<code>aria-*</code> と <code>data-*</code> はハイフンのまま）</td>
+              </tr>
+              <tr>
+                <td>④ <code>{}</code> の中は「式」だけ書ける</td>
+                <td>テンプレート文字列などは使えない</td>
+                <td>変数・関数呼び出し・三項演算子・<code>map</code> などの<strong>値を返す「式」</strong>のみOK。<code>if</code> 文や <code>for</code> 文は書けない</td>
+              </tr>
+              <tr>
+                <td>⑤ <code>style</code> はオブジェクトで渡す</td>
+                <td><code>style="background-color: blue; font-size: 14px"</code></td>
+                <td><code>style={{ backgroundColor: "blue", fontSize: "14px" }}</code>（外側の <code>{}</code> が JSX の式、内側が JS オブジェクト）</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>JSX の基本ルールまとめ（正しい記述例）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-jsx">export default function ProfileSummary() {
+  const user = { name: "田中 美咲", role: "Frontend Engineer", isOnline: true };
+  const completedTasks = 12;
+
+  return (
+    // Fragment (&lt;&gt;...&lt;/&gt;) を使うと余分な div を DOM に作らず複数要素を返せる
+    &lt;&gt;
+      &lt;section className="profile-card" aria-label="プロフィール概要"&gt;
+        &lt;h2 style={{ marginBottom: "8px", fontSize: "1.25rem" }}&gt;
+          {user.name}
+        &lt;/h2&gt;
+        &lt;p&gt;役割：{user.role}&lt;/p&gt;
+        {/* JSX内のコメントは {/* ... */} と書く。{} の中は式なので三項演算子が使える */}
+        &lt;p&gt;状態：{user.isOnline ? "オンライン" : "オフライン"}&lt;/p&gt;
+        &lt;p&gt;今月の完了タスク：{completedTasks * 1} 件&lt;/p&gt;
+      &lt;/section&gt;
+
+      &lt;label htmlFor="quick-memo"&gt;クイックメモ&lt;/label&gt;
+      &lt;input id="quick-memo" type="text" placeholder="メモを入力..." /&gt;
+    &lt;/&gt;
+  );
+}</code></pre>
+        </div>
+
+        <div class="callout callout-warn">
+          <div class="callout-title">落とし穴：なぜ <code>{}</code> の中に <code>if</code> 文や <code>for</code> 文が書けないの？</div>
+          <p>
+            JSX の <code>{ ... }</code> は JavaScript コンパイル後にそのまま関数の引数位置（値が入る場所）へ埋め込まれます。JavaScript では「値を評価する<strong>式（Expression）</strong>」しか引数に渡せず、制御構文である「<strong>文（Statement）</strong>」は渡せません。条件分岐をしたいときは <code>return</code> の前に <code>if</code> を書くか、<code>{}</code> の中で三項演算子 <code>? :</code> や論理積 <code>&amp;&amp;</code> を使います。
+          </p>
+        </div>
+
+        <!-- 4. 関数コンポーネントの基本と原則 -->
+        <h2 id="components">4. 関数コンポーネントの基本と「純粋性」の原則</h2>
+        <p>
+          React のコンポーネントは<strong>「JSX を返すただの JavaScript 関数」</strong>です。画面をヘッダー・検索バー・カード・ボタンといった独立した部品に分割し、レゴブロックのように組み立てます。ただし、関数コンポーネントを書くうえで絶対に守るべき3つのルールがあります。
+        </p>
+
+        <ol>
+          <li>
+            <strong>コンポーネント名は必ずパスカルケース（大文字始まり）にする：</strong>
+            React は小文字始まりのタグ（<code>&lt;button&gt;</code> や <code>&lt;article&gt;</code>）を標準 HTML 要素、大文字始まりのタグ（<code>&lt;PrimaryButton&gt;</code> や <code>&lt;ArticleCard&gt;</code>）を React コンポーネントとして区別します。<code>function card()</code> のように小文字にすると正しく描画されません。
+          </li>
+          <li>
+            <strong>コンポーネントの中で別のコンポーネントを定義（ネスト定義）しない：</strong>
+            親コンポーネントの関数本体の中で <code>function Child() { ... }</code> を定義してしまうと、親が再レンダーされるたびに <code>Child</code> 関数が毎回「別物」として作り直され、子の DOM と State が毎回強制リセットされてしまいます。必ず<strong>モジュールのトップレベル</strong>に定義し、使う側で <code>&lt;Child /&gt;</code> と呼び出します。
+          </li>
+          <li>
+            <strong>コンポーネントは「純粋関数（Pure Function）」として保つ：</strong>
+            同じ入力（Props・State）が渡されたら、何度実行しても同じ JSX を返し、レンダー中にコンポーネント外の変数を勝手に書き換えない（副作用を起こさない）ことが鉄則です。
+          </li>
+        </ol>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>NG 例 vs OK 例：コンポーネントの定義場所と純粋性</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-jsx">// ❌ NG1：親コンポーネントの中で子コンポーネントを定義している
+function BadDashboard() {
+  function UserBadge() { // 再レンダーのたびに新しい関数が作られ、State が毎回リセットされる！
+    return &lt;span&gt;Member&lt;/span&gt;;
+  }
+  return &lt;div&gt;&lt;UserBadge /&gt;&lt;/div&gt;;
+}
+
+// ❌ NG2：レンダー中に外部変数を書き換える（不純なコンポーネント）
+let renderCount = 0;
+function ImpureBanner() {
+  renderCount = renderCount + 1; // StrictMode で2回呼ばれると数値が2ずつ飛ぶ！
+  return &lt;p&gt;表示回数: {renderCount}&lt;/p&gt;;
+}
+
+// ✅ OK：トップレベルで定義し、受け取った Props だけから JSX を計算する純粋なコンポーネント
+function UserBadge({ label }) {
+  return &lt;span className="badge"&gt;{label}&lt;/span&gt;;
+}
+
+export default function Dashboard() {
+  return (
+    &lt;main&gt;
+      &lt;UserBadge label="Pro Member" /&gt;
+    &lt;/main&gt;
+  );
+}</code></pre>
+        </div>
+
+        <!-- 5. Props の受け渡しと children -->
+        <h2 id="props-and-children">5. Props の受け渡し・<code>children</code>・単方向データフロー</h2>
+        <p>
+          親コンポーネントから子コンポーネントへデータを渡す仕組みが <strong>Props（プロップス）</strong> です。HTML の属性のように書くと、子コンポーネントの第1引数に「1つのオブジェクト」としてまとまって届きます。実務では引数位置で<strong>分割代入</strong>し、必要なら<strong>デフォルト値</strong>を添える書き方が一般的です。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>Props の分割代入・デフォルト値・children の活用</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-jsx">// 1. 分割代入 + デフォルト値 + children を受け取る再利用可能なラッパーコンポーネント
+function Panel({ title, tone = "default", children }) {
+  return (
+    &lt;section className={`panel panel--${tone}`}&gt;
+      &lt;header className="panel__header"&gt;
+        &lt;h3&gt;{title}&lt;/h3&gt;
+      &lt;/header&gt;
+      {/* 親が &lt;Panel&gt;...&lt;/Panel&gt; の間に挟んだ JSX がそのままここに入る */}
+      &lt;div className="panel__body"&gt;{children}&lt;/div&gt;
+    &lt;/section&gt;
+  );
+}
+
+// 2. 親コンポーネント側での呼び出し方
+export default function SettingsPage() {
+  return (
+    &lt;div&gt;
+      {/* tone を省略したのでデフォルト値 "default" が適用される */}
+      &lt;Panel title="アカウント情報"&gt;
+        &lt;p&gt;メールアドレス：user@example.com&lt;/p&gt;
+        &lt;button type="button"&gt;変更する&lt;/button&gt;
+      &lt;/Panel&gt;
+
+      &lt;Panel title="危険な操作" tone="danger"&gt;
+        &lt;p&gt;アカウントを削除すると元に戻せません。&lt;/p&gt;
+      &lt;/Panel&gt;
+    &lt;/div&gt;
+  );
+}</code></pre>
+        </div>
+
+        <h3><code>children</code> Props がなぜ強力なのか？</h3>
+        <p>
+          カード枠、モーダル、レイアウトの箱など「中身の構造が画面によって変わるコンポーネント」に対して、いちいち <code>bodyText</code> や <code>buttonLabel</code> のような細かい Props を増やし続けると再利用性が下がります。代わりに <strong><code>children</code></strong> を使えば、HTML タグのように任意の JSX・テキスト・別コンポーネントを自由に差し込める<strong>コンポジション（合成）</strong>が実現します。
+        </p>
+
+        <h3>スプレッド構文 <code>{...props}</code> の使いどころと注意点</h3>
+        <p>
+          カスタムボタンのように標準の <code>&lt;button&gt;</code> 属性（<code>disabled</code>, <code>type</code>, <code>aria-label</code> など）をそのまま転送したい場面では、残余引数とスプレッドを組み合わせた <code>function Button({ variant = "primary", children, ...rest })</code> が便利です。ただし、何でもかんでも <code>&lt;Child {...props} /&gt;</code> で丸投げすると「このコンポーネントがどの Props に依存しているのか」が読み取りにくくなるため、<strong>薄い UI ラッパー部品の属性転送に限定して使う</strong>のが現場の定石です。
+        </p>
+
+        <div class="callout callout-danger">
+          <div class="callout-title">絶対ルール：Props は「読み取り専用（Immutable）」＆ 単方向データフロー</div>
+          <p>
+            React のデータは常に<strong>「親 → 子」の一方向（One-way Data Flow）</strong>に流れます。子コンポーネントの中で <code>props.price = 0</code> や <code>items.push(...)</code> のように受け取った Props を直接書き換えてはいけません。値を変える必要があるときは、親が持つ State を更新するための関数（コールバック）を Props 経由で子に渡して呼び出してもらいます（第2〜4章で詳しく扱います）。
+          </p>
+        </div>
+
+        <!-- 6. 理解度チェッククイズ -->
+        <h2 id="quiz">6. 理解度チェッククイズ</h2>
+
+        <div class="quiz-box" data-explain="JSX の波括弧 {} の中には「値を返す式（Expression）」しか書けません。if 文や for 文は「文（Statement）」なので構文エラーになります。条件分岐には三項演算子や論理積 &amp;&amp;、あるいは return 前の変数代入を使います。">
+          <div class="quiz-q">Q1. JSX の <code>return (...)</code> の中で <code>{ ... }</code> にそのまま書くと<strong>構文エラーになる</strong>ものはどれ？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>{isAdmin ? "管理者" : "一般ユーザー"}</code></button>
+            <button class="quiz-opt" type="button" data-correct="true">B. <code>{if (isAdmin) { return "管理者"; }}</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>{formatDate(article.publishedAt)}</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">D. <code>{price * 1.1}</code></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="コンポーネント関数の内部で別コンポーネントを定義すると、親が再レンダーされるたびに新しい関数定義が作られます。React はそれを「まったく別のコンポーネント型」と判断して DOM ごと破棄・再作成するため、入力中の文字や内部 State がすべて失われます。">
+          <div class="quiz-q">Q2. 親コンポーネント関数の中で子コンポーネントを定義してはいけない最大の理由はどれ？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. JavaScript の仕様上、関数の中に関数を書くと必ず SyntaxError になるから</button>
+            <button class="quiz-opt" type="button" data-correct="false">B. 子コンポーネントに Props を渡せなくなるから</button>
+            <button class="quiz-opt" type="button" data-correct="true">C. 親が再レンダーされるたびに子コンポーネントが別物として再生成され、DOM や内部 State が毎回リセットされるから</button>
+            <button class="quiz-opt" type="button" data-correct="false">D. Vite がビルド時にネストされた関数を削除してしまうから</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="JSX では HTML の class は JS の予約語と衝突するため className、for は htmlFor を使います。また style は文字列ではなくキャメルケースのオブジェクトを二重波括弧 style={{ fontSize: '14px' }} で渡します。">
+          <div class="quiz-q">Q3. JSX でスタイルとラベルを正しく記述しているものはどれ？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>&lt;label for="email" class="field-label" style="color: red;"&gt;Email&lt;/label&gt;</code></button>
+            <button class="quiz-opt" type="button" data-correct="true">B. <code>&lt;label htmlFor="email" className="field-label" style={{ color: "red" }}&gt;Email&lt;/label&gt;</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>&lt;label htmlFor="email" className="field-label" style={color: "red"}&gt;Email&lt;/label&gt;</code></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <!-- 7. ハンズオン演習 -->
+        <h2 id="exercises">7. ハンズオン演習</h2>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習1：<code>children</code> と <code>variant</code> を持つ <code>Card</code> &amp; <code>Badge</code> コンポーネント設計</span>
+            <span class="pill pill-accent">コンポーネント設計</span>
+          </div>
+          <p>
+            次の要件を満たす <code>Badge</code> コンポーネントと <code>Card</code> コンポーネントを作成し、それらを組み合わせてプロフィールカードを描画する <code>App</code> コンポーネントを実装してください。
+          </p>
+          <ul>
+            <li><code>Badge</code>：<code>variant</code>（デフォルト <code>"neutral"</code>、他に <code>"success"</code> / <code>"warning"</code>）と <code>children</code> を受け取り、<code>&lt;span className={`badge badge--${variant}`}&gt;{children}&lt;/span&gt;</code> を返す。</li>
+            <li><code>Card</code>：<code>title</code>、任意の <code>badge</code>（JSX をそのまま受け取れる Props）、<code>children</code> を受け取り、ヘッダー部分に <code>title</code> と（指定があれば）<code>badge</code>、本文領域に <code>children</code> を表示する。</li>
+            <li><code>App</code>：<code>Card</code> の中に <code>Badge</code> と紹介文・スキル一覧を組み合わせて表示する。</li>
+          </ul>
+          <div class="code-block">
+            <div class="code-header">
+              <span>スターターコード（App.jsx）</span>
+              <button class="copy-btn" type="button">コピー</button>
+            </div>
+            <pre><code class="lang-jsx">// ここに Badge コンポーネントを定義
+
+// ここに Card コンポーネントを定義
+
+export default function App() {
+  return (
+    &lt;main className="page"&gt;
+      {/* Card と Badge を使ってプロフィールカードを描画 */}
+    &lt;/main&gt;
+  );
+}</code></pre>
+          </div>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s3c1-ex1-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを隠す">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s3c1-ex1-ans" data-label-show="模範解答＋解説を見る" data-label-hide="模範解答を隠す">模範解答＋解説を見る</button>
+          </div>
+          <div id="s3c1-ex1-hint" class="reveal-panel">
+            <code>badge</code> のような JSX 自体も、React ではただのオブジェクト値なので普通の Props として <code>badge={&lt;Badge variant="success"&gt;対応可能&lt;/Badge&gt;}</code> のように渡せます。<code>Card</code> 側では <code>{badge}</code> と書くだけで（<code>undefined</code> のときは何も表示されず）描画されます。
+          </div>
+          <div id="s3c1-ex1-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0 0 12px;">
+              <div class="code-header">
+                <span>模範解答（App.jsx）</span>
+                <button class="copy-btn" type="button">コピー</button>
+              </div>
+              <pre><code class="lang-jsx">function Badge({ variant = "neutral", children }) {
+  return (
+    &lt;span className={`badge badge--${variant}`}&gt;
+      {children}
+    &lt;/span&gt;
+  );
+}
+
+function Card({ title, badge, children }) {
+  return (
+    &lt;article className="card"&gt;
+      &lt;header className="card__header"&gt;
+        &lt;h2 className="card__title"&gt;{title}&lt;/h2&gt;
+        {badge}
+      &lt;/header&gt;
+      &lt;div className="card__body"&gt;{children}&lt;/div&gt;
+    &lt;/article&gt;
+  );
+}
+
+export default function App() {
+  return (
+    &lt;main className="page"&gt;
+      &lt;Card
+        title="佐藤 健太"
+        badge={&lt;Badge variant="success"&gt;稼働可能&lt;/Badge&gt;}
+      &gt;
+        &lt;p&gt;UI 設計とアクセシビリティが得意なフロントエンドエンジニアです。&lt;/p&gt;
+        &lt;div className="tag-row"&gt;
+          &lt;Badge&gt;React&lt;/Badge&gt;
+          &lt;Badge&gt;CSS Grid&lt;/Badge&gt;
+          &lt;Badge variant="warning"&gt;学習中: TypeScript&lt;/Badge&gt;
+        &lt;/div&gt;
+      &lt;/Card&gt;
+    &lt;/main&gt;
+  );
+}</code></pre>
+            </div>
+            <p style="margin:0; font-size:0.9rem;">
+              <strong>解説：</strong>JSX は通常の JavaScript 値として扱えるため、メインの中身は <code>children</code>、ヘッダー右上の装飾は <code>badge</code> Props のように「スロット」として受け取ると、<code>Card</code> に余計な条件分岐を増やさず高い柔軟性を保てます。
+            </p>
+          </div>
+        </div>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習2：<code>ArticleList</code>（親）＋<code>ArticleCard</code>（子）へのコンポーネント分割</span>
+            <span class="pill pill-accent">Props 分割</span>
+          </div>
+          <p>
+            次の記事データ配列を受け取って一覧表示する親コンポーネント <code>ArticleList</code> と、1件分の記事カードを描画する子コンポーネント <code>ArticleCard</code> に分割して実装してください。
+          </p>
+          <ul>
+            <li><code>ArticleCard</code> は <code>title</code>, <code>author</code>, <code>category</code>, <code>readMinutes</code>（デフォルト値 <code>5</code>）を分割代入で受け取る。</li>
+            <li><code>ArticleList</code> は <code>articles</code> 配列を Props で受け取り、見出しに総件数（例：<code>全 3 件の記事</code>）を表示したうえで、各要素を <code>ArticleCard</code> で描画する（配列展開では <code>key={article.id}</code> を付けること）。</li>
+            <li><code>ArticleCard</code> は純粋関数として保ち、<code>articles</code> を直接変更しない。</li>
+          </ul>
+          <div class="code-block">
+            <div class="code-header">
+              <span>スターターデータ（App.jsx）</span>
+              <button class="copy-btn" type="button">コピー</button>
+            </div>
+            <pre><code class="lang-jsx">const ARTICLES = [
+  { id: "a1", title: "宣言的 UI の考え方", author: "鈴木 花子", category: "React", readMinutes: 6 },
+  { id: "a2", title: "CSS Grid で作る管理画面", author: "高橋 誠", category: "CSS", readMinutes: 8 },
+  { id: "a3", title: "ES Modules 入門", author: "田中 美咲", category: "JavaScript" }
+];</code></pre>
+          </div>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s3c1-ex2-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを隠す">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s3c1-ex2-ans" data-label-show="模範解答＋解説を見る" data-label-hide="模範解答を隠す">模範解答＋解説を見る</button>
+          </div>
+          <div id="s3c1-ex2-hint" class="reveal-panel">
+            3件目のデータには <code>readMinutes</code> が省略されています。<code>function ArticleCard({ title, author, category, readMinutes = 5 })</code> とデフォルト値を設定しておけば、<code>undefined</code> のときだけ自動的に <code>5</code> が使われます。
+          </div>
+          <div id="s3c1-ex2-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0 0 12px;">
+              <div class="code-header">
+                <span>模範解答（App.jsx）</span>
+                <button class="copy-btn" type="button">コピー</button>
+              </div>
+              <pre><code class="lang-jsx">const ARTICLES = [
+  { id: "a1", title: "宣言的 UI の考え方", author: "鈴木 花子", category: "React", readMinutes: 6 },
+  { id: "a2", title: "CSS Grid で作る管理画面", author: "高橋 誠", category: "CSS", readMinutes: 8 },
+  { id: "a3", title: "ES Modules 入門", author: "田中 美咲", category: "JavaScript" }
+];
+
+function ArticleCard({ title, author, category, readMinutes = 5 }) {
+  return (
+    &lt;article className="article-card"&gt;
+      &lt;span className="article-category"&gt;{category}&lt;/span&gt;
+      &lt;h3&gt;{title}&lt;/h3&gt;
+      &lt;p className="article-meta"&gt;
+        著者：{author} ／ 読了目安：約 {readMinutes} 分
+      &lt;/p&gt;
+    &lt;/article&gt;
+  );
+}
+
+function ArticleList({ articles }) {
+  return (
+    &lt;section&gt;
+      &lt;h2&gt;技術記事一覧（全 {articles.length} 件）&lt;/h2&gt;
+      &lt;div className="article-grid"&gt;
+        {articles.map((article) =&gt; (
+          &lt;ArticleCard
+            key={article.id}
+            title={article.title}
+            author={article.author}
+            category={article.category}
+            readMinutes={article.readMinutes}
+          /&gt;
+        ))}
+      &lt;/div&gt;
+    &lt;/section&gt;
+  );
+}
+
+export default function App() {
+  return &lt;ArticleList articles={ARTICLES} /&gt;;
+}</code></pre>
+            </div>
+            <p style="margin:0; font-size:0.9rem;">
+              <strong>解説：</strong>一覧全体のレイアウトと件数表示を <code>ArticleList</code>、1枚分の表示責務を <code>ArticleCard</code> へ分離することで、単体での見た目確認や再利用がしやすくなります。<code>key</code> の詳しい仕組みは第3章で掘り下げます。
+            </p>
+          </div>
+        </div>
+
+        <!-- Chapter Footer -->
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第1章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="../stage2/ch07-practice-and-cheat.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第2段階 第7章：JavaScript 総合演習＆チートシート</span>
+          </a>
+          <a class="nav-next" href="./ch02-state-rendering.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第2章：State と再レンダリングの仕組み</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

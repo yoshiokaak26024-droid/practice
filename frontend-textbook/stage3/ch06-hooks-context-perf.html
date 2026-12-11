@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第6章：カスタムフック・Reducer・Context・最適化｜フロントエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage3" data-chapter-id="s3-ch06">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 3</span>
+        <span>フロントエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第3段階：React 基礎完全網羅</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-primary">第3段階</span>
+            <span class="pill">第6章 / 全7章</span>
+            <span class="pill">目安：50分</span>
+          </div>
+          <h1>第6章：カスタムフック・useReducer・useContext・パフォーマンス基礎</h1>
+          <p class="lead">
+            アプリの規模が大きくなると、「似た <code>useState</code> ＋ <code>useEffect</code> をあちこちで再利用したい」「複雑な状態遷移を整理したい」「テーマや認証情報をツリー全体へ配りたい」「重い画面の再レンダーを抑えたい」といった課題に直面します。本章では中級 React 設計へ橋渡しする4つの重要ツールと、それぞれの正しい使いどころを学びます。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li>状態付きロジックをカスタムフック（<code>use*</code>）に抽出し、「ロジックは共有するが State 自体は独立する」仕組みを説明できる</li>
+            <li>Hooks の2大鉄則と、React がフックを呼び出し順で管理している理由を説明できる</li>
+            <li>複雑な状態更新を <code>useReducer</code> の純粋関数 <code>reducer(state, action)</code> に集約できる</li>
+            <li><code>useContext</code>（および <code>useReducer</code> との組み合わせ）でツリー全体へ値を共有しつつ、再レンダー範囲の注意点を理解できる</li>
+            <li><code>React.memo</code>・<code>useMemo</code>・<code>useCallback</code> の役割と、「メモ化の前に構造を見直す」正しい最適化手順を説明できる</li>
+          </ul>
+        </div>
+
+        <!-- 1. カスタムフック -->
+        <h2 id="custom-hooks">1. カスタムフック（Custom Hooks）によるロジックの再利用</h2>
+        <p>
+          複数のコンポーネントで「入力値を 300ms 遅延させる（デバウンス）」「<code>localStorage</code> と自動同期する」「API 取得と loading/error 管理をする」といった<strong>状態（Hooks）を伴うロジック</strong>を再利用したいとき、名前を <strong><code>use</code> で始める関数</strong>に切り出したものが<strong>カスタムフック</strong>です。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>実務定番カスタムフック2選：useDebounce と useFetch</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-jsx">import { useEffect, useState } from "react";
+
+// 1. 値の確定を一定時間遅らせるカスタムフック（連続入力時の検索 API 節約に大活躍）
+export function useDebounce(value, delayMs = 300) {
+  const [debounced, setDebounced] = useState(value);
+
+  useEffect(() =&gt; {
+    const id = window.setTimeout(() =&gt; setDebounced(value), delayMs);
+    return () =&gt; window.clearTimeout(id);
+  }, [value, delayMs]);
+
+  return debounced;
+}
+
+// 2. AbortController 付きの汎用 GET フック
+export function useFetch(url) {
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(Boolean(url));
+  const [error, setError] = useState("");
+
+  useEffect(() =&gt; {
+    if (!url) return;
+    const controller = new AbortController();
+    setLoading(true);
+    setError("");
+
+    fetch(url, { signal: controller.signal })
+      .then((res) =&gt; {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .then((json) =&gt; {
+        setData(json);
+        setLoading(false);
+      })
+      .catch((err) =&gt; {
+        if (err.name === "AbortError") return;
+        setError(err.message);
+        setLoading(false);
+      });
+
+    return () =&gt; controller.abort();
+  }, [url]);
+
+  return { data, loading, error };
+}</code></pre>
+        </div>
+
+        <div class="callout callout-info">
+          <div class="callout-title">超重要：カスタムフックは「State そのもの」ではなく「ロジック」を共有する</div>
+          <p>
+            コンポーネント A とコンポーネント B が同じ <code>useDebounce</code> や <code>useLocalStorage</code> を呼んだとしても、<strong>それぞれの内部 <code>useState</code> は完全に独立して確保されます</strong>。A 側の状態を変えても B 側の状態には影響しません。コンポーネント間で同じ State 値そのものを共有したい場合は、リフトアップや <code>useContext</code> を使います。
+          </p>
+        </div>
+
+        <!-- 2. Hooks の2大鉄則 -->
+        <h2 id="rules-of-hooks">2. Hooks の2大鉄則 — なぜ <code>if</code> の中で呼んではいけないのか？</h2>
+        <p>
+          すべての組み込みフックとカスタムフックには、絶対に破ってはならない2つのルールがあります。
+        </p>
+        <ol>
+          <li><strong>トップレベルでのみ呼ぶ：</strong><code>if</code> 文・<code>for</code> ループ・ネストした関数・早期 <code>return</code> の後ろでフックを呼んではいけません。</li>
+          <li><strong>React 関数内でのみ呼ぶ：</strong>React の関数コンポーネント本体、または <code>use*</code> カスタムフックの中だけで呼びます（普通のユーティリティ関数やイベントハンドラ内では呼べません）。</li>
+        </ol>
+
+        <div class="diagram-box">
+          <svg viewBox="0 0 740 205" width="100%" style="max-width:720px; height:auto;" role="img" aria-label="ReactがHooksを呼び出しインデックス順で管理する仕組み">
+            <!-- Left: Render 1 -->
+            <rect x="14" y="16" width="328" height="172" rx="10" fill="var(--accent-soft)" stroke="var(--accent-border)" stroke-width="1.5"/>
+            <text x="178" y="42" text-anchor="middle" font-size="13" font-weight="700" fill="var(--accent)">Render #1（isAdmin = true）</text>
+            <rect x="34" y="56" width="288" height="32" rx="6" fill="var(--surface)" stroke="var(--border-strong)"/>
+            <text x="178" y="76" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="var(--text)">[0] useState("田中")  → name</text>
+            <rect x="34" y="96" width="288" height="32" rx="6" fill="var(--surface)" stroke="var(--warn)"/>
+            <text x="178" y="116" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="var(--warn)">[1] if(isAdmin) useState("Pro")</text>
+            <rect x="34" y="136" width="288" height="32" rx="6" fill="var(--surface)" stroke="var(--border-strong)"/>
+            <text x="178" y="156" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="var(--text)">[2] useState(0)       → count</text>
+
+            <text x="368" y="106" text-anchor="middle" font-size="20" font-weight="700" fill="var(--danger)">⇒</text>
+
+            <!-- Right: Render 2 -->
+            <rect x="394" y="16" width="332" height="172" rx="10" fill="var(--danger-soft)" stroke="var(--danger-border)" stroke-width="1.5"/>
+            <text x="560" y="42" text-anchor="middle" font-size="13" font-weight="700" fill="var(--danger)">Render #2（isAdmin = false でスキップ！）</text>
+            <rect x="414" y="56" width="292" height="32" rx="6" fill="var(--surface)" stroke="var(--border-strong)"/>
+            <text x="560" y="76" text-anchor="middle" font-size="11.5" font-family="Consolas, monospace" fill="var(--text)">[0] useState → "田中" (一致)</text>
+            <rect x="414" y="96" width="292" height="36" rx="6" fill="var(--surface)" stroke="var(--danger)" stroke-width="1.5"/>
+            <text x="560" y="113" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--danger)">[1] count がスロット[1] "Pro" を読んで崩壊！</text>
+            <text x="560" y="127" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">（呼び出し回数がズレて React がクラッシュ）</text>
+            <text x="560" y="160" text-anchor="middle" font-size="11.5" fill="var(--danger)">※ 毎回「同じ順番・同じ回数」呼ぶのが絶対条件</text>
+          </svg>
+          <div class="diagram-caption">図6-1：React は各コンポーネントの Hook 値を内部の配列（スロット 0, 1, 2...）に「呼び出し順」で紐づけている</div>
+        </div>
+
+        <!-- 3. useReducer -->
+        <h2 id="usereducer">3. <code>useReducer</code> — 複雑な状態遷移を純粋関数に集約する</h2>
+        <p>
+          1つのデータ（例：タスク一覧、ショッピングカート、複数ステップフォーム）に対して「追加」「編集」「削除」「一括クリア」「元に戻す（Undo）」など多くの更新パターンが増えてくると、コンポーネント内のあちこちに <code>setTasks</code> ロジックが散らばって見通しが悪くなります。
+        </p>
+        <p>
+          そこで使うのが <strong><code>useReducer(reducer, initialState)</code></strong> です。<strong>「現在の <code>state</code> と、何が起きたかを表す <code>action</code> オブジェクトを受け取り、次の新しい <code>state</code> を返す純粋関数（<code>reducer</code>）」</strong>にすべての更新ロジックを集約し、UI 側からは <code>dispatch({ type: "ADD", payload: ... })</code> と「何が起きたか」だけを宣言的に通知します。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>useReducer によるタスク管理ロジックの集約</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-jsx">import { useReducer } from "react";
+
+// コンポーネントの外に純粋関数として切り出せるため、単体テストも非常に書きやすい！
+function taskReducer(state, action) {
+  switch (action.type) {
+    case "ADDED":
+      return [
+        ...state,
+        { id: crypto.randomUUID(), title: action.title, done: false }
+      ];
+    case "TOGGLED":
+      return state.map((t) =&gt;
+        t.id === action.id ? { ...t, done: !t.done } : t
+      );
+    case "DELETED":
+      return state.filter((t) =&gt; t.id !== action.id);
+    case "CLEARED_COMPLETED":
+      return state.filter((t) =&gt; !t.done);
+    default:
+      throw new Error(`未知のアクション: ${action.type}`);
+  }
+}
+
+export default function TaskBoard() {
+  const [tasks, dispatch] = useReducer(taskReducer, []);
+
+  return (
+    &lt;div&gt;
+      &lt;button type="button" onClick={() =&gt; dispatch({ type: "ADDED", title: "復習する" })}&gt;
+        追加
+      &lt;/button&gt;
+      &lt;button type="button" onClick={() =&gt; dispatch({ type: "CLEARED_COMPLETED" })}&gt;
+        完了済みを一括削除
+      &lt;/button&gt;
+      &lt;ul&gt;
+        {tasks.map((t) =&gt; (
+          &lt;li key={t.id}&gt;
+            &lt;label&gt;
+              &lt;input
+                type="checkbox"
+                checked={t.done}
+                onChange={() =&gt; dispatch({ type: "TOGGLED", id: t.id })}
+              /&gt;
+              {t.title}
+            &lt;/label&gt;
+            &lt;button type="button" onClick={() =&gt; dispatch({ type: "DELETED", id: t.id })}&gt;削除&lt;/button&gt;
+          &lt;/li&gt;
+        ))}
+      &lt;/ul&gt;
+    &lt;/div&gt;
+  );
+}</code></pre>
+        </div>
+
+        <!-- 4. useContext -->
+        <h2 id="usecontext">4. <code>useContext</code> — ツリー全体への値共有と <code>useReducer</code> 連携</h2>
+        <p>
+          ダークテーマ設定、ログイン中ユーザー情報、通知トースト、アプリ全体の設定など「コンポーネントツリーの深い場所にある多数のコンポーネントから参照される値」を毎回 Props で渡し続けるのは大変です。<strong>Context</strong> を使えば、上位の <code>Provider</code> が提供した値を、中間のコンポーネントを飛び越えて任意の子孫から <code>useContext</code> で直接読み取れます。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>実務標準パターン：createContext + Provider + 専用カスタムフック（useTheme）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-jsx">import { createContext, useContext, useState } from "react";
+
+// 1. Context を作成（Provider 外での誤用を検出するため初期値は null）
+const ThemeContext = createContext(null);
+
+// 2. 値を提供する Provider コンポーネント
+export function ThemeProvider({ children }) {
+  const [theme, setTheme] = useState("light");
+  const toggleTheme = () =&gt; setTheme((prev) =&gt; (prev === "light" ? "dark" : "light"));
+
+  return (
+    &lt;ThemeContext.Provider value={{ theme, toggleTheme }}&gt;
+      {children}
+    &lt;/ThemeContext.Provider&gt;
+  );
+}
+
+// 3. 利用側を安全・簡潔にする専用カスタムフック
+export function useTheme() {
+  const ctx = useContext(ThemeContext);
+  if (!ctx) {
+    throw new Error("useTheme は ThemeProvider の内側で使ってください");
+  }
+  return ctx;
+}
+
+// 4. 深い子孫コンポーネントから直接利用！
+function ThemeToggleButton() {
+  const { theme, toggleTheme } = useTheme();
+  return (
+    &lt;button type="button" onClick={toggleTheme}&gt;
+      現在：{theme}（切替）
+    &lt;/button&gt;
+  );
+}</code></pre>
+        </div>
+
+        <div class="callout callout-warn">
+          <div class="callout-title">Context 設計の注意点：値が変わると「すべての購読コンポーネント」が再レンダーされる</div>
+          <p>
+            1つの巨大な Context に「テーマ」「ユーザー」「検索入力文字（1打鍵ごとに変化）」を全部詰め込むと、検索欄に1文字打つたびにテーマしか読んでいない全コンポーネントまで再レンダーされてしまいます。<strong>① 関心事ごとに Context を分ける</strong>、<strong>② <code>useReducer</code> と組み合わせるときは「状態用 Context（<code>StateContext</code>）」と「更新関数用 Context（<code>DispatchContext</code>）」を分ける</strong>（<code>dispatch</code> の参照は変化しないため、ボタンを押すだけの子が再レンダーされなくなる！）のが実践的なコツです。
+          </p>
+        </div>
+
+        <!-- 5. パフォーマンス最適化の正しい基礎 -->
+        <h2 id="performance-basics">5. パフォーマンス最適化の正しい基礎（memo / useMemo / useCallback）</h2>
+        <p>
+          React のデフォルト挙動では、<strong>親コンポーネントが再レンダリングされると、その子コンポーネントも Props が変わっていなくても一緒に再レンダリングされます</strong>。通常、React の再レンダーは非常に高速なのでほとんどの場合は問題になりませんが、数千件の表や重いグラフ計算など実際にカクつきが起きたときに備えて、3つのメモ化 API の役割を正確に理解しておきましょう。
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>API</th>
+                <th>キャッシュ（メモ化）する対象</th>
+                <th>主な使いどころ</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>React.memo(Component)</code></td>
+                <td>コンポーネントの描画結果</td>
+                <td>親が頻繁に再レンダーされるが、この重い子コンポーネントに渡す Props がほとんど変わらないとき（全 Props を浅く比較）。</td>
+              </tr>
+              <tr>
+                <td><code>useMemo(() =&gt; calc(), [deps])</code></td>
+                <td><strong>計算結果の「値」</strong>（配列・オブジェクト含む）</td>
+                <td>① 数千件のソートや集計など本当に重い計算をスキップする。<br>② <code>React.memo</code> された子や <code>useEffect</code> に渡すオブジェクト参照を安定させる。</td>
+              </tr>
+              <tr>
+                <td><code>useCallback((...) =&gt; {}, [deps])</code></td>
+                <td><strong>「関数そのもの」の参照</strong></td>
+                <td><code>React.memo</code> された子コンポーネントにイベントハンドラを渡すとき、親の再レンダーごとに新しい関数参照が作られて <code>memo</code> が破られるのを防ぐ。</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout callout-tip">
+          <div class="callout-title">モダン React の黄金律：メモ化の前に「まず計測」＆「構造改善」を優先する</div>
+          <p>
+            すべての関数や変数に闇雲に <code>useCallback</code> / <code>useMemo</code> を付けるのは逆効果です（コードが複雑化し、比較コストも増えます）。遅い画面に出会ったら、まず React DevTools の Profiler で原因箇所を計測し、<strong>① 頻繁に変わる State をその部分だけの小さな子コンポーネントへ押し下げる（State Colocation）</strong>、<strong>② 変わらない重い部分を <code>children</code> として親から差し込む</strong>、それでも必要な箇所にだけピンポイントで <code>memo</code> / <code>useMemo</code> / <code>useCallback</code> を導入しましょう。
+          </p>
+        </div>
+
+        <!-- 6. 理解度チェッククイズ -->
+        <h2 id="quiz">6. 理解度チェッククイズ</h2>
+
+        <div class="quiz-box" data-explain="React はフックを「呼び出された順番（インデックス）」で管理しています。if 文や早期 return の後ろにフックを置くとレンダーごとに呼び出し順や回数が変わり、State の対応付けが崩壊します。">
+          <div class="quiz-q">Q1. 次のコンポーネントコードが Hooks のルールに違反している理由はどれ？<br><code>function Panel({ open }) { if (!open) return null; const [tab, setTab] = useState("info"); ... }</code></div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>useState</code> に文字列を渡しているから</button>
+            <button class="quiz-opt" type="button" data-correct="true">B. 早期 <code>return</code> の後ろで <code>useState</code> を呼んでおり、<code>open</code> の値によってフックの呼び出し回数が変わってしまうから</button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>null</code> を返すコンポーネントでは <code>useState</code> が使えないから</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="親コンポーネントが再レンダーされるたびにインライン関数 onSelect={() => ...} は新しい参照になります。React.memo で子を包んでも、関数 Props の参照が変わるため毎回再レンダーされてしまいます。ここで useCallback を使って関数参照を安定させると、初めて React.memo が効果を発揮します。">
+          <div class="quiz-q">Q2. <code>React.memo</code> で包んだ重い子コンポーネント <code>&lt;HeavyList onSelect={handleSelect} /&gt;</code> の再レンダーを防ぐため、親側で <code>handleSelect</code> の参照を安定させたいときに使うフックはどれ？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>useEffect</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">B. <code>useReducer</code></button>
+            <button class="quiz-opt" type="button" data-correct="true">C. <code>useCallback</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">D. <code>useContext</code></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <!-- 7. ハンズオン演習 -->
+        <h2 id="exercises">7. ハンズオン演習</h2>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習1：<code>localStorage</code> と自動同期するカスタムフック <code>useLocalStorage</code></span>
+            <span class="pill pill-accent">カスタムフック</span>
+          </div>
+          <p>
+            <code>const [value, setValue] = useLocalStorage("memo-draft", "");</code> のように <code>useState</code> と同じ感覚で使えるカスタムフック <code>useLocalStorage(key, initialValue)</code> を実装してください。
+          </p>
+          <ul>
+            <li>初期値の読み込みには<strong>遅延初期化 <code>useState(() =&gt; ...)</code></strong> を使い、<code>localStorage.getItem(key)</code> が存在すれば <code>JSON.parse</code> した値を、なければ <code>initialValue</code> を返す（壊れた JSON でもクラッシュしないよう <code>try / catch</code> で保護すること）。</li>
+            <li><code>key</code> または <code>value</code> が変わるたびに <code>useEffect</code> で <code>localStorage.setItem(key, JSON.stringify(value))</code> を実行して永続化する。</li>
+            <li>戻り値は <code>[value, setValue]</code> の配列とする。</li>
+          </ul>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s3c6-ex1-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを隠す">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s3c6-ex1-ans" data-label-show="模範解答＋解説を見る" data-label-hide="模範解答を隠す">模範解答＋解説を見る</button>
+          </div>
+          <div id="s3c6-ex1-hint" class="reveal-panel">
+            保存側（<code>localStorage.setItem</code>）もプライベートブラウジングや容量上限で例外を投げることがあるため、<code>try / catch</code> で包むと本番品質になります。
+          </div>
+          <div id="s3c6-ex1-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0 0 12px;">
+              <div class="code-header">
+                <span>模範解答（useLocalStorage.js）</span>
+                <button class="copy-btn" type="button">コピー</button>
+              </div>
+              <pre><code class="lang-jsx">import { useEffect, useState } from "react";
+
+export function useLocalStorage(key, initialValue) {
+  const [value, setValue] = useState(() =&gt; {
+    try {
+      const raw = window.localStorage.getItem(key);
+      return raw !== null ? JSON.parse(raw) : initialValue;
+    } catch {
+      return initialValue;
+    }
+  });
+
+  useEffect(() =&gt; {
+    try {
+      window.localStorage.setItem(key, JSON.stringify(value));
+    } catch {
+      // 容量上限やストレージ制限時はアプリを落とさず無視
+    }
+  }, [key, value]);
+
+  return [value, setValue];
+}
+
+// === 利用例 ===
+// const [draft, setDraft] = useLocalStorage("article-draft", "");
+// const [tasks, setTasks] = useLocalStorage("study-tasks", []);</code></pre>
+            </div>
+            <p style="margin:0; font-size:0.9rem;">
+              <strong>解説：</strong>遅延初期化・例外保護・<code>useEffect</code> による外部ストレージ同期をすべて1つのカスタムフックに閉じ込めることで、利用側コンポーネントは永続化の細部を知らずに通常の State と全く同じ書き味で扱えます。
+            </p>
+          </div>
+        </div>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習2：<code>useReducer</code> × <code>useContext</code> で作る通知トースト管理システム</span>
+            <span class="pill pill-accent">Reducer + Context</span>
+          </div>
+          <p>
+            アプリのどの画面からでも <code>addToast("保存しました", "success")</code> のように通知を出せて、個別クリックで閉じられる <code>ToastProvider</code> と <code>useToast()</code> カスタムフックを実装してください。
+          </p>
+          <ul>
+            <li><code>toastReducer(state, action)</code> で <code>"ADD"</code>（末尾追加）と <code>"DISMISS"</code>（ID 指定削除）を処理する。</li>
+            <li><code>ToastProvider</code> 内で <code>useReducer</code> を持ち、<code>addToast(message, tone = "info")</code> と <code>dismissToast(id)</code> を Context 経由で提供する（さらに 3秒後に自動で <code>DISMISS</code> されるタイマーも仕込めると完璧！）。</li>
+            <li><code>ToastProvider</code> は右下にトースト一覧を描画しつつ、<code>{children}</code> を表示する。</li>
+          </ul>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s3c6-ex2-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを隠す">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s3c6-ex2-ans" data-label-show="模範解答＋解説を見る" data-label-hide="模範解答を隠す">模範解答＋解説を見る</button>
+          </div>
+          <div id="s3c6-ex2-hint" class="reveal-panel">
+            <code>addToast</code> の中で <code>const id = crypto.randomUUID();</code> を作り、<code>dispatch({ type: "ADD", toast: { id, message, tone } })</code> のあとに <code>window.setTimeout(() =&gt; dispatch({ type: "DISMISS", id }), 3000);</code> を呼ぶと自動消去まで簡潔に実現できます。
+          </div>
+          <div id="s3c6-ex2-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0 0 12px;">
+              <div class="code-header">
+                <span>模範解答（ToastContext.jsx）</span>
+                <button class="copy-btn" type="button">コピー</button>
+              </div>
+              <pre><code class="lang-jsx">import { createContext, useCallback, useContext, useMemo, useReducer } from "react";
+
+const ToastContext = createContext(null);
+
+function toastReducer(state, action) {
+  switch (action.type) {
+    case "ADD":
+      return [...state, action.toast];
+    case "DISMISS":
+      return state.filter((t) =&gt; t.id !== action.id);
+    default:
+      return state;
+  }
+}
+
+export function ToastProvider({ children }) {
+  const [toasts, dispatch] = useReducer(toastReducer, []);
+
+  const dismissToast = useCallback((id) =&gt; {
+    dispatch({ type: "DISMISS", id });
+  }, []);
+
+  const addToast = useCallback((message, tone = "info") =&gt; {
+    const id = crypto.randomUUID();
+    dispatch({ type: "ADD", toast: { id, message, tone } });
+    window.setTimeout(() =&gt; {
+      dispatch({ type: "DISMISS", id });
+    }, 3000);
+  }, []);
+
+  // Context には操作関数だけを渡すので、トーストが増えても子コンポーネントが不要に再レンダーされにくい！
+  const actions = useMemo(
+    () =&gt; ({ addToast, dismissToast }),
+    [addToast, dismissToast]
+  );
+
+  return (
+    &lt;ToastContext.Provider value={actions}&gt;
+      {children}
+      &lt;div className="toast-container" aria-live="polite"&gt;
+        {toasts.map((t) =&gt; (
+          &lt;div key={t.id} className={`toast toast--${t.tone}`}&gt;
+            &lt;span&gt;{t.message}&lt;/span&gt;
+            &lt;button type="button" onClick={() =&gt; dismissToast(t.id)}&gt;×&lt;/button&gt;
+          &lt;/div&gt;
+        ))}
+      &lt;/div&gt;
+    &lt;/ToastContext.Provider&gt;
+  );
+}
+
+export function useToast() {
+  const ctx = useContext(ToastContext);
+  if (!ctx) throw new Error("useToast は ToastProvider の内側で使ってください");
+  return ctx;
+}</code></pre>
+            </div>
+            <p style="margin:0; font-size:0.9rem;">
+              <strong>解説：</strong><code>toasts</code> 配列そのものは Provider 内の描画だけにとどめ、Context の <code>value</code> には安定した <code>actions</code> オブジェクト（<code>useMemo</code> + <code>useCallback</code>）だけを流しています。これにより、通知が出ても <code>useToast()</code> を呼ぶ他画面のボタンやフォームが無駄に再レンダーされない洗練された設計になります。
+            </p>
+          </div>
+        </div>
+
+        <!-- Chapter Footer -->
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第6章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch05-useeffect-fetching.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第5章：useEffect・データ取得・クリーンアップ</span>
+          </a>
+          <a class="nav-next" href="./ch07-practice-and-cheat.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第7章：React 総合演習＆チートシート</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

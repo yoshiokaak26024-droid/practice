@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第3章：条件分岐・リストと key・フォーム｜フロントエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage3" data-chapter-id="s3-ch03">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 3</span>
+        <span>フロントエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第3段階：React 基礎完全網羅</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-primary">第3段階</span>
+            <span class="pill">第3章 / 全7章</span>
+            <span class="pill">目安：45分</span>
+          </div>
+          <h1>第3章：条件分岐・リストと key・イベント・フォーム</h1>
+          <p class="lead">
+            実務の画面開発で毎日書くのが「条件による出し分け」「配列データのリスト描画」「クリックや入力フォームの処理」です。同時に、ここには <code>&amp;&amp;</code> の <code>0</code> 表示バグや <code>key={index}</code> による状態ズレ、イベントハンドラの即実行バグなど定番の落とし穴が密集しています。シミュレーターで仕組みを目で見て完全攻略しましょう。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li>条件付きレンダリングの3パターンを使い分け、<code>items.length &amp;&amp; ...</code> で <code>0</code> が表示される罠を回避できる</li>
+            <li><code>key</code> が React の差分比較（Reconciliation）で果たす役割と、<code>index</code> や <code>Math.random()</code> を <code>key</code> にしてはいけない理由を説明できる</li>
+            <li>イベントハンドラに関数参照とアロー関数を正しく渡し、<code>e.stopPropagation()</code> や <code>e.preventDefault()</code> を使いこなせる</li>
+            <li>制御コンポーネント（Controlled Components）を用いて、テキスト・セレクト・チェックボックスを含む送信フォームを設計できる</li>
+          </ul>
+        </div>
+
+        <!-- 1. 条件付きレンダリング -->
+        <h2 id="conditional-rendering">1. 条件付きレンダリングの3パターンと <code>0</code> 表示の罠</h2>
+        <p>
+          JSX の <code>{}</code> 内には <code>if</code> 文を書けないため、状況に応じて次の3パターンを使い分けます。なお、React は JSX の式が <code>false</code>・<code>null</code>・<code>undefined</code>・<code>true</code> に評価された場合は画面に何も出力しません。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>条件付きレンダリングの3パターン</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-jsx">function NotificationArea({ isLoading, items, hasUnread }) {
+  // パターン1：早期 return（ローディング中やエラー画面など、画面全体を切り替えるとき）
+  if (isLoading) {
+    return &lt;p&gt;読み込み中...&lt;/p&gt;;
+  }
+
+  return (
+    &lt;section&gt;
+      {/* パターン2：三項演算子（A または B の2択を出し分けるとき） */}
+      {items.length === 0 ? (
+        &lt;p&gt;表示する通知はありません。&lt;/p&gt;
+      ) : (
+        &lt;ul&gt;
+          {items.map((item) =&gt; &lt;li key={item.id}&gt;{item.text}&lt;/li&gt;)}
+        &lt;/ul&gt;
+      )}
+
+      {/* パターン3：論理積 &amp;&amp;（条件が true のときだけ表示したいとき） */}
+      {hasUnread &amp;&amp; &lt;span className="badge"&gt;未読あり&lt;/span&gt;}
+    &lt;/section&gt;
+  );
+}</code></pre>
+        </div>
+
+        <div class="callout callout-danger">
+          <div class="callout-title">超有名な罠：<code>{items.length &amp;&amp; &lt;List /&gt;}</code> で画面に「0」が出る！</div>
+          <p>
+            JavaScript の <code>&amp;&amp;</code> 演算子は、左辺が Falsy なら「左辺の値そのもの」を返します。配列が空のとき <code>items.length</code> は数値の <code>0</code> であり、React は <code>false</code> は無視しますが<strong>数値の <code>0</code> は画面にそのまま文字として描画してしまいます</strong>！
+          </p>
+          <p>
+            左辺は必ず真偽値（Boolean）になるよう <strong><code>{items.length &gt; 0 &amp;&amp; &lt;List /&gt;}</code></strong> と書く習慣をつけましょう。
+          </p>
+        </div>
+
+        <!-- 2. リストと key -->
+        <h2 id="lists-and-keys">2. <code>map()</code> によるリスト描画と <code>key</code> の本当の意味</h2>
+        <p>
+          React で配列をリスト表示するときは <code>Array.prototype.map()</code> を使い、配列の各要素に一意な <strong><code>key</code></strong> 属性を付与します。よく「警告を消すためにとりあえず <code>index</code> を入れよう」とやりがちですが、それは非常に危険なアンチパターンです。
+        </p>
+        <p>
+          <code>key</code> の正体は、<strong>「再レンダリングの前後で、配列の中のどの要素とどの要素が『同一人物』なのかを React に教えるマイナンバー」</strong>です。配列の先頭への追加・途中の削除・並び替えが起きると、配列の添字 <code>index</code> はすべての要素でズレてしまいます。その結果、React は「<code>key=0</code> のコンポーネントは同じ人だ」と勘違いし、古い要素が持っていた内部 State や <code>&lt;input&gt;</code> の入力内容・チェック状態を<strong>別のアイテムへ誤って引き継いでしまう</strong>のです。
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th><code>key</code> に渡す値</th>
+                <th>評価</th>
+                <th>理由</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="hl-match">
+                <td>データ固有の安定した ID（<code>item.id</code> 等）</td>
+                <td><span class="badge-good">推奨</span></td>
+                <td>追加・削除・並び替えが起きても要素の同一性が正確に保たれる。クライアント側で新規作成するなら作成時に <code>crypto.randomUUID()</code> 等で ID を振ってデータに保存する。</td>
+              </tr>
+              <tr class="hl-warn">
+                <td>配列の添字（<code>index</code>）</td>
+                <td><span class="badge-bad">原則 NG</span></td>
+                <td>並び順が変わったり要素が増減するリストで内部 State・入力値・フォーカスが別行にズレる（完全に静的で並び替え・削除が一切ない表示専用リストのみ許容）。</td>
+              </tr>
+              <tr class="hl-danger">
+                <td>レンダー中に生成する乱数（<code>key={Math.random()}</code>）</td>
+                <td><span class="badge-bad">絶対 NG</span></td>
+                <td>再レンダーのたびに <code>key</code> が変わり、React が毎回すべての DOM 要素を破棄して新規作成するため、パフォーマンス激減＋入力中のフォーカスが1文字ごとに外れる。</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- 3. Interactive Key Simulator -->
+        <h2 id="key-simulator">3. インタラクティブ体感：<code>key={index}</code> で入力値がズレる瞬間</h2>
+        <p>
+          百聞は一見に如かずです。下のシミュレーターでまず <strong><code>key={index}</code>（NG）</strong> モードを選び、<strong>「仕様書を読む」のメモ欄に好きな文字（例：「田中担当」）を入力してから「先頭に新タスクを追加」ボタン</strong>を押してみてください。その後 <strong><code>key={id}</code>（OK）</strong> モードに切り替えて同じ操作をすると、違いが一目でわかります！
+        </p>
+
+        <div class="sim-box" id="s3-ch03-sim">
+          <div class="sim-tabs">
+            <button class="sim-tab active" type="button" data-key-mode="index">❌ key={index} モード（NG）</button>
+            <button class="sim-tab" type="button" data-key-mode="id">✅ key={item.id} モード（推奨）</button>
+          </div>
+
+          <div class="demo-controls" style="align-items:center; justify-content:space-between;">
+            <p id="sim3-guide" style="margin:0; font-size:0.86rem; color:var(--text-muted); flex:1; min-width:220px;"></p>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button id="sim3-prepend-btn" class="btn btn-primary" type="button">＋ 先頭に新タスクを追加</button>
+              <button id="sim3-reset-btn" class="btn" type="button">初期状態に戻す</button>
+            </div>
+          </div>
+
+          <div id="sim3-list" class="demo-stage" style="display:flex; flex-direction:column; gap:10px; min-height:130px;"></div>
+          <div id="sim3-log" class="demo-log" aria-live="polite"></div>
+        </div>
+
+        <div class="callout callout-info">
+          <div class="callout-title">なぜ <code>key={index}</code> でメモ欄の文字が別タスクに憑依したのか？</div>
+          <p>
+            先頭に新タスクが追加されると、配列の0番目が「新タスク」に変わります。しかし <code>key={index}</code> の場合、React は「<code>key=0</code> の DOM ノードは前のレンダーにもあったから再利用しよう！」と判断し、テキスト見出しだけ新タスクに差し替えて <code>&lt;input&gt;</code> の DOM インスタンス自体はそのまま残してしまいます。だから前の0番目に入力したメモが、新しく0番目に来たタスクに憑依するのです。
+          </p>
+        </div>
+
+        <!-- 4. イベントハンドラの鉄則 -->
+        <h2 id="events">4. イベントハンドラの鉄則とよくあるバグ</h2>
+        <p>
+          React のイベント属性（<code>onClick</code>, <code>onChange</code>, <code>onSubmit</code> など）には<strong>「イベント発生時に呼び出してほしい関数そのもの」</strong>を渡します。関数をその場で実行した「戻り値」を渡してしまうのが初学者の定番バグです。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>イベントハンドラの正しい渡し方 vs 即実行バグ</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-jsx">function TaskRow({ task, onSelect, onDelete }) {
+  return (
+    &lt;li onClick={() =&gt; onSelect(task.id)} className="task-row"&gt;
+      &lt;span&gt;{task.title}&lt;/span&gt;
+
+      {/* ❌ NG：レンダーの瞬間に handleDelete(task.id) が即座に実行されてしまう！ */}
+      {/* &lt;button onClick={onDelete(task.id)}&gt;削除&lt;/button&gt; */}
+
+      {/* ✅ OK：クリック時に実行されるアロー関数で包む ＋ 親 &lt;li&gt; へのバブリングを止める */}
+      &lt;button
+        type="button"
+        onClick={(e) =&gt; {
+          e.stopPropagation(); // 親の onSelect が連動発火するのを防ぐ
+          onDelete(task.id);
+        }}
+      &gt;
+        削除
+      &lt;/button&gt;
+    &lt;/li&gt;
+  );
+}</code></pre>
+        </div>
+
+        <ul>
+          <li>引数不要の関数を渡すとき：<code>onClick={handleSave}</code>（<code>()</code> は付けない）</li>
+          <li>引数を渡したいとき：<code>onClick={() =&gt; handleDelete(task.id)}</code>（アロー関数で包む）</li>
+          <li>親要素にも <code>onClick</code> があるとき：子ボタン側で <code>e.stopPropagation()</code> を呼び、イベントの伝播（バブリング）を止める</li>
+        </ul>
+
+        <!-- 5. フォームと制御コンポーネント -->
+        <h2 id="controlled-forms">5. フォームと制御コンポーネント（Controlled Components）</h2>
+        <p>
+          HTML の <code>&lt;input&gt;</code> や <code>&lt;select&gt;</code> は本来ブラウザ自身が入力値を内部保持していますが、React では<strong>「入力欄の値を React の State が唯一の真実（Single Source of Truth）として管理する」</strong>パターンが基本です。これを<strong>制御コンポーネント（Controlled Component）</strong>と呼びます。
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>フォーム要素</th>
+                <th>State を流し込む属性</th>
+                <th>変更を受け取るプロパティ</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>&lt;input type="text"&gt;</code> / <code>email</code> / <code>number</code></td>
+                <td><code>value={state}</code></td>
+                <td><code>e.target.value</code>（常に文字列）</td>
+              </tr>
+              <tr>
+                <td><code>&lt;textarea&gt;</code></td>
+                <td><code>value={state}</code>（HTML のように子要素に書かない）</td>
+                <td><code>e.target.value</code></td>
+              </tr>
+              <tr>
+                <td><code>&lt;select&gt;</code></td>
+                <td><code>value={state}</code>（<code>&lt;option selected&gt;</code> は使わない）</td>
+                <td><code>e.target.value</code></td>
+              </tr>
+              <tr>
+                <td><code>&lt;input type="checkbox"&gt;</code></td>
+                <td><code>checked={boolState}</code></td>
+                <td><code>e.target.checked</code>（真偽値）</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          複数フィールドがあるフォームでは、各入力欄に <code>name</code> 属性を付け、1つのオブジェクト State と計算プロパティ名 <code>[name]: value</code> でまとめて管理するとスッキリします。また <code>&lt;form onSubmit={handleSubmit}&gt;</code> の先頭では必ず <strong><code>e.preventDefault()</code></strong> を呼び、ブラウザ既定のページリロードを止めましょう。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>複数フィールドを1つの State で管理する制御フォーム＋送信前バリデーション</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-jsx">import { useState } from "react";
+
+const INITIAL_FORM = {
+  title: "",
+  category: "study",
+  isUrgent: false
+};
+
+export default function MemoForm({ onAddMemo }) {
+  const [form, setForm] = useState(INITIAL_FORM);
+  const [error, setError] = useState("");
+
+  function handleChange(e) {
+    const { name, type, value, checked } = e.target;
+    setForm((prev) =&gt; ({
+      ...prev,
+      [name]: type === "checkbox" ? checked : value
+    }));
+  }
+
+  function handleSubmit(e) {
+    e.preventDefault(); // ページリロードを防止
+    const trimmed = form.title.trim();
+    if (trimmed.length &lt; 2) {
+      setError("タイトルは2文字以上で入力してください。");
+      return;
+    }
+
+    onAddMemo({
+      id: crypto.randomUUID(),
+      title: trimmed,
+      category: form.category,
+      isUrgent: form.isUrgent
+    });
+    setForm(INITIAL_FORM); // 送信後にフォームを初期化
+    setError("");
+  }
+
+  return (
+    &lt;form onSubmit={handleSubmit} noValidate&gt;
+      &lt;div&gt;
+        &lt;label htmlFor="memo-title"&gt;タイトル&lt;/label&gt;
+        &lt;input
+          id="memo-title"
+          name="title"
+          value={form.title}
+          onChange={handleChange}
+        /&gt;
+      &lt;/div&gt;
+
+      &lt;div&gt;
+        &lt;label htmlFor="memo-cat"&gt;カテゴリ&lt;/label&gt;
+        &lt;select id="memo-cat" name="category" value={form.category} onChange={handleChange}&gt;
+          &lt;option value="study"&gt;学習&lt;/option&gt;
+          &lt;option value="work"&gt;仕事&lt;/option&gt;
+          &lt;option value="idea"&gt;アイデア&lt;/option&gt;
+        &lt;/select&gt;
+      &lt;/div&gt;
+
+      &lt;label&gt;
+        &lt;input
+          type="checkbox"
+          name="isUrgent"
+          checked={form.isUrgent}
+          onChange={handleChange}
+        /&gt;
+        重要フラグを付ける
+      &lt;/label&gt;
+
+      {error &amp;&amp; &lt;p role="alert" style={{ color: "crimson" }}&gt;{error}&lt;/p&gt;}
+      &lt;button type="submit"&gt;追加する&lt;/button&gt;
+    &lt;/form&gt;
+  );
+}</code></pre>
+        </div>
+
+        <!-- 6. 理解度チェッククイズ -->
+        <h2 id="quiz">6. 理解度チェッククイズ</h2>
+
+        <div class="quiz-box" data-explain="notifications が空配列 [] のとき notifications.length は 0 になります。論理積 &amp;&amp; は左辺が 0 なら 0 をそのまま返し、React は数値 0 を画面に描画してしまいます。notifications.length &gt; 0 &amp;&amp; ... と真偽値にするのが正解です。">
+          <div class="quiz-q">Q1. <code>notifications</code> が空配列 <code>[]</code> のとき、<code>{notifications.length &amp;&amp; &lt;Badge count={notifications.length} /&gt;}</code> を描画すると画面には何が表示される？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. 何も表示されない</button>
+            <button class="quiz-opt" type="button" data-correct="true">B. 画面に「<code>0</code>」という文字が表示されてしまう</button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>Badge</code> コンポーネントが <code>count=0</code> で表示される</button>
+            <button class="quiz-opt" type="button" data-correct="false">D. ランタイムエラーが発生して画面が止まる</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="ボタンの onClick に handleRemove(item.id) と書くと、クリックを待たずにコンポーネントがレンダーされた瞬間に即実行されます。クリック時に実行させるには () =&gt; handleRemove(item.id) のように関数で包む必要があります。">
+          <div class="quiz-q">Q2. <code>&lt;button onClick={handleRemove(item.id)}&gt;削除&lt;/button&gt;</code> と書いた場合に起きる現象として正しいものはどれ？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. ボタンをクリックしたときだけ <code>handleRemove</code> が呼ばれる</button>
+            <button class="quiz-opt" type="button" data-correct="true">B. ボタンをクリックしていなくても、コンポーネントが描画された瞬間に <code>handleRemove(item.id)</code> が即座に実行される</button>
+            <button class="quiz-opt" type="button" data-correct="false">C. コンパイルエラーでビルドが通らなくなる</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <!-- 7. ハンズオン演習 -->
+        <h2 id="exercises">7. ハンズオン演習</h2>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習1：新規タスク追加フォーム（タイトル＋優先度＋バリデーション＋リセット）</span>
+            <span class="pill pill-accent">制御コンポーネント</span>
+          </div>
+          <p>
+            親コンポーネントから <code>onCreateTask</code> コールバックを受け取り、以下の仕様を満たす <code>TaskForm</code> コンポーネントを実装してください。
+          </p>
+          <ul>
+            <li>入力項目：タスク名（<code>&lt;input type="text"&gt;</code>）と優先度（<code>&lt;select&gt;</code>：<code>"low" | "medium" | "high"</code>、初期値 <code>"medium"</code>）。</li>
+            <li>送信時（<code>onSubmit</code>）にページリロードを防ぎ、タスク名が空白のみ（<code>trim() === ""</code>）ならエラーメッセージを表示して送信を中断する。</li>
+            <li>バリデーションを通過したら <code>onCreateTask({ id: crypto.randomUUID(), title: trimmed, priority, done: false })</code> を呼び、入力欄とエラーを初期状態にリセットする。</li>
+          </ul>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s3c3-ex1-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを隠す">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s3c3-ex1-ans" data-label-show="模範解答＋解説を見る" data-label-hide="模範解答を隠す">模範解答＋解説を見る</button>
+          </div>
+          <div id="s3c3-ex1-hint" class="reveal-panel">
+            <code>title</code> と <code>priority</code> をそれぞれ <code>useState</code> にするか1つのオブジェクト State にします。入力開始時にエラー表示を消したい場合は <code>onChange</code> 内で <code>if (error) setError("");</code> を入れておくと親切です。
+          </div>
+          <div id="s3c3-ex1-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0 0 12px;">
+              <div class="code-header">
+                <span>模範解答（TaskForm.jsx）</span>
+                <button class="copy-btn" type="button">コピー</button>
+              </div>
+              <pre><code class="lang-jsx">import { useState } from "react";
+
+export default function TaskForm({ onCreateTask }) {
+  const [title, setTitle] = useState("");
+  const [priority, setPriority] = useState("medium");
+  const [error, setError] = useState("");
+
+  function handleSubmit(e) {
+    e.preventDefault();
+    const trimmed = title.trim();
+    if (!trimmed) {
+      setError("タスク名を入力してください。");
+      return;
+    }
+
+    onCreateTask({
+      id: crypto.randomUUID(),
+      title: trimmed,
+      priority,
+      done: false
+    });
+    setTitle("");
+    setPriority("medium");
+    setError("");
+  }
+
+  return (
+    &lt;form onSubmit={handleSubmit}&gt;
+      &lt;div&gt;
+        &lt;label htmlFor="task-title"&gt;タスク名&lt;/label&gt;
+        &lt;input
+          id="task-title"
+          type="text"
+          value={title}
+          onChange={(e) =&gt; {
+            setTitle(e.target.value);
+            if (error) setError("");
+          }}
+          placeholder="例：第3章の演習を解く"
+        /&gt;
+      &lt;/div&gt;
+
+      &lt;div&gt;
+        &lt;label htmlFor="task-priority"&gt;優先度&lt;/label&gt;
+        &lt;select
+          id="task-priority"
+          value={priority}
+          onChange={(e) =&gt; setPriority(e.target.value)}
+        &gt;
+          &lt;option value="high"&gt;高&lt;/option&gt;
+          &lt;option value="medium"&gt;中&lt;/option&gt;
+          &lt;option value="low"&gt;低&lt;/option&gt;
+        &lt;/select&gt;
+      &lt;/div&gt;
+
+      {error &amp;&amp; &lt;p role="alert"&gt;{error}&lt;/p&gt;}
+      &lt;button type="submit"&gt;タスクを追加&lt;/button&gt;
+    &lt;/form&gt;
+  );
+}</code></pre>
+            </div>
+            <p style="margin:0; font-size:0.9rem;">
+              <strong>解説：</strong><code>&lt;button type="submit"&gt;</code> と <code>&lt;form onSubmit&gt;</code> を組み合わせることで、クリックだけでなく Enter キー送信にも対応したアクセシブルなフォームになります。
+            </p>
+          </div>
+        </div>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習2：検索＋カテゴリフィルタ＋空状態表示を備えた商品カタログ</span>
+            <span class="pill pill-accent">リスト＆条件分岐</span>
+          </div>
+          <p>
+            次の商品一覧データ <code>PRODUCTS</code> に対し、① キーワード部分一致検索（大文字小文字を無視）、② カテゴリ選択（<code>"all" | "book" | "gadget" | "stationery"</code>）、③ 絞り込み結果が0件のときの空状態メッセージ（<code>0</code> 表示バグを起こさないこと！）、④ 適切な <code>key</code> を備えた <code>ProductCatalog</code> コンポーネントを作成してください。
+          </p>
+          <div class="code-block">
+            <div class="code-header">
+              <span>スターターデータ</span>
+              <button class="copy-btn" type="button">コピー</button>
+            </div>
+            <pre><code class="lang-jsx">const PRODUCTS = [
+  { id: "p-101", name: "React 設計ハンドブック", category: "book", price: 3200 },
+  { id: "p-102", name: "エルゴノミクスマウス", category: "gadget", price: 6800 },
+  { id: "p-103", name: "方眼ノート A5", category: "stationery", price: 650 },
+  { id: "p-104", name: "CSS レイアウト事典", category: "book", price: 2900 }
+];</code></pre>
+          </div>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s3c3-ex2-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを隠す">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s3c3-ex2-ans" data-label-show="模範解答＋解説を見る" data-label-hide="模範解答を隠す">模範解答＋解説を見る</button>
+          </div>
+          <div id="s3c3-ex2-hint" class="reveal-panel">
+            State は <code>keyword</code> と <code>category</code> の2つだけを持ち、絞り込み後の配列 <code>filtered</code> はレンダー中に <code>PRODUCTS.filter(...)</code> で計算します。表示部分は <code>filtered.length === 0 ? &lt;p&gt;...&lt;/p&gt; : &lt;ul&gt;...&lt;/ul&gt;</code> と書くと安全です。
+          </div>
+          <div id="s3c3-ex2-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0 0 12px;">
+              <div class="code-header">
+                <span>模範解答（ProductCatalog.jsx）</span>
+                <button class="copy-btn" type="button">コピー</button>
+              </div>
+              <pre><code class="lang-jsx">import { useState } from "react";
+
+const PRODUCTS = [
+  { id: "p-101", name: "React 設計ハンドブック", category: "book", price: 3200 },
+  { id: "p-102", name: "エルゴノミクスマウス", category: "gadget", price: 6800 },
+  { id: "p-103", name: "方眼ノート A5", category: "stationery", price: 650 },
+  { id: "p-104", name: "CSS レイアウト事典", category: "book", price: 2900 }
+];
+
+export default function ProductCatalog() {
+  const [keyword, setKeyword] = useState("");
+  const [category, setCategory] = useState("all");
+
+  const normalized = keyword.trim().toLowerCase();
+  const filtered = PRODUCTS.filter((p) =&gt; {
+    const matchCategory = category === "all" || p.category === category;
+    const matchKeyword = p.name.toLowerCase().includes(normalized);
+    return matchCategory &amp;&amp; matchKeyword;
+  });
+
+  return (
+    &lt;section&gt;
+      &lt;h2&gt;商品カタログ&lt;/h2&gt;
+      &lt;div className="filters"&gt;
+        &lt;input
+          type="search"
+          value={keyword}
+          onChange={(e) =&gt; setKeyword(e.target.value)}
+          placeholder="商品名で検索..."
+        /&gt;
+        &lt;select value={category} onChange={(e) =&gt; setCategory(e.target.value)}&gt;
+          &lt;option value="all"&gt;すべて&lt;/option&gt;
+          &lt;option value="book"&gt;書籍&lt;/option&gt;
+          &lt;option value="gadget"&gt;ガジェット&lt;/option&gt;
+          &lt;option value="stationery"&gt;文具&lt;/option&gt;
+        &lt;/select&gt;
+      &lt;/div&gt;
+
+      &lt;p&gt;該当：{filtered.length} 件&lt;/p&gt;
+
+      {filtered.length === 0 ? (
+        &lt;p&gt;条件に一致する商品が見つかりませんでした。&lt;/p&gt;
+      ) : (
+        &lt;ul&gt;
+          {filtered.map((product) =&gt; (
+            &lt;li key={product.id}&gt;
+              &lt;strong&gt;{product.name}&lt;/strong&gt;（{product.category}）— ¥
+              {product.price.toLocaleString()}
+            &lt;/li&gt;
+          ))}
+        &lt;/ul&gt;
+      )}
+    &lt;/section&gt;
+  );
+}</code></pre>
+            </div>
+            <p style="margin:0; font-size:0.9rem;">
+              <strong>解説：</strong>フィルタ済み配列を State にせず毎回導出し、リスト要素には商品固有の <code>key={product.id}</code> を使っています。次の第4章では、このような「壊れない状態設計の原則」を体系的に掘り下げます。
+            </p>
+          </div>
+        </div>
+
+        <!-- Chapter Footer -->
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第3章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch02-state-rendering.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第2章：State と再レンダリングの仕組み</span>
+          </a>
+          <a class="nav-next" href="./ch04-state-design-composition-ref.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第4章：状態設計・リフトアップ・useRef</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+  <script>
+    (function () {
+      let keyMode = "index";
+      let nextSeq = 3;
+      let items = [
+        { id: "t-1", title: "仕様書を読む" },
+        { id: "t-2", title: "UIプロトタイプ作成" }
+      ];
+      // key -> DOM node map to faithfully simulate React's reconciliation by key
+      let domByKey = new Map();
+      const logs = [];
+
+      const tabs = document.querySelectorAll("#s3-ch03-sim [data-key-mode]");
+      const guideEl = document.getElementById("sim3-guide");
+      const listEl = document.getElementById("sim3-list");
+      const logEl = document.getElementById("sim3-log");
+      const prependBtn = document.getElementById("sim3-prepend-btn");
+      const resetBtn = document.getElementById("sim3-reset-btn");
+
+      function createRowNode(keyStr, title) {
+        const row = document.createElement("div");
+        row.style.cssText =
+          "display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:10px 12px; border-radius:6px; background:var(--surface); border:1px solid var(--border-strong);";
+
+        const badge = document.createElement("span");
+        badge.className = "pill pill-primary";
+        badge.dataset.role = "key-badge";
+        badge.textContent = 'key="' + keyStr + '"';
+
+        const label = document.createElement("strong");
+        label.dataset.role = "title";
+        label.style.minWidth = "155px";
+        label.textContent = title;
+
+        const input = document.createElement("input");
+        input.type = "text";
+        input.placeholder = "ここにメモを入力（例：田中担当）";
+        input.style.cssText =
+          "flex:1; min-width:180px; padding:6px 10px; border-radius:6px; border:1px solid var(--border-strong); background:var(--surface-alt); color:var(--text); font-size:0.86rem;";
+
+        row.appendChild(badge);
+        row.appendChild(label);
+        row.appendChild(input);
+        return row;
+      }
+
+      function reconcileRender(reason) {
+        const nextMap = new Map();
+        const orderedNodes = [];
+        const reused = [];
+        const created = [];
+
+        items.forEach((item, index) => {
+          const k = keyMode === "index" ? String(index) : item.id;
+          let node = domByKey.get(k);
+          if (node) {
+            // React reuses the DOM node & its uncontrolled input state, updating only props (title)
+            node.querySelector('[data-role="title"]').textContent = item.title;
+            node.querySelector('[data-role="key-badge"]').textContent = 'key="' + k + '"';
+            reused.push(k);
+          } else {
+            node = createRowNode(k, item.title);
+            created.push(k);
+          }
+          nextMap.set(k, node);
+          orderedNodes.push(node);
+        });
+
+        domByKey = nextMap;
+        // Re-order existing DOM nodes without recreating reused ones
+        listEl.replaceChildren(...orderedNodes);
+
+        if (reason) {
+          logs.push(
+            "[" + reason + " / mode=" + keyMode + "] 再利用された key: [" + (reused.join(", ") || "なし") + "] / 新規作成された key: [" + (created.join(", ") || "なし") + "]"
+          );
+          logEl.textContent = logs.join("\n");
+          logEl.scrollTop = logEl.scrollHeight;
+        }
+      }
+
+      function resetAll(announce) {
+        nextSeq = 3;
+        items = [
+          { id: "t-1", title: "仕様書を読む" },
+          { id: "t-2", title: "UIプロトタイプ作成" }
+        ];
+        domByKey = new Map();
+        logs.length = 0;
+
+        tabs.forEach((t) => t.classList.toggle("active", t.dataset.keyMode === keyMode));
+        if (keyMode === "index") {
+          guideEl.textContent =
+            "手順：「仕様書を読む」のメモ欄に文字を入力してから「先頭に新タスクを追加」を押すと、入力値が新タスクにズレます！";
+        } else {
+          guideEl.textContent =
+            "手順：「仕様書を読む」のメモ欄に文字を入力してから「先頭に新タスクを追加」を押すと、メモも一緒に下へ追従します！";
+        }
+
+        reconcileRender(announce || "初期描画");
+      }
+
+      tabs.forEach((tab) => {
+        tab.addEventListener("click", () => {
+          keyMode = tab.dataset.keyMode;
+          resetAll("モード切替");
+        });
+      });
+
+      prependBtn.addEventListener("click", () => {
+        const newItem = {
+          id: "t-" + nextSeq,
+          title: "緊急タスク #" + nextSeq
+        };
+        nextSeq += 1;
+        items = [newItem, ...items];
+        reconcileRender("先頭に追加: " + newItem.title);
+      });
+
+      resetBtn.addEventListener("click", () => resetAll("リセット"));
+
+      resetAll("初期描画");
+    })();
+  </script>
+</body>
+</html>

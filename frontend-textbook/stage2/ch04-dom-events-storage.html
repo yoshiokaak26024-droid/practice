@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第4章：DOM 操作・イベント伝播・Storage｜フロントエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage2" data-chapter-id="s2-ch04">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 2</span>
+        <span>フロントエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第2段階：JavaScript 基礎完全網羅</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-primary">第2段階</span>
+            <span class="pill">第4章 / 全7章</span>
+            <span class="pill">目安：45分</span>
+          </div>
+          <h1>第4章：DOM 操作・イベント伝播・ブラウザストレージ</h1>
+          <p class="lead">
+            JavaScript が HTML 画面を書き換え、ユーザーの操作に反応し、ブラウザにデータを保存する仕組みを学びます。特に <strong>XSS を防ぐ <code>textContent</code></strong>、<strong>イベントバブリングとイベント委譲</strong>、<strong><code>target</code> vs <code>currentTarget</code></strong> は React を理解するうえでも土台となる知識です。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li><code>querySelector</code> / <code>createElement</code> / <code>classList</code> / <code>dataset</code> で安全に DOM を操作できる</li>
+            <li><code>textContent</code> と <code>innerHTML</code> の違い、および XSS 脆弱性の仕組みを説明できる</li>
+            <li>イベント伝播の3フェーズ（Capturing → Target → Bubbling）と <code>e.target</code> / <code>e.currentTarget</code> の違いを説明できる</li>
+            <li>親要素1つにリスナーを貼る「イベント委譲」と <code>localStorage</code> の安全な JSON 永続化を実装できる</li>
+          </ul>
+        </div>
+
+        <!-- 1. DOM の基本と要素操作 -->
+        <h2 id="dom-basics">1. DOM ツリー・要素の取得・生成・更新</h2>
+        <p>
+          ブラウザは HTML テキストを解析して、要素の親子関係を表すメモリ上のツリー構造 <strong>DOM（Document Object Model）</strong> を構築します。JavaScript は <code>document</code> オブジェクトを通じてこのツリーを読み書きします。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>JS（取得・生成・classList・dataset・DocumentFragment）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-js">// 1. 取得：CSS セレクタで探す（見つからないと null / 空の NodeList）
+const listEl = document.querySelector("#article-list");
+const cards = document.querySelectorAll(".article-card");
+
+// NodeList は forEach は使えるが map/filter はない → 必要なら [...cards] で配列化
+const titles = [...cards].map((el) =&gt; el.textContent.trim());
+
+// 2. 生成・属性・classList・dataset（data-article-id → dataset.articleId）
+const li = document.createElement("li");
+li.classList.add("article-card", "is-new");
+li.classList.toggle("is-active", true);
+li.dataset.articleId = "105"; // HTML 上は data-article-id="105" になる
+li.textContent = "DOM 操作の基本ガイド";
+listEl.append(li); // 末尾に追加（先頭は prepend、削除は li.remove()）
+
+// 3. 大量要素をまとめて挿入するときは DocumentFragment でリフロー回数を1回に抑える
+const fragment = document.createDocumentFragment();
+["HTML", "CSS", "JS"].forEach((label) =&gt; {
+  const badge = document.createElement("span");
+  badge.className = "tag";
+  badge.textContent = label;
+  fragment.append(badge);
+});
+listEl.append(fragment);</code></pre>
+        </div>
+
+        <!-- 2. textContent vs innerHTML (XSS) -->
+        <h2 id="xss-security">2. <code>textContent</code> vs <code>innerHTML</code> と XSS の危険性</h2>
+        <p>
+          要素に文字を入れるプロパティには <code>textContent</code> と <code>innerHTML</code> があります。ユーザー入力や外部 API 由来の文字列を <code>innerHTML</code> にそのまま流し込むと、悪意ある HTML やスクリプトが実行されてしまう <strong>XSS（クロスサイトスクリプティング）</strong> の原因になります。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>JS（XSS が発生する NG 例 vs 安全な OK 例）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-js">const userInput = '&lt;img src="x" onerror="alert(\'XSS攻撃成功！\')"&gt;';
+const box = document.querySelector("#preview");
+
+// ❌ 危険！HTML として解釈され onerror の JavaScript が実行される
+box.innerHTML = `検索キーワード：${userInput}`;
+
+// ✅ 安全！ただのプレーンテキストとしてエスケープ表示され、タグは実行されない
+box.textContent = `検索キーワード：${userInput}`;</code></pre>
+        </div>
+
+        <div class="callout callout-danger">
+          <div class="callout-title">セキュリティ原則：ユーザー由来データには必ず <code>textContent</code> を使う</div>
+          <p>
+            構造を作りたい場合は <code>createElement()</code> でタグを組み立て、中身だけ <code>textContent</code> で流し込むのが鉄則です。<code>innerHTML</code> は信頼できる静的テンプレートを初期描画するとき以外、原則避けてください。
+          </p>
+        </div>
+
+        <!-- 3. イベント伝播と e.target vs e.currentTarget -->
+        <h2 id="event-propagation">3. イベント伝播（3フェーズ）と <code>e.target</code> vs <code>e.currentTarget</code></h2>
+        <p>
+          ボタンなどの子要素をクリックすると、イベントはその要素だけで終わらず DOM ツリーを往復します。この仕組みを<strong>イベント伝播（Event Propagation）</strong>と呼び、以下の3フェーズで進行します。
+        </p>
+
+        <div class="diagram-box">
+          <svg viewBox="0 0 760 225" width="100%" style="max-width:740px;" role="img" aria-label="DOMイベント伝播の3フェーズ図">
+            <!-- Outer: Grandparent -->
+            <rect x="20" y="16" width="720" height="194" rx="12" fill="var(--surface-alt)" stroke="var(--primary)" stroke-width="2"/>
+            <text x="38" y="40" font-size="12.5" font-weight="700" fill="var(--primary)">祖父要素（#grandparent）</text>
+
+            <!-- Middle: Parent -->
+            <rect x="90" y="54" width="580" height="138" rx="10" fill="var(--surface)" stroke="var(--accent)" stroke-width="2"/>
+            <text x="108" y="78" font-size="12.5" font-weight="700" fill="var(--accent)">親要素（#parent）</text>
+
+            <!-- Inner: Target Button -->
+            <rect x="220" y="96" width="320" height="74" rx="8" fill="var(--warn-soft)" stroke="var(--warn)" stroke-width="2"/>
+            <text x="380" y="126" text-anchor="middle" font-size="13" font-weight="700" fill="var(--text)">ボタン（#child-btn）← クリック先</text>
+            <text x="380" y="148" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--warn)">② Target フェーズ（e.target は常にここ）</text>
+
+            <!-- Left arrow: Capturing -->
+            <line x1="60" y1="54" x2="60" y2="176" stroke="var(--purple)" stroke-width="2.5"/>
+            <polygon points="60,184 54,172 66,172" fill="var(--purple)"/>
+            <text x="155" y="130" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--purple)">① Capturing</text>
+            <text x="155" y="148" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">外 → 内（capture: true）</text>
+
+            <!-- Right arrow: Bubbling -->
+            <line x1="700" y1="184" x2="700" y2="62" stroke="var(--danger)" stroke-width="2.5"/>
+            <polygon points="700,54 694,66 706,66" fill="var(--danger)"/>
+            <text x="605" y="130" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--danger)">③ Bubbling</text>
+            <text x="605" y="148" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">内 → 外（デフォルト）</text>
+          </svg>
+          <div class="diagram-caption">図4-1：イベントは「Capturing（外→内）→ Target → Bubbling（内→外）」の順に伝播する</div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>プロパティ / メソッド</th>
+                <th>役割と違い</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>e.target</code></td>
+                <td><strong>実際にクリックされた最も内側の要素</strong>（例：ボタン内の <code>&lt;span&gt;</code> アイコン）</td>
+              </tr>
+              <tr>
+                <td><code>e.currentTarget</code></td>
+                <td><strong><code>addEventListener</code> を登録した要素自身</strong>（リスナーの実行対象）</td>
+              </tr>
+              <tr>
+                <td><code>e.preventDefault()</code></td>
+                <td>ブラウザ既定動作を止める（<code>&lt;form&gt;</code> 送信によるリロード防止、<code>&lt;a&gt;</code> のページ遷移防止）</td>
+              </tr>
+              <tr>
+                <td><code>e.stopPropagation()</code></td>
+                <td>イベントが親（または子）へそれ以上伝播するのを止める（モーダル背景クリック閉じの制御など）</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- 4. インタラクティブ実験室 -->
+        <h2 id="event-simulator">4. インタラクティブ実験室：バブリング ＆ <code>target</code> / <code>currentTarget</code></h2>
+        <p>
+          下の入れ子ボックス（祖父 → 親 → ボタン）の好きな場所をクリックしてみてください。右下のログにイベントが通過した順序と <code>e.target</code>・<code>e.currentTarget</code> の違いがリアルタイム出力されます。<code>stopPropagation()</code> や Capturing 観測のスイッチも切り替えて試しましょう。
+        </p>
+
+        <div class="sim-box" id="event-sim">
+          <div class="demo-controls">
+            <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.88rem; font-weight:600; cursor:pointer;">
+              <input type="checkbox" id="ev-opt-capture"> Capturing フェーズも記録する
+            </label>
+            <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.88rem; font-weight:600; cursor:pointer;">
+              <input type="checkbox" id="ev-opt-stop"> 親要素で <code>stopPropagation()</code> する
+            </label>
+            <button class="btn" type="button" id="ev-clear-btn" style="margin-left:auto;">ログをクリア</button>
+          </div>
+
+          <div id="ev-grand" data-label="祖父 (#grand)" style="padding:18px; border-radius:10px; background:var(--primary-soft); border:2px solid var(--primary); cursor:pointer;">
+            <div style="font-weight:700; color:var(--primary); margin-bottom:10px;">祖父ボックス（#grand）</div>
+            <div id="ev-parent" data-label="親 (#parent)" style="padding:18px; border-radius:8px; background:var(--accent-soft); border:2px solid var(--accent); cursor:pointer;">
+              <div style="font-weight:700; color:var(--accent); margin-bottom:10px;">親ボックス（#parent）</div>
+              <button id="ev-child" data-label="ボタン (#child)" type="button" class="btn btn-primary">
+                <span data-label="アイコン (&lt;span&gt;)">★</span> 子ボタン（#child）をクリック
+              </button>
+            </div>
+          </div>
+
+          <div class="demo-log" id="ev-log">上の「祖父」「親」「子ボタン（または ★ 部分）」をクリックすると伝播ログが表示されます。</div>
+        </div>
+
+        <!-- 5. イベント委譲 -->
+        <h2 id="event-delegation">5. 実務必須パターン：イベント委譲（Event Delegation）</h2>
+        <p>
+          リストの項目が100件あったり、ユーザーの操作で後から動的に <code>&lt;li&gt;</code> が追加されたりするとき、1件ずつ <code>addEventListener</code> を貼るのは非効率で、後から追加された要素には反応しません。
+        </p>
+        <p>
+          そこでバブリングを利用し、<strong>親の <code>&lt;ul&gt;</code> に1つだけリスナーを貼って <code>e.target.closest("button")</code> でどのボタンが押されたか判定する</strong>のが<strong>イベント委譲（Event Delegation）</strong>です。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>JS（イベント委譲 + closest() で動的要素にも完全対応）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-js">const taskList = document.querySelector("#task-list");
+
+// 親 ul に1つだけリスナーを登録！後から追加された li のボタンでも確実に動く
+taskList.addEventListener("click", (e) =&gt; {
+  // ボタン内のアイコン(&lt;span&gt;)が押されても closest() が直近の削除ボタンを拾ってくれる
+  const deleteBtn = e.target.closest("[data-action='delete']");
+  if (!deleteBtn || !taskList.contains(deleteBtn)) return;
+
+  const item = deleteBtn.closest("li");
+  const taskId = item?.dataset.taskId;
+  console.log(`タスク ID:${taskId} を削除`);
+  item?.remove();
+});</code></pre>
+        </div>
+
+        <!-- 6. Web Storage -->
+        <h2 id="web-storage">6. Web Storage（<code>localStorage</code> / <code>sessionStorage</code>）</h2>
+        <p>
+          ブラウザ側にクライアント状態を永続化するには Web Storage を使います。どちらも<strong>キーと値は文字列（<code>string</code>）のみ保存可能</strong>なので、配列やオブジェクトは <code>JSON.stringify()</code> / <code>JSON.parse()</code> を通してやり取りします。
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>種類</th>
+                <th>寿命・スコープ</th>
+                <th>典型的な用途</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>localStorage</code></td>
+                <td>タブやブラウザを閉じても消えない（同一オリジン内で共有）</td>
+                <td>テーマ設定、学習進捗、下書きメモ</td>
+              </tr>
+              <tr>
+                <td><code>sessionStorage</code></td>
+                <td>タブを閉じると消える（タブごとに独立）</td>
+                <td>入力ウィザードの途中状態、一時的なスクロール位置</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout callout-warn">
+          <div class="callout-title"><code>localStorage</code> 実装時の3つの注意点</div>
+          <p>
+            ① <strong>破損 JSON でクラッシュさせない</strong>：<code>JSON.parse()</code> は必ず <code>try / catch</code> で囲み、失敗時は初期値へフォールバックする。<br>
+            ② <strong>機密情報を置かない</strong>：同一オリジン上の JS（XSS 含む）から誰でも読めるため、パスワードや重要な認証トークンの保存は避ける。<br>
+            ③ <strong>容量上限（約5MB）</strong>：超過やプライベートブラウズ制限で <code>setItem</code> が例外を投げることがあるため書き込みも <code>try / catch</code> が安全。
+          </p>
+        </div>
+
+        <!-- 7. クイズ＆演習 -->
+        <h2 id="practice">7. 理解度チェック＆ハンズオン演習</h2>
+
+        <div class="quiz-box" data-explain="ボタンの中にある <span> アイコンをクリックした場合、実際にクリックされた要素 e.target は <span>、リスナーが貼られている e.currentTarget は <button>（または親要素）になります。ボタン自体を取得したいときは e.target.closest('button') が確実です。">
+          <div class="quiz-q">Q1. <code>&lt;button id="save"&gt;&lt;span&gt;保存&lt;/span&gt;&lt;/button&gt;</code> の <code>button</code> にクリックリスナーを貼り、ユーザーが「保存」テキスト（<code>&lt;span&gt;</code> 部分）をクリックしたとき、<code>e.target</code> と <code>e.currentTarget</code> はそれぞれ何になる？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. 両方とも <code>&lt;button&gt;</code></button>
+            <button class="quiz-opt" type="button" data-correct="true">B. <code>e.target</code> が <code>&lt;span&gt;</code>、<code>e.currentTarget</code> が <code>&lt;button&gt;</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>e.target</code> が <code>&lt;button&gt;</code>、<code>e.currentTarget</code> が <code>&lt;span&gt;</code></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="localStorage は文字列しか保存できないため、オブジェクトや配列をそのまま渡すと '[object Object]' に変換されてデータが壊れます。必ず JSON.stringify() で文字列化して保存し、読み込み時に JSON.parse() で戻します。">
+          <div class="quiz-q">Q2. <code>localStorage.setItem("cart", [{ id: 1 }])</code> と書いた場合、<code>localStorage.getItem("cart")</code> で取得されるものはどれ？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. 配列 <code>[{ id: 1 }]</code> そのもの</button>
+            <button class="quiz-opt" type="button" data-correct="false">B. JSON 文字列 <code>'[{"id":1}]'</code></button>
+            <button class="quiz-opt" type="button" data-correct="true">C. 文字列 <code>"[object Object]"</code>（暗黙に <code>toString()</code> されデータが壊れる）</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <!-- Exercise 1 -->
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習1：イベント委譲で動く「追加・削除できるチェックリスト」を書こう</span>
+            <span class="pill pill-accent">ブラウザ実行</span>
+          </div>
+          <p>
+            以下の HTML に対し、フォーム送信で安全に項目（<code>textContent</code> 使用）を追加し、親の <code>&lt;ul id="list"&gt;</code> に<strong>リスナーを1つだけ登録</strong>して「削除ボタン押下で該当 <code>&lt;li&gt;</code> を削除」「チェックテキスト押下で取り消し線トグル」する JavaScript を書いてください。
+          </p>
+          <div class="code-block">
+            <div class="code-header">
+              <span>HTML テンプレート</span>
+              <button class="copy-btn" type="button">コピー</button>
+            </div>
+            <pre><code class="lang-html">&lt;form id="todo-form"&gt;
+  &lt;input id="todo-input" type="text" placeholder="やることを入力" required&gt;
+  &lt;button type="submit"&gt;追加&lt;/button&gt;
+&lt;/form&gt;
+&lt;ul id="list"&gt;&lt;/ul&gt;</code></pre>
+          </div>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s2c4-ex1-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを隠す">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s2c4-ex1-ans" data-label-show="模範解答＋解説を見る" data-label-hide="解答を閉じる">模範解答＋解説を見る</button>
+          </div>
+          <div id="s2c4-ex1-hint" class="reveal-panel">
+            <code>form.addEventListener("submit", (e) =&gt; { e.preventDefault(); ... })</code> でページリロードを止め、<code>createElement</code> + <code>textContent</code> で <code>li</code>・<code>span</code>・削除 <code>button[data-role="delete"]</code> を組み立てます。<code>list</code> のクリックハンドラで <code>e.target.closest("[data-role='delete']")</code> を判定します。
+          </div>
+          <div id="s2c4-ex1-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0 0 10px;">
+              <div class="code-header"><span>模範解答（XSS 安全＆イベント委譲）</span><button class="copy-btn" type="button">コピー</button></div>
+              <pre><code class="lang-js">const form = document.querySelector("#todo-form");
+const input = document.querySelector("#todo-input");
+const list = document.querySelector("#list");
+
+form.addEventListener("submit", (e) =&gt; {
+  e.preventDefault();
+  const title = input.value.trim();
+  if (!title) return;
+
+  const li = document.createElement("li");
+  const span = document.createElement("span");
+  span.dataset.role = "toggle";
+  span.textContent = title; // XSS 対策のため必ず textContent
+
+  const delBtn = document.createElement("button");
+  delBtn.type = "button";
+  delBtn.dataset.role = "delete";
+  delBtn.textContent = "削除";
+
+  li.append(span, " ", delBtn);
+  list.append(li);
+  input.value = "";
+  input.focus();
+});
+
+list.addEventListener("click", (e) =&gt; {
+  const delBtn = e.target.closest("[data-role='delete']");
+  if (delBtn) {
+    delBtn.closest("li")?.remove();
+    return;
+  }
+  const toggleSpan = e.target.closest("[data-role='toggle']");
+  if (toggleSpan) {
+    toggleSpan.style.textDecoration =
+      toggleSpan.style.textDecoration === "line-through" ? "none" : "line-through";
+  }
+});</code></pre>
+            </div>
+            <p style="font-size:0.9rem; margin:0;">
+              <strong>解説：</strong>項目が何百件増えてもイベントリスナーは <code>form</code> と <code>list</code> の計2個だけなのでメモリ効率が良く、<code>textContent</code> のみを使っているため <code>&lt;script&gt;</code> タグを入力されても安全に表示されます。
+            </p>
+          </div>
+        </div>
+
+        <!-- Exercise 2 -->
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習2：壊れたデータでも落ちない <code>localStorage</code> ヘルパーを実装しよう</span>
+            <span class="pill pill-accent">DevTools 実行</span>
+          </div>
+          <p>
+            <code>localStorage</code> へ安全に JSON を保存・読み込みできる2つのヘルパー関数 <code>saveJson(key, value)</code> と <code>loadJson(key, fallback)</code> を実装してください。キー未登録時や JSON 構文エラー時は必ず <code>fallback</code> を返すこと。
+          </p>
+          <div class="code-block">
+            <div class="code-header">
+              <span>動作確認コード</span>
+              <button class="copy-btn" type="button">コピー</button>
+            </div>
+            <pre><code class="lang-js">saveJson("demo_prefs", { theme: "dark", fontSize: 16 });
+console.log(loadJson("demo_prefs", {}));          // { theme: "dark", fontSize: 16 }
+
+localStorage.setItem("demo_broken", "{broken");
+console.log(loadJson("demo_broken", ["default"])); // ["default"]（例外で落ちない！）</code></pre>
+          </div>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s2c4-ex2-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを隠す">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s2c4-ex2-ans" data-label-show="模範解答＋解説を見る" data-label-hide="解答を閉じる">模範解答＋解説を見る</button>
+          </div>
+          <div id="s2c4-ex2-hint" class="reveal-panel">
+            <code>loadJson</code> では <code>raw === null</code> の場合に <code>fallback</code> を返し、<code>JSON.parse(raw)</code> を <code>try / catch</code> で囲みます。<code>saveJson</code> も <code>try / catch</code> で囲んで成功可否の <code>boolean</code> を返すと便利です。
+          </div>
+          <div id="s2c4-ex2-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0 0 10px;">
+              <div class="code-header"><span>模範解答</span><button class="copy-btn" type="button">コピー</button></div>
+              <pre><code class="lang-js">function saveJson(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch (err) {
+    console.error("Storage 保存に失敗:", err);
+    return false;
+  }
+}
+
+function loadJson(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw === null ? fallback : JSON.parse(raw);
+  } catch (err) {
+    console.warn("Storage 読み込みに失敗したため初期値を使用:", err);
+    return fallback;
+  }
+}</code></pre>
+            </div>
+            <p style="font-size:0.9rem; margin:0;">
+              <strong>解説：</strong>実務ではユーザーが DevTools でストレージを書き換えたり、旧バージョンの不正な形式が残っていたりするケースがよくあります。こうした防御的ラッパーを用意しておくと画面全体が真っ白になる事故を防げます。
+            </p>
+          </div>
+        </div>
+
+        <!-- Chapter Footer -->
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第4章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch03-arrays-objects-immutability.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第3章：配列・オブジェクトとイミュータブル処理</span>
+          </a>
+          <a class="nav-next" href="./ch05-async-eventloop-fetch.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第5章：非同期・イベントループ・fetch</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+  <script>
+    (function () {
+      const grand = document.getElementById("ev-grand");
+      const parent = document.getElementById("ev-parent");
+      const child = document.getElementById("ev-child");
+      const logEl = document.getElementById("ev-log");
+      const optCapture = document.getElementById("ev-opt-capture");
+      const optStop = document.getElementById("ev-opt-stop");
+      const clearBtn = document.getElementById("ev-clear-btn");
+
+      let seq = 0;
+      const lines = [];
+
+      function getLabel(el) {
+        return el?.dataset?.label || el?.tagName?.toLowerCase() || "unknown";
+      }
+
+      function appendLog(phase, e) {
+        seq += 1;
+        const targetLabel = getLabel(e.target);
+        const currentLabel = getLabel(e.currentTarget);
+        lines.push(`${String(seq).padStart(2, "0")}. [${phase}] currentTarget=${currentLabel} | target=${targetLabel}`);
+        logEl.textContent = lines.join("\n");
+        logEl.scrollTop = logEl.scrollHeight;
+      }
+
+      [grand, parent, child].forEach((el) => {
+        el.addEventListener("click", (e) => {
+          if (!optCapture.checked) return;
+          const phase = e.eventPhase === 2 ? "Target" : "Capturing ↓";
+          appendLog(phase, e);
+        }, true);
+
+        el.addEventListener("click", (e) => {
+          const phase = e.eventPhase === 2 ? "Target" : "Bubbling ↑";
+          appendLog(phase, e);
+          if (el === parent && optStop.checked) {
+            e.stopPropagation();
+            lines.push("    ⛔ 親ボックスで e.stopPropagation() 実行！祖父へのバブリング停止");
+            logEl.textContent = lines.join("\n");
+          }
+        }, false);
+      });
+
+      clearBtn.addEventListener("click", () => {
+        seq = 0;
+        lines.length = 0;
+        logEl.textContent = "ログをクリアしました。上のボックスをクリックしてください。";
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>フロントエンド開発 学習テキスト｜HTML/CSS・JavaScript・React 基礎完全版</title>
+  <link rel="stylesheet" href="./assets/style.css">
+</head>
+<body data-page="portal">
+  <header class="topbar">
+    <div class="topbar-left">
+      <a class="brand" href="./index.html">
+        <span class="brand-badge">ALL 3 STAGES</span>
+        <span>フロントエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <main class="main no-sidebar">
+    <div class="container-wide">
+      <section class="hero">
+        <div class="chapter-meta">
+          <span class="pill pill-primary">全3段階・計19章 収録</span>
+          <span class="pill pill-accent">HTML/CSS 難所 → JavaScript → React</span>
+        </div>
+        <h1>フロントエンド開発 実践テキスト（基礎完全版）</h1>
+        <p class="lead">
+          HTML / CSS のつまずきやすい難所（ボックスモデル・詳細度・Flexbox・CSS Grid・Stacking Context）を厳選攻略し、その上にモダン JavaScript の本質と React の宣言的 UI・Hooks・状態設計を体系的に積み上げる復習＆実践教材です。
+        </p>
+        <div style="margin-top:18px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+            <strong id="overall-progress-label">全体進捗：0 / 19 章完了（0%）</strong>
+          </div>
+          <div class="progress-track">
+            <div id="overall-progress-fill" class="progress-fill"></div>
+          </div>
+        </div>
+      </section>
+
+      <div class="callout callout-tip">
+        <div class="callout-title">復習＆手を動かして定着させるための設計</div>
+        <p>
+          すべての章に<strong>「インタラクティブ図解／シミュレーター」「理解度チェッククイズ」「ハンズオン演習課題（ヒント・解答例つき）」</strong>を収録しています。さらに各段階の最終章では、バグ修正レビューやミニアプリ制作を含む<strong>総合演習＆チートシート</strong>で総仕上げできる構成です。
+        </p>
+      </div>
+
+      <!-- 段階切替タブ -->
+      <h2 id="curriculum">段階別カリキュラム（タブで切替）</h2>
+      <div class="sim-tabs">
+        <button class="sim-tab active" type="button" data-portal-tab="stage1">第1段階：HTML / CSS 難所攻略（5章）</button>
+        <button class="sim-tab" type="button" data-portal-tab="stage2">第2段階：JavaScript 基礎完全網羅（7章）</button>
+        <button class="sim-tab" type="button" data-portal-tab="stage3">第3段階：React 基礎完全網羅（7章）</button>
+      </div>
+
+      <!-- STAGE 1 -->
+      <section data-portal-panel="stage1">
+        <div class="card" style="margin-bottom:18px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <div>
+              <span class="pill pill-primary" style="margin-right:8px;">難所厳選</span>
+              <strong id="stage1-progress-label">第1段階 進捗：0 / 5 章完了（0%）</strong>
+            </div>
+            <a class="btn btn-primary" href="./stage1/ch01-boxmodel-specificity.html">第1段階を始める →</a>
+          </div>
+          <div class="progress-track"><div id="stage1-progress-fill" class="progress-fill"></div></div>
+        </div>
+        <div class="grid-2">
+          <a class="card card-link" href="./stage1/ch01-boxmodel-specificity.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第1章</span><span class="pill" data-portal-badge="s1-ch01">未完了</span></div>
+            <h3>ボックスモデル・詳細度・カスケードの罠</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;"><code>box-sizing: border-box</code>、マージン相殺、<code>inline</code>/<code>block</code>、詳細度計算と CSS 変数。</p>
+          </a>
+          <a class="card card-link" href="./stage1/ch02-flexbox.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第2章</span><span class="pill" data-portal-badge="s1-ch02">未完了</span></div>
+            <h3>Flexbox 完全攻略（主軸・交差軸と flex の仕組み）</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">軸の回転、<code>flex-grow / shrink / basis</code>、<code>min-width: 0</code> の罠をシミュレーターで体感。</p>
+          </a>
+          <a class="card card-link" href="./stage1/ch03-css-grid.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第3章</span><span class="pill" data-portal-badge="s1-ch03">未完了</span></div>
+            <h3>CSS Grid 完全攻略（2次元レイアウト・fr・minmax）</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">Flex vs Grid、<code>repeat(auto-fit, minmax())</code>、<code>grid-template-areas</code>、オーバーフロー対策。</p>
+          </a>
+          <a class="card card-link" href="./stage1/ch04-position-stacking-responsive.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第4章</span><span class="pill" data-portal-badge="s1-ch04">未完了</span></div>
+            <h3>Position・重ね合わせコンテキスト・レスポンシブ＆セマンティック</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;"><code>sticky</code> が効かない理由、<code>z-index: 9999</code> が負ける Stacking Context、<code>rem / clamp()</code>、アクセシビリティ。</p>
+          </a>
+          <a class="card card-link" href="./stage1/ch05-practice-and-cheat.html" style="grid-column:1 / -1;">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-accent">第5章（第1段階・総合演習）</span><span class="pill" data-portal-badge="s1-ch05">未完了</span></div>
+            <h3>HTML / CSS 総合ハンズオン演習＆難所チートシート</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">CSS バグ診断5問、レスポンシブ管理画面レイアウト総合制作、Flex/Grid/単位チートシート。</p>
+          </a>
+        </div>
+      </section>
+
+      <!-- STAGE 2 -->
+      <section data-portal-panel="stage2" style="display:none;">
+        <div class="card" style="margin-bottom:18px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <div>
+              <span class="pill pill-primary" style="margin-right:8px;">基礎完全網羅</span>
+              <strong id="stage2-progress-label">第2段階 進捗：0 / 7 章完了（0%）</strong>
+            </div>
+            <a class="btn btn-primary" href="./stage2/ch01-values-types-references.html">第2段階を始める →</a>
+          </div>
+          <div class="progress-track"><div id="stage2-progress-fill" class="progress-fill"></div></div>
+        </div>
+        <div class="grid-2">
+          <a class="card card-link" href="./stage2/ch01-values-types-references.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第1章</span><span class="pill" data-portal-badge="s2-ch01">未完了</span></div>
+            <h3>変数・データ型・参照の仕組み・演算子の罠</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;"><code>const/let</code>・TDZ、プリミティブ vs 参照、Shallow/Deep コピー、<code>===</code>、<code>?.</code> と <code>??</code>。</p>
+          </a>
+          <a class="card card-link" href="./stage2/ch02-functions-scope-closures.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第2章</span><span class="pill" data-portal-badge="s2-ch02">未完了</span></div>
+            <h3>関数・スコープ・クロージャ・this の完全理解</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">アロー関数・高階関数、レキシカルスコープ、クロージャのメモリ保持、<code>this</code> の決定ルール。</p>
+          </a>
+          <a class="card card-link" href="./stage2/ch03-arrays-objects-immutability.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第3章</span><span class="pill" data-portal-badge="s2-ch03">未完了</span></div>
+            <h3>配列・オブジェクト操作とイミュータブル処理</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">分割代入・スプレッド、<code>map / filter / reduce / toSorted</code>、破壊的 vs 非破壊メソッド。</p>
+          </a>
+          <a class="card card-link" href="./stage2/ch04-dom-events-storage.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第4章</span><span class="pill" data-portal-badge="s2-ch04">未完了</span></div>
+            <h3>DOM 操作・イベント伝播・ブラウザストレージ</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;"><code>textContent</code> vs <code>innerHTML</code>、バブリングとイベント委譲、<code>target</code> vs <code>currentTarget</code>、<code>localStorage</code>。</p>
+          </a>
+          <a class="card card-link" href="./stage2/ch05-async-eventloop-fetch.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第5章</span><span class="pill" data-portal-badge="s2-ch05">未完了</span></div>
+            <h3>非同期処理（イベントループ・Promise・async/await・fetch）</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">Microtask vs Macrotask、<code>Promise.all</code>、<code>fetch</code> の <code>res.ok</code> の罠と <code>AbortController</code>。</p>
+          </a>
+          <a class="card card-link" href="./stage2/ch06-modules-errors-classes.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第6章</span><span class="pill" data-portal-badge="s2-ch06">未完了</span></div>
+            <h3>ES Modules・エラーハンドリング・クラスとプロトタイプ</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">名前付き/デフォルト <code>import/export</code>、カスタムエラー、プロトタイプチェーン、<code>class</code> 構文。</p>
+          </a>
+          <a class="card card-link" href="./stage2/ch07-practice-and-cheat.html" style="grid-column:1 / -1;">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-accent">第7章（第2段階・総合演習）</span><span class="pill" data-portal-badge="s2-ch07">未完了</span></div>
+            <h3>JavaScript 総合ハンズオン演習＆モダン JS チートシート</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">データ変換・非同期・バグ修正ドリル全8問、Vanilla JS ノート検索＆保存アプリ制作、チートシート。</p>
+          </a>
+        </div>
+      </section>
+
+      <!-- STAGE 3 -->
+      <section data-portal-panel="stage3" style="display:none;">
+        <div class="card" style="margin-bottom:18px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <div>
+              <span class="pill pill-primary" style="margin-right:8px;">基礎完全網羅</span>
+              <strong id="stage3-progress-label">第3段階 進捗：0 / 7 章完了（0%）</strong>
+            </div>
+            <a class="btn btn-primary" href="./stage3/ch01-react-jsx-props.html">第3段階を始める →</a>
+          </div>
+          <div class="progress-track"><div id="stage3-progress-fill" class="progress-fill"></div></div>
+        </div>
+        <div class="grid-2">
+          <a class="card card-link" href="./stage3/ch01-react-jsx-props.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第1章</span><span class="pill" data-portal-badge="s3-ch01">未完了</span></div>
+            <h3>React の思想・JSX・コンポーネントと Props</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">宣言的 UI（<code>UI = f(state)</code>）、Vite 構成、JSX ルール、<code>children</code> と単方向データフロー。</p>
+          </a>
+          <a class="card card-link" href="./stage3/ch02-state-rendering.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第2章</span><span class="pill" data-portal-badge="s3-ch02">未完了</span></div>
+            <h3>State と再レンダリング（useState・スナップショット・イミュータブル）</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">レンダーの3ステップ、State スナップショットと関数型更新、オブジェクト・配列の非破壊更新。</p>
+          </a>
+          <a class="card card-link" href="./stage3/ch03-lists-events-forms.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第3章</span><span class="pill" data-portal-badge="s3-ch03">未完了</span></div>
+            <h3>条件分岐・リストと key・イベント・フォーム</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;"><code>&amp;&amp;</code> の <code>0</code> 表示バグ、<code>key={index}</code> が壊れる理由を体感、制御コンポーネントとフォーム設計。</p>
+          </a>
+          <a class="card card-link" href="./stage3/ch04-state-design-composition-ref.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第4章</span><span class="pill" data-portal-badge="s3-ch04">未完了</span></div>
+            <h3>状態設計・リフトアップ・コンポジションと useRef</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">導出値（Derived State）を持たない原則、State リフトアップ、<code>children</code> による Prop Drilling 解消、<code>useRef</code>。</p>
+          </a>
+          <a class="card card-link" href="./stage3/ch05-useeffect-fetching.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第5章</span><span class="pill" data-portal-badge="s3-ch05">未完了</span></div>
+            <h3>副作用（useEffect）とデータ取得・クリーンアップ</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">依存配列とクリーンアップ、<code>AbortController</code> による競合状態防止、「不要な <code>useEffect</code>」の見極め。</p>
+          </a>
+          <a class="card card-link" href="./stage3/ch06-hooks-context-perf.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第6章</span><span class="pill" data-portal-badge="s3-ch06">未完了</span></div>
+            <h3>カスタムフック・useReducer・useContext・パフォーマンス基礎</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">ロジック抽出とフックのルール、<code>useReducer</code> × <code>useContext</code>、<code>memo / useMemo / useCallback</code> の正しい判断基準。</p>
+          </a>
+          <a class="card card-link" href="./stage3/ch07-practice-and-cheat.html" style="grid-column:1 / -1;">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-accent">第7章（第3段階・総合演習）</span><span class="pill" data-portal-badge="s3-ch07">未完了</span></div>
+            <h3>React 総合ハンズオン演習＆Hooks・設計チートシート</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">バグ＆アンチパターン見抜きレビュー5問、学習タスク＆メモ管理ダッシュボード総合制作、React チートシート。</p>
+          </a>
+        </div>
+      </section>
+
+      <!-- フロントエンド基礎 総合到達チェックリスト -->
+      <h2 id="checklist">フロントエンド基礎 総合到達チェックリスト</h2>
+      <ul class="checklist">
+        <li>
+          <input type="checkbox" id="chk-fe-1" data-check-id="fe-goal-1">
+          <label for="chk-fe-1"><strong>HTML / CSS：</strong>Flexbox（1次元）と CSS Grid（2次元）を使い分け、<code>min-width: 0</code> や Stacking Context（<code>z-index</code>）の崩れを自力で原因特定・修正できる</label>
+        </li>
+        <li>
+          <input type="checkbox" id="chk-fe-2" data-check-id="fe-goal-2">
+          <label for="chk-fe-2"><strong>JavaScript（データ・関数）：</strong>参照渡し・クロージャ・<code>this</code> を理解し、<code>map / filter / reduce</code> とスプレッド構文でデータを非破壊に加工できる</label>
+        </li>
+        <li>
+          <input type="checkbox" id="chk-fe-3" data-check-id="fe-goal-3">
+          <label for="chk-fe-3"><strong>JavaScript（ブラウザ・非同期）：</strong>イベント委譲とイベントループ（Microtask / Macrotask）を説明でき、<code>async/await</code> ＋ <code>fetch</code> ＋ エラー処理を書ける</label>
+        </li>
+        <li>
+          <input type="checkbox" id="chk-fe-4" data-check-id="fe-goal-4">
+          <label for="chk-fe-4"><strong>React（基本・状態設計）：</strong>State のスナップショット・<code>key</code> の役割・イミュータブル更新・導出値（Derived State）とリフトアップの原則を守って設計できる</label>
+        </li>
+        <li>
+          <input type="checkbox" id="chk-fe-5" data-check-id="fe-goal-5">
+          <label for="chk-fe-5"><strong>React（副作用・設計応用）：</strong>不要な <code>useEffect</code> を避けつつ安全な非同期取得・クリーンアップを実装し、カスタムフックや <code>useReducer</code> / <code>useContext</code> を適切に活用できる</label>
+        </li>
+      </ul>
+    </div>
+  </main>
+
+  <script src="./assets/app.js"></script>
+</body>
+</html>

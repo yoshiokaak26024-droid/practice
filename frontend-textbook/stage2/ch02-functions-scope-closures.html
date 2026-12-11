@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第2章：関数・スコープ・クロージャ・this｜フロントエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage2" data-chapter-id="s2-ch02">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 2</span>
+        <span>フロントエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第2段階：JavaScript 基礎完全網羅</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-primary">第2段階</span>
+            <span class="pill">第2章 / 全7章</span>
+            <span class="pill">目安：45分</span>
+          </div>
+          <h1>第2章：関数・スコープ・クロージャ・<code>this</code> の完全理解</h1>
+          <p class="lead">
+            JavaScript の心臓部は「関数」です。アロー関数の細かな文法ルールから、React の Hooks やイベントハンドラを読み解くうえで避けて通れない「クロージャ」と「<code>this</code> の決定ルール」までを体系的に理解しましょう。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li>関数宣言・関数式・アロー関数の違い（巻き上げ・省略記法・オブジェクト返却の罠）を説明できる</li>
+            <li>第一級関数・高階関数・コールバック関数・デフォルト引数・残余引数（<code>...args</code>）を使いこなせる</li>
+            <li>レキシカルスコープとクロージャの仕組みを図解レベルで説明でき、状態保持や <code>debounce</code> に応用できる</li>
+            <li><code>this</code> が決まる4つのルールと、アロー関数が外側の <code>this</code> を引き継ぐ理由を説明できる</li>
+          </ul>
+        </div>
+
+        <!-- 1. 関数の3つの書き方 -->
+        <h2 id="function-forms">1. 関数の3つの書き方・巻き上げ・引数パターン</h2>
+        <p>
+          JavaScript で関数を定義する方法は大きく3つあります。見た目だけでなく<strong>巻き上げ（Hoisting）</strong>と<strong><code>this</code> の扱い</strong>が異なる点が重要です。
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>定義方法</th>
+                <th>書き方例</th>
+                <th>巻き上げ</th>
+                <th>独自の <code>this</code></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>関数宣言</strong></td>
+                <td><code>function add(a, b) { return a + b; }</code></td>
+                <td><span class="badge-good">あり</span>（宣言前でも呼べる）</td>
+                <td>あり（呼び出し方で決まる）</td>
+              </tr>
+              <tr>
+                <td><strong>関数式</strong></td>
+                <td><code>const add = function(a, b) { return a + b; };</code></td>
+                <td><span class="badge-bad">なし</span>（TDZ）</td>
+                <td>あり（呼び出し方で決まる）</td>
+              </tr>
+              <tr>
+                <td><strong>アロー関数</strong></td>
+                <td><code>const add = (a, b) =&gt; a + b;</code></td>
+                <td><span class="badge-bad">なし</span>（TDZ）</td>
+                <td><strong>なし</strong>（定義元の外側を引き継ぐ）</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>アロー関数の省略ルールと「オブジェクト返却」の丸括弧</h3>
+        <p>
+          本体が単一の式だけのとき、アロー関数は <code>{ }</code> と <code>return</code> を省略して暗黙リターンできます。ただし<strong>オブジェクトリテラルを直接返すときは <code>({ ... })</code> のように丸括弧で囲む必要があります</strong>。囲まないと <code>{ }</code> が関数ブロックの開始と解釈されて <code>undefined</code> が返ってしまいます。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>JS（アロー関数・デフォルト引数・残余引数）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-js">// 単一式の暗黙 return
+const double = (n) =&gt; n * 2;
+
+// ❌ バグ：{ id: id } がブロック＋ラベル文と解釈され undefined を返す
+const brokenUser = (id) =&gt; { id };
+
+// ✅ 正解：丸括弧で囲んで「オブジェクトリテラルの式」であることを明示する
+const createUser = (id, role = "member") =&gt; ({ id, role });
+console.log(createUser(10)); // { id: 10, role: "member" }
+
+// 残余引数（Rest Parameters）：可変長の引数を配列として受け取る
+const sumAll = (label, ...numbers) =&gt; {
+  const total = numbers.reduce((acc, n) =&gt; acc + n, 0);
+  return `${label}: ${total}`;
+};
+console.log(sumAll("合計", 100, 250, 150)); // "合計: 500"</code></pre>
+        </div>
+
+        <!-- 2. 第一級関数・高階関数・コールバック -->
+        <h2 id="higher-order">2. 第一級関数・高階関数・コールバック関数</h2>
+        <p>
+          JavaScript では関数は数値やオブジェクトと同じ<strong>「値（第一級オブジェクト）」</strong>です。変数に入れる、別の関数に引数として渡す、関数の戻り値として返すことができます。
+        </p>
+        <ul>
+          <li><strong>高階関数（Higher-Order Function）</strong>：「関数を引数に受け取る」または「関数を戻り値として返す」関数のこと（例：<code>Array.prototype.map</code>、<code>addEventListener</code>、<code>setTimeout</code>）。</li>
+          <li><strong>コールバック関数（Callback Function）</strong>：高階関数に引数として渡され、後で呼び出される関数のこと。</li>
+        </ul>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>JS（関数を返す関数ファクトリの例）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-js">// 税率を閉じ込めた「税込価格計算関数」を生成する高階関数
+function createTaxCalculator(rate) {
+  return (price) =&gt; Math.round(price * (1 + rate));
+}
+
+const calcStandardTax = createTaxCalculator(0.1);  // 10% 用関数
+const calcReducedTax = createTaxCalculator(0.08);  // 8% 用関数
+
+console.log(calcStandardTax(1000)); // 1100
+console.log(calcReducedTax(1000));  // 1080</code></pre>
+        </div>
+
+        <!-- 3. レキシカルスコープとクロージャ -->
+        <h2 id="scope-and-closures">3. レキシカルスコープとクロージャの正体</h2>
+        <p>
+          JavaScript は<strong>レキシカルスコープ（静的スコープ）</strong>を採用しています。ある関数の中から変数を参照するとき、「その関数がどこで<strong>呼ばれたか</strong>」ではなく「ソースコード上でどこに<strong>書かれたか（定義されたか）</strong>」をもとに、内側から外側へ順にスコープを辿ります（スコープチェーン）。
+        </p>
+        <p>
+          そして、<strong>「関数と、その関数が定義されたときの外側スコープの変数環境をセットで保持し続ける仕組み」</strong>が <strong>クロージャ（Closure）</strong> です。外側の関数が <code>return</code> して終了した後も、返された内側の関数から参照されている変数はガベージコレクションされずにメモリ上に生き続けます。
+        </p>
+
+        <div class="diagram-box">
+          <svg viewBox="0 0 760 265" width="100%" style="max-width:740px;" role="img" aria-label="クロージャのメモリ保持構造">
+            <rect x="14" y="14" width="230" height="236" rx="10" fill="var(--surface-alt)" stroke="var(--border-strong)" stroke-width="1.5"/>
+            <text x="129" y="38" text-anchor="middle" font-size="13" font-weight="700" fill="var(--primary)">createCounter() 実行時</text>
+            <text x="129" y="64" text-anchor="middle" font-size="11.5" fill="var(--text-muted)">const c1 = createCounter();</text>
+            <text x="129" y="84" text-anchor="middle" font-size="11.5" fill="var(--text-muted)">const c2 = createCounter();</text>
+            <rect x="34" y="108" width="190" height="52" rx="8" fill="var(--surface)" stroke="var(--primary)" stroke-width="1.6"/>
+            <text x="129" y="130" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">createCounter は終了</text>
+            <text x="129" y="148" text-anchor="middle" font-size="11" fill="var(--text-muted)">コールスタックから消える</text>
+            <text x="129" y="196" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--accent)">しかし返された関数が</text>
+            <text x="129" y="216" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--accent)">別々の count を握り続ける！</text>
+
+            <!-- Closure 1 -->
+            <rect x="286" y="18" width="458" height="106" rx="10" fill="var(--surface)" stroke="var(--primary)" stroke-width="1.8"/>
+            <text x="304" y="42" font-size="12.5" font-weight="700" fill="var(--primary)">c1（独立したクロージャ #1）</text>
+            <rect x="304" y="54" width="175" height="54" rx="6" fill="var(--surface-alt)" stroke="var(--border-strong)"/>
+            <text x="391" y="76" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--text)">関数本体</text>
+            <text x="391" y="95" text-anchor="middle" font-size="11" fill="var(--text-muted)">() =&gt; ++count</text>
+            <line x1="479" y1="81" x2="528" y2="81" stroke="var(--primary)" stroke-width="2"/>
+            <rect x="530" y="54" width="196" height="54" rx="6" fill="var(--primary-soft)" stroke="var(--primary)"/>
+            <text x="628" y="76" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--primary)">レキシカル環境 #1</text>
+            <text x="628" y="96" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">count = 2（外部から非公開）</text>
+
+            <!-- Closure 2 -->
+            <rect x="286" y="142" width="458" height="106" rx="10" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.8"/>
+            <text x="304" y="166" font-size="12.5" font-weight="700" fill="var(--accent)">c2（独立したクロージャ #2）</text>
+            <rect x="304" y="178" width="175" height="54" rx="6" fill="var(--surface-alt)" stroke="var(--border-strong)"/>
+            <text x="391" y="200" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--text)">関数本体</text>
+            <text x="391" y="219" text-anchor="middle" font-size="11" fill="var(--text-muted)">() =&gt; ++count</text>
+            <line x1="479" y1="205" x2="528" y2="205" stroke="var(--accent)" stroke-width="2"/>
+            <rect x="530" y="178" width="196" height="54" rx="6" fill="var(--accent-soft)" stroke="var(--accent)"/>
+            <text x="628" y="200" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--accent)">レキシカル環境 #2</text>
+            <text x="628" y="220" text-anchor="middle" font-size="12" font-weight="700" fill="var(--text)">count = 0（c1 と干渉しない）</text>
+          </svg>
+          <div class="diagram-caption">図2-1：同じ関数を2回呼ぶと、それぞれ独立したレキシカル環境（記憶領域）が生成される</div>
+        </div>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>JS（クロージャの実践：外部から直接改ざんできないプライベート状態）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-js">function createWallet(initialBalance = 0) {
+  let balance = initialBalance; // 外部からは一切アクセスできないプライベート変数
+
+  return {
+    deposit(amount) {
+      if (amount &lt;= 0) return;
+      balance += amount;
+    },
+    withdraw(amount) {
+      if (amount &lt;= 0 || amount &gt; balance) return false;
+      balance -= amount;
+      return true;
+    },
+    getBalance() {
+      return balance;
+    }
+  };
+}
+
+const walletA = createWallet(1000);
+const walletB = createWallet(500);
+walletA.deposit(300);
+console.log(walletA.getBalance()); // 1300
+console.log(walletB.getBalance()); // 500（完全に独立）
+console.log(walletA.balance);      // undefined（直接改ざん不可！）</code></pre>
+        </div>
+
+        <div class="callout callout-info">
+          <div class="callout-title">クロージャは React の State・イベントハンドラの土台</div>
+          <p>
+            React の関数コンポーネントで定義する <code>onClick={() =&gt; setCount(count + 1)}</code> は、まさにそのレンダー時点の <code>count</code> を閉じ込めたクロージャです。また検索欄の連続入力を間引く <code>debounce</code> や、直近の計算結果をキャッシュするメモ化（memoization）もすべてクロージャで実現されています。
+          </p>
+        </div>
+
+        <!-- 4. this の4つのルール -->
+        <h2 id="this-rules">4. <code>this</code> の4つの決定ルールとアロー関数の挙動</h2>
+        <p>
+          多くの学習者を悩ませる <code>this</code> ですが、実は<strong>「通常の関数では、定義された場所ではなく『呼び出され方』で決まる」</strong>という大原則と、以下4つのルールを押さえれば迷わなくなります。
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>優先度 / ルール</th>
+                <th>呼び出し方</th>
+                <th><code>this</code> が指すもの</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>① <code>new</code> 呼び出し</strong></td>
+                <td><code>new User("Aoi")</code></td>
+                <td>新しく生成されたインスタンスオブジェクト</td>
+              </tr>
+              <tr>
+                <td><strong>② 明示的バインド</strong></td>
+                <td><code>fn.call(obj, a)</code> / <code>fn.apply(obj, [a])</code> / <code>fn.bind(obj)</code></td>
+                <td>第1引数に渡した <code>obj</code></td>
+              </tr>
+              <tr>
+                <td><strong>③ メソッド呼び出し</strong></td>
+                <td><code>obj.greet()</code>（ドットの左側がある）</td>
+                <td>ドットの直前にあるオブジェクト（<code>obj</code>）</td>
+              </tr>
+              <tr class="hl-warn">
+                <td><strong>④ 単独呼び出し</strong></td>
+                <td><code>greet()</code>（ドットなしで関数単体で呼ぶ）</td>
+                <td>strict mode / ES Modules では <strong><code>undefined</code></strong>（非 strict では <code>window</code>）</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>実務で最頻出の罠：「メソッドを取り出してコールバックに渡すと <code>this</code> が消える」</h3>
+        <p>
+          オブジェクトのメソッドを別の変数に代入したり、<code>setTimeout(obj.method, 100)</code> のようにコールバックとして渡したりすると、呼び出し時にドットの左側（<code>obj.</code>）がなくなるためルール④（単独呼び出し）になり、<code>this</code> が <code>undefined</code> に変わってしまいます。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>JS（this が失われる罠と、アロー関数 / bind による解決策）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-js">const timer = {
+  label: "ポモドーロ",
+  startBroken() {
+    // ❌ function () {} は単独呼び出しされるため this が失われる
+    setTimeout(function () {
+      console.log("NG:", this?.label); // undefined
+    }, 100);
+  },
+  startFixed() {
+    // ✅ アロー関数は独自の this を持たず、外側 startFixed の this (= timer) を引き継ぐ！
+    setTimeout(() =&gt; {
+      console.log("OK:", this.label); // "ポモドーロ"
+    }, 100);
+  }
+};
+
+timer.startFixed();
+
+// メソッド単体をコールバックに渡したい場合は bind() またはアロー関数でラップ
+const user = {
+  name: "Ken",
+  hello() {
+    console.log(`こんにちは、${this.name}さん`);
+  }
+};
+const detached = user.hello;
+// detached(); // TypeError: Cannot read properties of undefined (reading 'name')
+
+const boundHello = user.hello.bind(user);
+boundHello(); // "こんにちは、Kenさん"</code></pre>
+        </div>
+
+        <div class="callout callout-danger">
+          <div class="callout-title">注意：オブジェクトのメソッド定義自体をアロー関数にしない！</div>
+          <p>
+            <code>const obj = { name: "A", greet: () =&gt; console.log(this.name) };</code> のようにメソッド自体をアロー関数で書くと、外側のスコープ（グローバル／モジュール）の <code>this</code> を拾ってしまい <code>obj</code> を指しません。オブジェクトのメソッドには短縮記法 <code>greet() { ... }</code> を使い、その<strong>内側</strong>のコールバックにアロー関数を使うのが黄金パターンです。
+          </p>
+        </div>
+
+        <!-- 5. クイズ＆演習 -->
+        <h2 id="practice">5. 理解度チェック＆ハンズオン演習</h2>
+
+        <div class="quiz-box" data-explain="アロー関数で { id, title } をそのまま書くと関数ブロックと解釈され return がないため undefined になります。オブジェクトリテラルを暗黙リターンするには ({ id, title }) と丸括弧で囲む必要があります。">
+          <div class="quiz-q">Q1. 配列の <code>map</code> 内で <code>{ id, title }</code> を返すアロー関数として正しいのはどれ？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>items.map(item =&gt; { id: item.id, title: item.title })</code></button>
+            <button class="quiz-opt" type="button" data-correct="true">B. <code>items.map(item =&gt; ({ id: item.id, title: item.title }))</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>items.map(item =&gt; [ id: item.id, title: item.title ])</code></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="fn1 と fn2 はそれぞれ createAdder を呼んだ際に作られた別々のクロージャ環境（base=10 と base=100）を保持します。したがって fn1(5) は 15、fn2(5) は 105 になります。">
+          <div class="quiz-q">Q2. <code>const createAdder = (base) =&gt; (n) =&gt; base + n;</code> に対し、<code>const f1 = createAdder(10); const f2 = createAdder(100);</code> を実行したときの <code>f1(5) + f2(5)</code> の結果は？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>210</code>（後から作った <code>base = 100</code> が上書きされる）</button>
+            <button class="quiz-opt" type="button" data-correct="true">B. <code>120</code>（<code>15 + 105</code>。それぞれ独立した環境を保持する）</button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>NaN</code>（<code>createAdder</code> 終了時に <code>base</code> が破棄される）</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="アロー関数は独自の this を持たず、定義時の外側スコープの this をそのまま参照します。メソッド内のコールバック（setTimeout や map など）で外側の this を維持したいときに最適です。">
+          <div class="quiz-q">Q3. アロー関数における <code>this</code> の仕様として正しい説明はどれ？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. 常に <code>window</code>（グローバルオブジェクト）を指す</button>
+            <button class="quiz-opt" type="button" data-correct="false">B. <code>bind()</code> や <code>call()</code> で自由に <code>this</code> を差し替えられる</button>
+            <button class="quiz-opt" type="button" data-correct="true">C. 独自の <code>this</code> を持たず、定義された外側のスコープの <code>this</code> を引き継ぐ</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <!-- Exercise 1 -->
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習1：クロージャでプライベート状態を持つカウンタを作ろう</span>
+            <span class="pill pill-accent">DevTools / Node 実行</span>
+          </div>
+          <p>
+            初期値 <code>initial</code>（省略時は <code>0</code>）を受け取り、内部の現在値を外部から直接書き換えられないように隠蔽したうえで、以下の4メソッドを持つオブジェクトを返す関数 <code>createCounter(initial = 0)</code> を実装してください。
+          </p>
+          <ul>
+            <li><code>increment(step = 1)</code>：現在値に <code>step</code> を加算して新しい値を返す</li>
+            <li><code>decrement(step = 1)</code>：現在値から <code>step</code> を減算して新しい値を返す</li>
+            <li><code>reset()</code>：現在値を <code>initial</code> に戻して返す</li>
+            <li><code>getValue()</code>：現在値を返す</li>
+          </ul>
+          <div class="code-block">
+            <div class="code-header">
+              <span>スターターコード＆動作確認</span>
+              <button class="copy-btn" type="button">コピー</button>
+            </div>
+            <pre><code class="lang-js">function createCounter(initial = 0) {
+  // ここに実装
+}
+
+const counter = createCounter(10);
+console.log(counter.increment());   // 11
+console.log(counter.increment(5));  // 16
+console.log(counter.decrement(3));  // 13
+console.log(counter.reset());       // 10
+console.log(counter.getValue());    // 10</code></pre>
+          </div>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s2c2-ex1-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを隠す">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s2c2-ex1-ans" data-label-show="模範解答＋解説を見る" data-label-hide="解答を閉じる">模範解答＋解説を見る</button>
+          </div>
+          <div id="s2c2-ex1-hint" class="reveal-panel">
+            関数内に <code>let count = initial;</code> を宣言し、その <code>count</code> と引数 <code>initial</code> の両方を参照するメソッド群をオブジェクトとして返します。
+          </div>
+          <div id="s2c2-ex1-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0 0 10px;">
+              <div class="code-header"><span>模範解答</span><button class="copy-btn" type="button">コピー</button></div>
+              <pre><code class="lang-js">function createCounter(initial = 0) {
+  let count = initial;
+  return {
+    increment(step = 1) {
+      count += step;
+      return count;
+    },
+    decrement(step = 1) {
+      count -= step;
+      return count;
+    },
+    reset() {
+      count = initial;
+      return count;
+    },
+    getValue() {
+      return count;
+    }
+  };
+}</code></pre>
+            </div>
+            <p style="font-size:0.9rem; margin:0;">
+              <strong>解説：</strong>4つのメソッドはすべて同じクロージャ環境内の <code>count</code> と <code>initial</code> を共有します。別の <code>createCounter(0)</code> を呼べば完全に独立したカウンタが作られます。
+            </p>
+          </div>
+        </div>
+
+        <!-- Exercise 2 -->
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習2：検索入力の連打を間引く <code>debounce(fn, delay)</code> を自作しよう</span>
+            <span class="pill pill-accent">実務頻出パターン</span>
+          </div>
+          <p>
+            検索ボックスに文字を打つたびに API を叩くとサーバーに負荷がかかります。<strong>「最後の呼び出しから <code>delay</code> ミリ秒間、次の呼び出しが来なかったときだけ <code>fn</code> を1回実行する」</strong>高階関数 <code>debounce(fn, delay)</code> を、クロージャと <code>setTimeout</code> / <code>clearTimeout</code> で実装してください。
+          </p>
+          <div class="code-block">
+            <div class="code-header">
+              <span>スターターコード＆動作確認</span>
+              <button class="copy-btn" type="button">コピー</button>
+            </div>
+            <pre><code class="lang-js">function debounce(fn, delay) {
+  // ヒント：タイマー ID をクロージャ変数に保持する
+}
+
+const search = debounce((keyword) =&gt; {
+  console.log("API検索を実行:", keyword);
+}, 300);
+
+// 連続入力をシミュレート（最後の "React" だけが 300ms 後に1回出力されれば成功！）
+search("R");
+search("Re");
+search("Rea");
+search("React");</code></pre>
+          </div>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s2c2-ex2-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを隠す">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s2c2-ex2-ans" data-label-show="模範解答＋解説を見る" data-label-hide="解答を閉じる">模範解答＋解説を見る</button>
+          </div>
+          <div id="s2c2-ex2-hint" class="reveal-panel">
+            <code>let timerId = null;</code> を外側に持ち、返却する関数 <code>(...args) =&gt; { ... }</code> が呼ばれるたびに <code>clearTimeout(timerId)</code> してから新しい <code>timerId = setTimeout(() =&gt; fn(...args), delay)</code> をセットします。
+          </div>
+          <div id="s2c2-ex2-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0 0 10px;">
+              <div class="code-header"><span>模範解答</span><button class="copy-btn" type="button">コピー</button></div>
+              <pre><code class="lang-js">function debounce(fn, delay) {
+  let timerId = null;
+
+  return function (...args) {
+    clearTimeout(timerId);
+    timerId = setTimeout(() =&gt; {
+      fn.apply(this, args);
+    }, delay);
+  };
+}</code></pre>
+            </div>
+            <p style="font-size:0.9rem; margin:0;">
+              <strong>解説：</strong>外側の <code>timerId</code> がクロージャに保持されるため、前回の予約タイマーを毎回キャンセルできます。返却関数を通常の <code>function (...args)</code> にして <code>fn.apply(this, args)</code> で転送すると、メソッドとして使った場合も <code>this</code> と任意の個数の引数がすべて引き継がれる堅牢な実装になります。
+            </p>
+          </div>
+        </div>
+
+        <!-- Chapter Footer -->
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第2章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch01-values-types-references.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第1章：変数・型・参照と演算子</span>
+          </a>
+          <a class="nav-next" href="./ch03-arrays-objects-immutability.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第3章：配列・オブジェクトとイミュータブル処理</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>
