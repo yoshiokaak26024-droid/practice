@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第5段階・第4章：段階的移行ガイド＆チートシート｜バックエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage5" data-chapter-id="s5-ch04">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 5</span>
+        <span>バックエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第5段階：TypeScript で書き直し</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-accent">第5段階・完結</span>
+            <span class="pill">第4章 / 全4章</span>
+            <span class="pill">目安：25分</span>
+          </div>
+          <h1>第4章：スモールステップ移行ガイド＆チートシート</h1>
+          <p class="lead">
+            動くアプリを一気に全部書き換えるとエラーの山で挫折しがちです。安全な順番で1ファイルずつ TypeScript 化し、ビルド・再デプロイまで完走する手順をまとめます。
+          </p>
+        </header>
+
+        <h2 id="migration-order">1. 壊さずに移行するスモールステップ手順</h2>
+        <ol>
+          <li><strong>必ず別ブランチを切る</strong>：<code>git checkout -b typescript-migration</code>（いつでも動く JS 版に戻せる安心感を作る）。</li>
+          <li><strong>フロントエンド（React）から先に移行する</strong>：
+            <ul>
+              <li><code>npm install -D typescript @types/react @types/react-dom</code> と <code>tsconfig.json</code> 作成</li>
+              <li><code>src/types/</code> にドメイン型を作る（例：<code>Book</code>, <code>Loan</code>, <code>Member</code>）</li>
+              <li>葉っぱ（依存が少ないファイル）から順に <code>.js → .ts</code>、<code>.jsx → .tsx</code> へ変える：<code>api/*.ts</code> → 子コンポーネント → <code>App.tsx</code> → <code>main.tsx</code></li>
+              <li><code>npx tsc --noEmit &amp;&amp; npm run build</code> がエラーゼロで通ることを確認してコミット！</li>
+            </ul>
+          </li>
+          <li><strong>次にバックエンド（Express）を移行する</strong>：
+            <ul>
+              <li><code>typescript</code>, <code>tsx</code>, <code>@types/*</code> を導入し、<code>src/</code> 配下へ移す</li>
+              <li><code>src/types/express.d.ts</code> を作って <code>req.user</code> 等を型拡張</li>
+              <li><code>db.ts</code> → <code>middleware/</code> → <code>routes/</code> → <code>index.ts</code> の順で移行</li>
+              <li><code>npm run build</code>（<code>tsc</code>）と <code>npm start</code>（<code>node dist/index.js</code>）で動作確認！</li>
+            </ul>
+          </li>
+          <li><strong>本番（Render）のビルド設定を更新して再デプロイ</strong>：
+            <ul>
+              <li>Render の Build Command を <code>npm install &amp;&amp; npm run build</code>、Start Command を <code>npm start</code> に更新する。</li>
+            </ul>
+          </li>
+        </ol>
+
+        <h2 id="ts-errors">2. 頻出 TypeScript エラー逆引き表</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>よく出るエラー</th>
+                <th>原因</th>
+                <th>直し方</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>Object is possibly 'null' or 'undefined'</code></td>
+                <td><code>null</code> の可能性がある値にそのまま <code>.name</code> 等でアクセスした</td>
+                <td><code>if (!member) return;</code> で絞り込む、または <code>member?.name</code> を使う</td>
+              </tr>
+              <tr>
+                <td><code>Parameter 'x' implicitly has an 'any' type</code></td>
+                <td>関数の引数に型注釈を書き忘れた</td>
+                <td><code>(id: number)</code> のように型を付ける</td>
+              </tr>
+              <tr>
+                <td><code>Property 'member' does not exist on type 'Request'</code></td>
+                <td>Express の <code>Request</code> 型拡張が未作成、または <code>tsconfig</code> の対象外</td>
+                <td><code>src/types/express.d.ts</code> を作成し <code>tsconfig.json</code> の <code>include</code> に入れる</td>
+              </tr>
+              <tr>
+                <td><code>Could not find a declaration file for module 'cors'</code></td>
+                <td>ライブラリの <code>@types/*</code> パッケージが未導入</td>
+                <td><code>npm install -D @types/cors</code> のように型定義を入れる</td>
+              </tr>
+              <tr>
+                <td><code>'err' is of type 'unknown'</code></td>
+                <td><code>catch (err)</code> 内で直接 <code>err.message</code> を読んだ</td>
+                <td><code>if (err instanceof Error)</code> で型ガードする</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="checklist-s5">3. 第5段階 完了チェックリスト</h2>
+        <ul class="checklist">
+          <li><input type="checkbox" id="s5-c1" data-check-id="s5-goal-1"><label for="s5-c1">フロントエンドの <code>.js / .jsx</code> が <code>.ts / .tsx</code> になり、型エラーなしで <code>npm run build</code> が通る</label></li>
+          <li><input type="checkbox" id="s5-c2" data-check-id="s5-goal-2"><label for="s5-c2">バックエンドが TypeScript で <code>tsc</code> ビルド・起動でき、本番再デプロイ後も正常動作する</label></li>
+          <li><input type="checkbox" id="s5-c3" data-check-id="s5-goal-3"><label for="s5-c3"><code>any</code> をむやみに使わず、ドメインデータ・Props・API レスポンスに明確な型が定義されている</label></li>
+        </ul>
+
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第5段階・第4章 完了チェック（全5段階コンプリート！）</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch03-express-ts.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第3章：Node.js + Express × TypeScript</span>
+          </a>
+          <a class="nav-next" href="../index.html">
+            <span class="nav-dir">全5段階完了！ →</span>
+            <span class="nav-title">学習ポータルで全体の進捗を見る</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

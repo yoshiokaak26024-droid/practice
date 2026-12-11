@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第4段階・第2章：本番の環境変数・CORS・HTTPS｜バックエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage4" data-chapter-id="s4-ch02">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 4</span>
+        <span>バックエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第4段階：デプロイして公開</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-primary">第4段階</span>
+            <span class="pill">第2章 / 全4章</span>
+            <span class="pill">目安：25分</span>
+          </div>
+          <h1>第2章：本番用の環境変数・CORS・HTTPS・Cookie 設定</h1>
+          <p class="lead">
+            「ローカルでは動いたのに本番に上げたら動かない！」の原因の9割は、<strong>URL の直書き・環境変数・CORS・Cookie 設定</strong>です。公開前にコードを本番対応へ仕上げるポイントを整理します。
+          </p>
+        </header>
+
+        <h2 id="frontend-env">1. フロントエンド（Vite）の環境変数：<code>VITE_API_URL</code></h2>
+        <p>
+          フロントの API 通信先に <code>"http://localhost:3000"</code> を直書きしていると、スマホからアクセスしたときに「スマホ自身の localhost」へ繋ごうとして必ず失敗します。Vite の環境変数 <strong><code>import.meta.env.VITE_API_URL</code></strong> で切り替えましょう。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header"><span>JavaScript（フロントエンド src/api/bookApi.js）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">// ローカル開発時は .env の値（なければ localhost:3000）、本番は Cloudflare Pages で設定した URL になる
+const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
+
+export async function fetchBooks() {
+  const res = await fetch(`${API_BASE_URL}/api/books`, {
+    credentials: "include",
+  });
+  if (!res.ok) throw new Error("取得失敗");
+  return res.json();
+}</code></pre>
+        </div>
+
+        <div class="callout callout-danger">
+          <div class="callout-title">絶対ルール：<code>VITE_</code> 環境変数に秘密鍵を入れない！</div>
+          <p>
+            Vite の <code>VITE_*</code> 変数は <code>npm run build</code> 時に JavaScript ファイルの中へそのまま文字として埋め込まれるため、<strong>ブラウザの DevTools で世界中の誰でも見られます</strong>。入れてよいのは API の公開 URL だけ。<code>DATABASE_URL</code> や <code>JWT_SECRET</code> は必ずバックエンド（Render 側）だけに置きます。
+          </p>
+        </div>
+
+        <h2 id="backend-prod">2. バックエンド（Express）の本番対応3か所</h2>
+        <p>
+          Render などのクラウド上で Express を動かすには、次の3か所を環境変数ベースにしておきます。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header"><span>JavaScript（本番対応 Express の必須設定）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">import express from "express";
+import cors from "cors";
+import cookieParser from "cookie-parser";
+
+const app = express();
+const isProd = process.env.NODE_ENV === "production";
+
+// ① Render 等のリバースプロキシ配下で HTTPS を正しく認識させる（Cookie の secure に必須！）
+if (isProd) {
+  app.set("trust proxy", 1);
+}
+
+// ② CORS：本番の Cloudflare Pages URL を環境変数から許可する（末尾に "/" を付けないこと！）
+app.use(cors({
+  origin: process.env.FRONTEND_URL || "http://localhost:5173",
+  credentials: true,
+}));
+
+app.use(express.json());
+app.use(cookieParser());
+
+// ③ ポート番号：Render が自動割り当てする process.env.PORT を最優先する！
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => {
+  console.log(`Server listening on port ${PORT}`);
+});</code></pre>
+        </div>
+
+        <h2 id="cross-domain-cookie">3. クロスドメイン Cookie の注意点（超ハマりどころ）</h2>
+        <p>
+          本番ではフロント（<code>https://xxx.pages.dev</code>）とバック（<code>https://yyy.onrender.com</code>）のドメインが異なります。この別ドメイン間でログイン Cookie を送るには、次の設定が必須です。
+        </p>
+        <ul>
+          <li><code>httpOnly: true</code></li>
+          <li><code>secure: true</code>（本番は HTTPS なので必須）</li>
+          <li><code>sameSite: "none"</code>（別ドメインへ Cookie を送るために必要。※ローカル HTTP では <code>"lax"</code> に切り替える）</li>
+        </ul>
+
+        <div class="callout callout-warn">
+          <div class="callout-title">iPhone（Safari）のトラッキング防止（ITP）について</div>
+          <p>
+            Safari は別ドメイン（<code>pages.dev</code> → <code>onrender.com</code>）のサードパーティ Cookie をブロックすることがあります。もしスマホ（iOS Safari）でログインが維持されない場合は、① <code>Authorization: Bearer &lt;JWT&gt;</code> ヘッダー方式に切り替えるか、② 独自ドメインでフロントと API を同じ親ドメイン（<code>app.example.com</code> と <code>api.example.com</code>）にするのが解決策です。
+          </p>
+        </div>
+
+        <h2 id="quiz">4. 理解度チェッククイズ</h2>
+        <div class="quiz-box" data-explain="Render などのクラウドは起動時に自動でポート番号を割り当てて process.env.PORT に渡します。3000 固定のままだと疎通できずデプロイ失敗になります。">
+          <div class="quiz-q">Q1. Express を Render にデプロイするとき、<code>app.listen()</code> に渡すポート番号の正しい書き方は？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. 常に <code>app.listen(3000)</code> と固定する</button>
+            <button class="quiz-opt" type="button" data-correct="true">B. <code>const PORT = process.env.PORT || 3000; app.listen(PORT);</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>app.listen(5173)</code> に揃える</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第4段階・第2章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch01-deploy-architecture.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第1章：本番構成と dev / build の違い</span>
+          </a>
+          <a class="nav-next" href="./ch03-deploy-steps.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第3章：Neon → Render → Cloudflare 公開手順</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

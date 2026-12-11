@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第4段階・第4章：公開トラブル集＆チートシート｜バックエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage4" data-chapter-id="s4-ch04">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 4</span>
+        <span>バックエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第4段階：デプロイして公開</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-accent">第4段階・まとめ</span>
+            <span class="pill">第4章 / 全4章</span>
+            <span class="pill">目安：20分</span>
+          </div>
+          <h1>第4章：公開時トラブルシューティング＆チートシート</h1>
+          <p class="lead">
+            初めて本番デプロイするときにほぼ全員が一度は遭遇する6大トラブルの原因と対処法を一覧にしました。詰まったときの逆引き辞典として使ってください。
+          </p>
+        </header>
+
+        <h2 id="troubles">1. 本番公開 6大トラブル逆引き表</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>症状</th>
+                <th>原因</th>
+                <th>対処法</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>本番画面から API を叩くと <strong>CORS エラー</strong></td>
+                <td>Render の <code>FRONTEND_URL</code> に末尾スラッシュ <code>/</code> が入っている、または更新後に再デプロイしていない</td>
+                <td><code>https://xxx.pages.dev</code>（末尾 <code>/</code> なし）に修正して再デプロイ</td>
+              </tr>
+              <tr>
+                <td>ログイン成功（200）なのに直後の <code>/api/auth/me</code> が <strong>401</strong></td>
+                <td>Cookie に <code>sameSite: "none"</code> / <code>secure: true</code> / <code>trust proxy</code> が抜けている、または Safari ITP</td>
+                <td>3設定を確認（Safari 対策なら Bearer トークン方式も検討）</td>
+              </tr>
+              <tr>
+                <td>Render で <strong>デプロイがタイムアウト / ポート検出エラー</strong></td>
+                <td><code>app.listen(3000)</code> と固定しており <code>process.env.PORT</code> を使っていない</td>
+                <td><code>const PORT = process.env.PORT || 3000;</code> に変更</td>
+              </tr>
+              <tr>
+                <td>Render のログに <strong><code>SSL/TLS required</code></strong></td>
+                <td>Neon PostgreSQL は暗号化接続必須だが <code>pg.Pool</code> で SSL が無効</td>
+                <td><code>ssl: { rejectUnauthorized: false }</code> を追加</td>
+              </tr>
+              <tr>
+                <td>本番画面の <code>/login</code> 等で<strong>リロードすると 404</strong></td>
+                <td>React Router（SPA）のサブパスを Cloudflare Pages が実ファイルと誤認する</td>
+                <td>Cloudflare Pages は <code>dist/404.html</code> が無ければ自動フォールバックするが、必要なら <code>public/_redirects</code> に <code>/* /index.html 200</code> を置く</td>
+              </tr>
+              <tr>
+                <td>フロントが本番でも <code>localhost:3000</code> へ通信している</td>
+                <td>Cloudflare Pages に <code>VITE_API_URL</code> を設定したあと再ビルド（再デプロイ）していない</td>
+                <td>環境変数保存後に <strong>Retry deployment</strong> を実行（ビルド時に埋め込まれるため）</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="checklist-s4">2. 第4段階 完了チェックリスト</h2>
+        <ul class="checklist">
+          <li><input type="checkbox" id="s4-c1" data-check-id="s4-goal-1"><label for="s4-c1"><code>https://〜.pages.dev</code>（Cloudflare Pages）からアプリが表示される</label></li>
+          <li><input type="checkbox" id="s4-c2" data-check-id="s4-goal-2"><label for="s4-c2">本番環境でユーザー登録・ログイン・データ保存とリロード後の維持ができる</label></li>
+          <li><input type="checkbox" id="s4-c3" data-check-id="s4-goal-3"><label for="s4-c3">スマホ（モバイル回線）からアクセスして問題なく操作できる</label></li>
+          <li><input type="checkbox" id="s4-c4" data-check-id="s4-goal-4"><label for="s4-c4">開発用・本番用の設定切替がコード書き換えではなく環境変数で行われている</label></li>
+        </ul>
+
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第4段階・第4章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch03-deploy-steps.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第3章：Neon → Render → Cloudflare 公開手順</span>
+          </a>
+          <a class="nav-next" href="../stage5/ch01-ts-basics.html">
+            <span class="nav-dir">最終段階へ →</span>
+            <span class="nav-title">第5段階 第1章：TypeScript の基礎と型設計</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

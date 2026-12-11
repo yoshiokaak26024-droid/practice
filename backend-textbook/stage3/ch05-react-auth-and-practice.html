@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第3段階・第5章：React連携・総合演習＆早見表｜バックエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage3" data-chapter-id="s3-ch05">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 3</span>
+        <span>バックエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第3段階：DB連携・認証・セキュリティ</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-accent">第3段階・仕上げ</span>
+            <span class="pill">第5章 / 全5章</span>
+            <span class="pill">目安：40分</span>
+          </div>
+          <h1>第5章：React 認証連携＆セキュリティレビュー演習</h1>
+          <p class="lead">
+            Cookie を使ったログイン機能を React と繋ぐときの必須設定を押さえ、最後に「バグや脆弱性が潜むバックエンドコードを見抜く演習」で第3段階を総仕上げします。
+          </p>
+        </header>
+
+        <h2 id="react-cookie">1. React 側から Cookie 付きで API を呼ぶ必須設定</h2>
+        <p>
+          別オリジン（<code>localhost:5173</code> → <code>localhost:3000</code>）で <code>HttpOnly</code> Cookie を送受信するには、<strong>フロントとバックの両方に設定が1行ずつ必要</strong>です。片方でも抜けると「ログイン成功したのに直後の <code>/api/auth/me</code> が 401 になる」現象が起きます。
+        </p>
+
+        <div class="grid-2">
+          <div class="code-block" style="margin:0;">
+            <div class="code-header"><span>Express 側（CORS）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">app.use(cors({
+  origin: process.env.FRONTEND_URL, // "*" は不可！必ず具体的なURL
+  credentials: true,                // Cookie の送受信を許可
+}));</code></pre>
+          </div>
+          <div class="code-block" style="margin:0;">
+            <div class="code-header"><span>React 側（fetch）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">const res = await fetch(`${API_URL}/api/auth/me`, {
+  credentials: "include", // ← これがないと Cookie が送信されない！
+});</code></pre>
+          </div>
+        </div>
+
+        <h2 id="react-auth-flow">2. React 側の画面切り替えフロー</h2>
+        <div class="code-block">
+          <div class="code-header"><span>JavaScript（App.jsx での認証状態管理イメージ）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">// 1. アプリ起動時に /api/auth/me を呼んでログイン済みか確認する
+useEffect(() => {
+  async function checkAuth() {
+    try {
+      const res = await fetch(`${API_URL}/api/auth/me`, { credentials: "include" });
+      if (res.ok) {
+        const data = await res.json();
+        setMember(data.member); // ログイン済み！
+      } else {
+        setMember(null);        // 未ログイン（401）
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+  checkAuth();
+}, []);
+
+// 2. 状態に応じて画面を出し分ける
+// - loading 中 → 「読み込み中...」
+// - member === null → ログイン／新規登録フォーム
+// - member が存在する → 本人の貸出リスト画面（＋ログアウトボタン）</code></pre>
+        </div>
+
+        <h2 id="security-review">3. 総合演習：脆弱なコードを見抜け！（セキュリティレビュー3問）</h2>
+        <p>以下の Express コードには、それぞれ<strong>重大なセキュリティ上の問題</strong>が潜んでいます。何が危ないか考えてから解説を開いてください。</p>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">レビュー問題1：ログイン後のプロフィール取得 API</span>
+            <span class="pill pill-warn">脆弱性あり</span>
+          </div>
+          <div class="code-block" style="margin:10px 0;">
+            <div class="code-header"><span>問題コード</span></div>
+<pre><code class="lang-js">app.get("/api/auth/me", requireAuth, async (req, res) => {
+  const result = await pool.query("SELECT * FROM members WHERE id = $1", [req.member.id]);
+  res.json(result.rows[0]);
+});</code></pre>
+          </div>
+          <div class="reveal-controls">
+            <button class="btn btn-primary" type="button" data-reveal-target="rev1" data-label-show="解説と修正例を見る" data-label-hide="閉じる">解説と修正例を見る</button>
+          </div>
+          <div id="rev1" class="reveal-panel">
+            <strong>問題点：</strong><code>SELECT *</code> のせいで <strong><code>password_hash</code> までフロントエンドへ返してしまっている</strong>！<br>
+            <strong>修正：</strong><code>SELECT id, name, email, created_at FROM members WHERE id = $1</code> のように返してよい列だけ明示する。
+          </div>
+        </div>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">レビュー問題2：貸出レコード削除 API</span>
+            <span class="pill pill-warn">脆弱性あり</span>
+          </div>
+          <div class="code-block" style="margin:10px 0;">
+            <div class="code-header"><span>問題コード</span></div>
+<pre><code class="lang-js">app.delete("/api/loans/:id", requireAuth, async (req, res) => {
+  const { id } = req.params;
+  await pool.query("DELETE FROM loans WHERE id = $1", [id]);
+  res.json({ ok: true });
+});</code></pre>
+          </div>
+          <div class="reveal-controls">
+            <button class="btn btn-primary" type="button" data-reveal-target="rev2" data-label-show="解説と修正例を見る" data-label-hide="閉じる">解説と修正例を見る</button>
+          </div>
+          <div id="rev2" class="reveal-panel">
+            <strong>問題点：</strong><strong>認可（所有者チェック）が欠落している（IDOR 脆弱性）</strong>。ログインさえすれば他人の貸出 ID を指定して勝手に削除できてしまう！<br>
+            <strong>修正：</strong><code>WHERE id = $1 AND member_id = $2</code> に <code>req.member.id</code> を渡し、<code>rowCount === 0</code> なら <code>404</code> を返す。
+          </div>
+        </div>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">レビュー問題3：書籍タイトル検索 API</span>
+            <span class="pill pill-warn">脆弱性あり</span>
+          </div>
+          <div class="code-block" style="margin:10px 0;">
+            <div class="code-header"><span>問題コード</span></div>
+<pre><code class="lang-js">app.get("/api/books/search", async (req, res) => {
+  const keyword = req.query.q || "";
+  const result = await pool.query(
+    `SELECT id, title FROM books WHERE title ILIKE '%${keyword}%'`
+  );
+  res.json(result.rows);
+});</code></pre>
+          </div>
+          <div class="reveal-controls">
+            <button class="btn btn-primary" type="button" data-reveal-target="rev3" data-label-show="解説と修正例を見る" data-label-hide="閉じる">解説と修正例を見る</button>
+          </div>
+          <div id="rev3" class="reveal-panel">
+            <strong>問題点：</strong>テンプレートリテラルで <code>${keyword}</code> を直接埋め込んでいるため <strong>SQL インジェクション</strong> が成立する！<br>
+            <strong>修正：</strong><code>pool.query("SELECT id, title FROM books WHERE title ILIKE $1", [`%${keyword}%`])</code> のように <code>%</code> を配列側の値に付けてプレースホルダで渡す。
+          </div>
+        </div>
+
+        <h2 id="checklist-s3">4. 第3段階 完了チェックリスト</h2>
+        <ul class="checklist">
+          <li><input type="checkbox" id="s3-c1" data-check-id="s3-goal-1"><label for="s3-c1">Express サーバーを再起動しても登録したデータが DB に残り続ける</label></li>
+          <li><input type="checkbox" id="s3-c2" data-check-id="s3-goal-2"><label for="s3-c2">DB 上のパスワードが <code>bcrypt</code> でハッシュ化されており元の文字列が見えない</label></li>
+          <li><input type="checkbox" id="s3-c3" data-check-id="s3-goal-3"><label for="s3-c3">ユーザー A のデータがユーザー B には見えず、API を直接叩いても削除できない</label></li>
+          <li><input type="checkbox" id="s3-c4" data-check-id="s3-goal-4"><label for="s3-c4"><code>.env</code> が <code>.gitignore</code> に入り、Git の管理対象外になっている</label></li>
+        </ul>
+
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第3段階・第5章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch04-web-security.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第4章：Webセキュリティ（SQLi/XSS/CSRF）</span>
+          </a>
+          <a class="nav-next" href="../stage4/ch01-deploy-architecture.html">
+            <span class="nav-dir">次の段階へ →</span>
+            <span class="nav-title">第4段階 第1章：本番構成と dev / build の違い</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

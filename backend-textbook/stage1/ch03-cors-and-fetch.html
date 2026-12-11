@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第1段階・第3章：CORS と fetch / async・await｜バックエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage1" data-chapter-id="s1-ch03">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 1</span>
+        <span>バックエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第1段階：Node.js + Express API</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-accent">第1段階（復習）</span>
+            <span class="pill">第3章 / 全4章</span>
+            <span class="pill">目安：25分</span>
+          </div>
+          <h1>第3章：CORS と非同期通信（fetch / async・await）</h1>
+          <p class="lead">
+            フロントエンドとバックエンドを繋ぐときに必ずぶつかる <strong>CORS の仕組み</strong>と、<code>fetch</code>・<code>async / await</code> を安全に書くパターンを復習します。この知識は第4段階（本番公開）でもそのまま活きます。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li>「オリジン（Origin）」の3要素と、なぜ <code>localhost:5173</code> → <code>localhost:3000</code> で CORS が発動するかを説明できる</li>
+            <li><code>async / await</code> と <code>try / catch</code> の実行順序を理解している</li>
+            <li><code>fetch</code> が 404/500 エラーでも例外を投げない仕様を知り、<code>if (!res.ok)</code> で正しくエラー処理できる</li>
+          </ul>
+        </div>
+
+        <h2 id="what-is-cors">1. CORS はなぜ起きる？（オリジンの3要素）</h2>
+        <p>
+          ブラウザには、悪意ある別サイトが勝手にあなたの銀行サイトや社内APIへリクエストを送ってデータを盗むのを防ぐため、<strong>同一オリジンポリシー（Same-Origin Policy）</strong>という安全装置が標準で入っています。
+        </p>
+        <p>
+          <strong>オリジン（Origin）</strong>は次の3つすべてが一致して初めて「同じ」とみなされます。<strong>1つでも違えば「別オリジン（クロスオリジン）」</strong>です。
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>URL</th>
+                <th>プロトコル</th>
+                <th>ホスト</th>
+                <th>ポート</th>
+                <th>判定</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>http://localhost:5173</code>（React）</td>
+                <td><code>http</code></td>
+                <td><code>localhost</code></td>
+                <td><code>5173</code></td>
+                <td>基準（フロント）</td>
+              </tr>
+              <tr>
+                <td><code>http://localhost:3000</code>（Express）</td>
+                <td><code>http</code></td>
+                <td><code>localhost</code></td>
+                <td><code>3000</code></td>
+                <td><strong>ポートが違う → 別オリジン！</strong></td>
+              </tr>
+              <tr>
+                <td><code>https://my-app.pages.dev</code>（本番）</td>
+                <td><code>https</code></td>
+                <td><code>my-app.pages.dev</code></td>
+                <td><code>443</code></td>
+                <td><strong>すべて違う → 別オリジン！</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          そこでサーバー側（Express）がレスポンスヘッダーに「<code>http://localhost:5173</code> からのアクセスは許可しますよ（<code>Access-Control-Allow-Origin</code>）」と明示する仕組みが <strong>CORS</strong> です。Express では <code>cors</code> パッケージを1行追加するだけで対応できます。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>Express 側の CORS 設定</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-js">import cors from "cors";
+
+// 開発用フロントエンドのオリジンだけ明示的に許可する
+app.use(cors({
+  origin: "http://localhost:5173",
+}));</code></pre>
+        </div>
+
+        <div class="callout callout-info">
+          <div class="callout-title">Network タブに急に出てくる <code>OPTIONS</code> リクエストとは？</div>
+          <p>
+            <code>POST</code>（<code>Content-Type: application/json</code>）や <code>DELETE</code> を別オリジンへ送るとき、ブラウザは本番リクエストを送る直前に「これ送って大丈夫ですか？」とサーバーに事前確認（<strong>プリフライトリクエスト：<code>OPTIONS</code></strong>）を送ります。<code>cors()</code> ミドルウェアがこれに自動応答してくれるため、正常に通信できます。
+          </p>
+        </div>
+
+        <h2 id="async-await">2. 非同期処理と <code>fetch</code> の正しい書き方</h2>
+        <p>
+          ネットワーク通信は数ミリ秒〜数秒の待ち時間が発生するため、JavaScript は画面をフリーズさせずに通信が終わるのを待つ <strong>Promise（<code>async / await</code>）</strong> を使います。
+        </p>
+
+        <div class="callout callout-danger">
+          <div class="callout-title">最重要の罠：<code>fetch()</code> は 404 や 500 でも <code>catch</code> に入らない！</div>
+          <p>
+            <code>fetch()</code> が例外（reject）を投げるのは「サーバーが落ちている」「Wi-Fi が切れた」「CORS でブロックされた」など<strong>通信自体が成立しなかったときだけ</strong>です。<br>
+            サーバーが <code>400 Bad Request</code> や <code>404 Not Found</code> や <code>500</code> を返した場合、通信自体は成立しているため <code>try</code> の中をそのまま通過します。必ず <strong><code>if (!res.ok)</code></strong> をチェックして自分で <code>throw new Error(...)</code> しましょう！
+          </p>
+        </div>
+
+        <h2 id="api-module">3. フロントエンドの API 通信モジュール設計（<code>bookApi.js</code>）</h2>
+        <p>
+          画面コンポーネント（<code>App.jsx</code> など）の中に直接 <code>fetch</code> を散らばらせず、API 通信専用のファイルにまとめておくと、第3段階（認証追加）や第4段階（本番 URL 切替）の変更が1ファイルだけで済みます。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>JavaScript（src/api/bookApi.js の実装例）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-js">const API_BASE = "http://localhost:3000/api/books";
+
+// 一覧取得（GET）
+export async function fetchBooks() {
+  const res = await fetch(API_BASE);
+  if (!res.ok) {
+    throw new Error(`一覧取得に失敗しました (${res.status})`);
+  }
+  return res.json();
+}
+
+// 1件追加（POST）
+export async function createBook(title, dueDate) {
+  const res = await fetch(API_BASE, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json", // JSON を送る合図（忘れると req.body が空になる！）
+    },
+    body: JSON.stringify({ title, dueDate }),
+  });
+
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.error || `登録に失敗しました (${res.status})`);
+  }
+  return res.json();
+}
+
+// 1件削除（DELETE）
+export async function deleteBook(id) {
+  const res = await fetch(`${API_BASE}/${id}`, {
+    method: "DELETE",
+  });
+  if (!res.ok) {
+    throw new Error(`削除に失敗しました (${res.status})`);
+  }
+  return res.json();
+}</code></pre>
+        </div>
+
+        <h2 id="quiz">4. 理解度チェッククイズ</h2>
+
+        <div class="quiz-box" data-explain="fetch は 400/404/500 レスポンスでも例外を投げないため、res.ok（ステータス 200〜299 なら true）を必ずチェックする必要があります。">
+          <div class="quiz-q">Q1. サーバーが <code>404 Not Found</code> を返したとき、<code>try { const res = await fetch(...); } catch (e) { ... }</code> の挙動は？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. 自動的に <code>catch (e)</code> ブロックへ飛ぶ</button>
+            <button class="quiz-opt" type="button" data-correct="true">B. <code>catch</code> には入らず、<code>res.ok</code> が <code>false</code> の状態で次の行へ進む</button>
+            <button class="quiz-opt" type="button" data-correct="false">C. 自動的に3回リトライされる</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="POST で JSON 文字列を送るときは、headers に 'Content-Type': 'application/json' を指定しないと、Express の express.json() が JSON として解析してくれません。">
+          <div class="quiz-q">Q2. <code>fetch</code> で <code>POST</code> 送信したのに、Express 側で <code>req.body</code> が空オブジェクト <code>{}</code> になった。フロント側で忘れている可能性が高いのは？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="true">A. <code>headers: { "Content-Type": "application/json" }</code> の指定</button>
+            <button class="quiz-opt" type="button" data-correct="false">B. <code>res.status(200)</code> の指定</button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>async</code> の代わりに <code>sync</code> を書くこと</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第1段階・第3章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch02-express-api.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第2章：Express で CRUD API を作る</span>
+          </a>
+          <a class="nav-next" href="./ch04-review-and-debug.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第4章：DevTools デバッグ＆復習演習</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>バックエンド開発 学習テキスト｜ロードマップ対応</title>
+  <title>バックエンド開発 学習テキスト｜全5段階ロードマップ完全版</title>
   <link rel="stylesheet" href="./assets/style.css">
 </head>
 <body data-page="portal">
   <header class="topbar">
     <div class="topbar-left">
       <a class="brand" href="./index.html">
-        <span class="brand-badge">TEXTBOOK</span>
+        <span class="brand-badge">ALL 5 STAGES</span>
         <span>バックエンド開発 学習テキスト</span>
       </a>
     </div>
@@ -23,164 +23,233 @@
     <div class="container-wide">
       <section class="hero">
         <div class="chapter-meta">
-          <span class="pill pill-primary">5段階ロードマップ対応</span>
-          <span class="pill pill-accent">第2段階：SQL・データベース基礎 公開中</span>
+          <span class="pill pill-primary">全5段階・計24章 収録</span>
+          <span class="pill pill-accent">現在地：第2段階（SQL・DBの基礎）</span>
         </div>
-        <h1>バックエンド開発 実践テキスト</h1>
+        <h1>バックエンド開発 実践テキスト（完全版）</h1>
         <p class="lead">
-          フロントエンド（React）＋ バックエンド（Node.js / Express）の基礎から、SQL・データベース設計・ログイン認証・公開・TypeScript化までを体系的に学ぶ自作教材です。
+          Node.js + Express の API 基礎から、SQL・データベース設計、DB連携・ログイン認証・Webセキュリティ、本番公開（Cloudflare Pages ＋ Render ＋ Neon）、TypeScript 化まで、ロードマップ全5段階を網羅した自作教材です。
         </p>
+        <div style="margin-top:18px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+            <strong id="overall-progress-label">全体進捗：0 / 24 章完了（0%）</strong>
+          </div>
+          <div class="progress-track">
+            <div id="overall-progress-fill" class="progress-fill"></div>
+          </div>
+        </div>
       </section>
 
       <div class="callout callout-tip">
-        <div class="callout-title">この教材の設計方針（コピペ防止＆応用力重視）</div>
+        <div class="callout-title">コピペ防止＆応用力重視の教材設計</div>
         <p>
-          この教材では、練習の題材としてあえて<strong>「街の図書館・貸出管理システム（<code>members</code>・<code>books</code>・<code>loans</code>）」</strong>を使います。
-          「1対多の関係」「日付・期限の並び替え」「基本CRUD」といった<strong>構造の本質</strong>は実践アプリと同じですが題材が異なるため、教材で仕組みを学んだあとに<strong>自分のアプリへ自力で応用して設計・実装する力</strong>が身につきます。
+          全5段階を通して、あえて別ドメインの<strong>「街の図書館・貸出管理システム（<code>members</code>・<code>books</code>・<code>loans</code>）」</strong>を統一題材にしています。ここで本質と書き方を理解してから、自分の賞味期限管理アプリへ自力で応用して設計・実装できる構成です。
         </p>
       </div>
 
-      <!-- 5段階ロードマップ -->
-      <h2 id="roadmap">全体ロードマップ（5段階）</h2>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>段階</th>
-              <th>テーマ</th>
-              <th>ゴール</th>
-              <th>ステータス</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><strong>第1段階</strong></td>
-              <td>Node.js + Express で API 作成</td>
-              <td>Express の API 経由で一覧表示・追加・削除ができる</td>
-              <td><span class="pill stage-badge-done">完了</span></td>
-            </tr>
-            <tr>
-              <td><strong>第2段階</strong></td>
-              <td>SQL・データベースの基礎</td>
-              <td>RDB と基本 SQL を理解し、アプリのテーブル設計書（ER図）を書ける</td>
-              <td><span class="pill stage-badge-now">現在地・公開中</span></td>
-            </tr>
-            <tr>
-              <td><strong>第3段階</strong></td>
-              <td>DB連携・ログイン・セキュリティ</td>
-              <td>DB に永続化し、ユーザー認証・認可とセキュリティ対策を実装できる</td>
-              <td><span class="pill stage-badge-soon">順次作成予定</span></td>
-            </tr>
-            <tr>
-              <td><strong>第4段階</strong></td>
-              <td>デプロイして公開</td>
-              <td>Cloudflare Pages 等で公開し、スマホからも使える状態にする</td>
-              <td><span class="pill stage-badge-soon">順次作成予定</span></td>
-            </tr>
-            <tr>
-              <td><strong>第5段階</strong></td>
-              <td>TypeScript で書き直し</td>
-              <td>フロント・バックともに型安全な構成に移行する</td>
-              <td><span class="pill stage-badge-soon">順次作成予定</span></td>
-            </tr>
-          </tbody>
-        </table>
+      <!-- 段階切替タブ -->
+      <h2 id="curriculum">段階別カリキュラム（タブで切替）</h2>
+      <div class="sim-tabs">
+        <button class="sim-tab" type="button" data-portal-tab="stage1">第1段階：Express API（復習・4章）</button>
+        <button class="sim-tab active" type="button" data-portal-tab="stage2">第2段階：SQL・DB基礎（現在地・7章）</button>
+        <button class="sim-tab" type="button" data-portal-tab="stage3">第3段階：DB・認証・セキュリティ（5章）</button>
+        <button class="sim-tab" type="button" data-portal-tab="stage4">第4段階：デプロイ・公開（4章）</button>
+        <button class="sim-tab" type="button" data-portal-tab="stage5">第5段階：TypeScript化（4章）</button>
       </div>
 
-      <!-- 第2段階の進捗と目次 -->
-      <h2 id="stage2">第2段階：SQL・データベースの基礎（全7章）</h2>
-      <div class="card" style="margin-bottom: 20px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-          <strong id="stage2-progress-label">第2段階 進捗：0 / 7 章完了（0%）</strong>
-          <a class="btn btn-primary" href="./stage2/ch01-rdb-basics.html">第1章から始める →</a>
+      <!-- STAGE 1 -->
+      <section data-portal-panel="stage1" style="display:none;">
+        <div class="card" style="margin-bottom:18px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <div>
+              <span class="pill stage-badge-done" style="margin-right:8px;">完了・復習用</span>
+              <strong id="stage1-progress-label">第1段階 進捗：0 / 4 章完了（0%）</strong>
+            </div>
+            <a class="btn btn-primary" href="./stage1/ch01-http-rest-node.html">第1段階を開く →</a>
+          </div>
+          <div class="progress-track"><div id="stage1-progress-fill" class="progress-fill"></div></div>
         </div>
-        <div class="progress-track">
-          <div id="stage2-progress-fill" class="progress-fill"></div>
+        <div class="grid-2">
+          <a class="card card-link" href="./stage1/ch01-http-rest-node.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-accent">第1章</span><span class="pill" data-portal-badge="s1-ch01">未完了</span></div>
+            <h3>Node.js・HTTP・REST API の仕組み</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;"><code>package.json</code> / <code>node_modules</code>、HTTP の4要素、REST API 設計、ステータスコードを整理します。</p>
+          </a>
+          <a class="card card-link" href="./stage1/ch02-express-api.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-accent">第2章</span><span class="pill" data-portal-badge="s1-ch02">未完了</span></div>
+            <h3>Express で CRUD API を作る</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">ミドルウェア（<code>express.json()</code>）、<code>req.body / params / query</code>、サーバー側 ID 採番とエラー返却。</p>
+          </a>
+          <a class="card card-link" href="./stage1/ch03-cors-and-fetch.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-accent">第3章</span><span class="pill" data-portal-badge="s1-ch03">未完了</span></div>
+            <h3>CORS と非同期通信（fetch / async・await）</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">オリジンの3要素、<code>OPTIONS</code> プリフライト、<code>fetch</code> の <code>res.ok</code> チェック必須の罠。</p>
+          </a>
+          <a class="card card-link" href="./stage1/ch04-review-and-debug.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-accent">第4章</span><span class="pill" data-portal-badge="s1-ch04">未完了</span></div>
+            <h3>DevTools デバッグ＆復習演習</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">Network タブの読み方、フロント/バック切り分けルール、よくあるトラブル表と <code>PATCH</code> 演習。</p>
+          </a>
         </div>
-      </div>
+      </section>
 
-      <div class="grid-2">
-        <a class="card card-link" href="./stage2/ch01-rdb-basics.html">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-            <span class="pill pill-primary">第1章</span>
-            <span class="pill" data-portal-badge="s2-ch01">未完了</span>
+      <!-- STAGE 2 -->
+      <section data-portal-panel="stage2">
+        <div class="card" style="margin-bottom:18px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <div>
+              <span class="pill stage-badge-now" style="margin-right:8px;">現在地</span>
+              <strong id="stage2-progress-label">第2段階 進捗：0 / 7 章完了（0%）</strong>
+            </div>
+            <a class="btn btn-primary" href="./stage2/ch01-rdb-basics.html">第2段階を始める →</a>
           </div>
-          <h3>RDBの基本概念・データ型・キーと制約</h3>
-          <p style="color:var(--text-muted); font-size:0.9rem; margin-bottom:0;">
-            なぜ RDB を使うのか？テーブル・カラム・レコード・NULL・データ型・主キー・外部キー・各種制約（NOT NULL / UNIQUE 等）を図解で学びます。
-          </p>
-        </a>
+          <div class="progress-track"><div id="stage2-progress-fill" class="progress-fill"></div></div>
+        </div>
+        <div class="grid-2">
+          <a class="card card-link" href="./stage2/ch01-rdb-basics.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第1章</span><span class="pill" data-portal-badge="s2-ch01">未完了</span></div>
+            <h3>RDBの基本概念・データ型・キーと制約</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">テーブル・カラム・レコード・NULL・データ型（MySQL/PostgreSQL）・主キー/外部キー・制約を図解。</p>
+          </a>
+          <a class="card card-link" href="./stage2/ch02-ddl-setup.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第2章</span><span class="pill" data-portal-badge="s2-ch02">未完了</span></div>
+            <h3>テーブル作成（DDL）と実習DBの構築</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;"><code>CREATE TABLE</code> / <code>ALTER</code> / <code>DROP</code> と実習 DB（<code>library_practice</code>）のセットアップ。</p>
+          </a>
+          <a class="card card-link" href="./stage2/ch03-select-where-order.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第3章</span><span class="pill" data-portal-badge="s2-ch03">未完了</span></div>
+            <h3>データ取得の基礎（SELECT / WHERE / ORDER BY）</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">条件絞り込み、<code>IS NULL</code> の罠、日付昇順並び替え、<code>LIMIT</code>、基本集計 <code>COUNT</code>。</p>
+          </a>
+          <a class="card card-link" href="./stage2/ch04-crud-write.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第4章</span><span class="pill" data-portal-badge="s2-ch04">未完了</span></div>
+            <h3>データの登録・更新・削除（INSERT / UPDATE / DELETE）</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;"><code>WHERE</code> 忘れ事故を防ぐ安全確認手順と、UNIQUE / FOREIGN KEY 制約エラーの実体験。</p>
+          </a>
+          <a class="card card-link" href="./stage2/ch05-join.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第5章</span><span class="pill" data-portal-badge="s2-ch05">未完了</span></div>
+            <h3>複数テーブルの結合（INNER JOIN / LEFT JOIN）</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">インタラクティブ結合シミュレーターで結合方式を比較し、3テーブル結合まで書けるようにします。</p>
+          </a>
+          <a class="card card-link" href="./stage2/ch06-table-design.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第6章</span><span class="pill" data-portal-badge="s2-ch06">未完了</span></div>
+            <h3>テーブル設計・正規化・ER図の書き方</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">更新/削除異常、第1〜3正規形、1対多・多対多、カラスの足 ER 図、命名規則とテーブル定義書。</p>
+          </a>
+          <a class="card card-link" href="./stage2/ch07-practice-and-cheat.html" style="grid-column:1 / -1;">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-accent">第7章（仕上げ）</span><span class="pill" data-portal-badge="s2-ch07">未完了</span></div>
+            <h3>総合ハンズオン演習（全10問）・設計チャレンジ・SQL＆PostgreSQLチートシート</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">DBeaver で解く SQL 演習、別題材設計チャレンジ、自力設計チェックシート、PostgreSQL 移行早見表。</p>
+          </a>
+        </div>
+      </section>
 
-        <a class="card card-link" href="./stage2/ch02-ddl-setup.html">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-            <span class="pill pill-primary">第2章</span>
-            <span class="pill" data-portal-badge="s2-ch02">未完了</span>
+      <!-- STAGE 3 -->
+      <section data-portal-panel="stage3" style="display:none;">
+        <div class="card" style="margin-bottom:18px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <strong id="stage3-progress-label">第3段階 進捗：0 / 5 章完了（0%）</strong>
+            <a class="btn btn-primary" href="./stage3/ch01-express-db.html">第3段階を開く →</a>
           </div>
-          <h3>テーブル作成（DDL）と実習DBの構築</h3>
-          <p style="color:var(--text-muted); font-size:0.9rem; margin-bottom:0;">
-            <code>CREATE DATABASE</code>・<code>CREATE TABLE</code>・<code>ALTER TABLE</code> を学び、DBeaver 上に図書館サンプル DB（<code>library_practice</code>）を構築します。
-          </p>
-        </a>
+          <div class="progress-track"><div id="stage3-progress-fill" class="progress-fill"></div></div>
+        </div>
+        <div class="grid-2">
+          <a class="card card-link" href="./stage3/ch01-express-db.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第1章</span><span class="pill" data-portal-badge="s3-ch01">未完了</span></div>
+            <h3>Express と DB 接続・環境変数（.env）管理</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;"><code>pg.Pool</code>、プレースホルダ CRUD、<code>.env / .gitignore / .env.example</code>、生 SQL vs Prisma。</p>
+          </a>
+          <a class="card card-link" href="./stage3/ch02-password-and-auth.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第2章</span><span class="pill" data-portal-badge="s3-ch02">未完了</span></div>
+            <h3>パスワードのハッシュ化と認証の仕組み</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;"><code>bcrypt</code>・ソルト、登録＆ログイン API フロー、JWT 認証 vs セッション認証。</p>
+          </a>
+          <a class="card card-link" href="./stage3/ch03-jwt-cookie-middleware.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第3章</span><span class="pill" data-portal-badge="s3-ch03">未完了</span></div>
+            <h3>認証ミドルウェアと認可（他人のデータを守る）</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">JWT 構造、<code>HttpOnly</code> Cookie、<code>requireAuth</code>、認証 vs 認可（IDOR 防御）。</p>
+          </a>
+          <a class="card card-link" href="./stage3/ch04-web-security.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第4章</span><span class="pill" data-portal-badge="s3-ch04">未完了</span></div>
+            <h3>Web セキュリティ基礎（SQLi / XSS / CSRF）</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">SQL インジェクション攻撃の仕組みと完全防御、XSS/CSRF 対策、サーバー側バリデーション。</p>
+          </a>
+          <a class="card card-link" href="./stage3/ch05-react-auth-and-practice.html" style="grid-column:1 / -1;">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-accent">第5章（仕上げ）</span><span class="pill" data-portal-badge="s3-ch05">未完了</span></div>
+            <h3>React 認証連携＆セキュリティレビュー演習</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;"><code>credentials: "include"</code> と CORS 設定、React ログイン画面フロー、脆弱コード見抜き演習3問。</p>
+          </a>
+        </div>
+      </section>
 
-        <a class="card card-link" href="./stage2/ch03-select-where-order.html">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-            <span class="pill pill-primary">第3章</span>
-            <span class="pill" data-portal-badge="s2-ch03">未完了</span>
+      <!-- STAGE 4 -->
+      <section data-portal-panel="stage4" style="display:none;">
+        <div class="card" style="margin-bottom:18px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <strong id="stage4-progress-label">第4段階 進捗：0 / 4 章完了（0%）</strong>
+            <a class="btn btn-primary" href="./stage4/ch01-deploy-architecture.html">第4段階を開く →</a>
           </div>
-          <h3>データ取得の基礎（SELECT / WHERE / ORDER BY）</h3>
-          <p style="color:var(--text-muted); font-size:0.9rem; margin-bottom:0;">
-            条件絞り込み、<code>IS NULL</code> の落とし穴、日付の昇順・降順並び替え（<code>ORDER BY ... ASC</code>）、件数制限（<code>LIMIT</code>）、基本集計（<code>COUNT</code>）を習得します。
-          </p>
-        </a>
+          <div class="progress-track"><div id="stage4-progress-fill" class="progress-fill"></div></div>
+        </div>
+        <div class="grid-2">
+          <a class="card card-link" href="./stage4/ch01-deploy-architecture.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第1章</span><span class="pill" data-portal-badge="s4-ch01">未完了</span></div>
+            <h3>本番構成と dev / build の違い</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">Cloudflare Pages ＋ Render ＋ Neon の役割分担図、<code>dist/</code> ビルド、Render スリープ挙動。</p>
+          </a>
+          <a class="card card-link" href="./stage4/ch02-env-cors-https.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第2章</span><span class="pill" data-portal-badge="s4-ch02">未完了</span></div>
+            <h3>本番用の環境変数・CORS・HTTPS・Cookie 設定</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;"><code>VITE_API_URL</code> の注意点、<code>process.env.PORT</code>、<code>trust proxy</code>、クロスドメイン Cookie。</p>
+          </a>
+          <a class="card card-link" href="./stage4/ch03-deploy-steps.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第3章</span><span class="pill" data-portal-badge="s4-ch03">未完了</span></div>
+            <h3>公開ハンズオン手順（Neon → Render → Cloudflare）</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">DB 作成・SSL 接続・Render デプロイ・Cloudflare Pages 公開・GitHub 自動デプロイ（CI/CD）。</p>
+          </a>
+          <a class="card card-link" href="./stage4/ch04-troubleshooting-and-cheat.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-accent">第4章（まとめ）</span><span class="pill" data-portal-badge="s4-ch04">未完了</span></div>
+            <h3>公開時トラブルシューティング＆チェックリスト</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">CORS 末尾スラッシュ、Cookie 未送信、ポート検出失敗、SSL エラーなど公開時6大トラブル逆引き表。</p>
+          </a>
+        </div>
+      </section>
 
-        <a class="card card-link" href="./stage2/ch04-crud-write.html">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-            <span class="pill pill-primary">第4章</span>
-            <span class="pill" data-portal-badge="s2-ch04">未完了</span>
+      <!-- STAGE 5 -->
+      <section data-portal-panel="stage5" style="display:none;">
+        <div class="card" style="margin-bottom:18px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <strong id="stage5-progress-label">第5段階 進捗：0 / 4 章完了（0%）</strong>
+            <a class="btn btn-primary" href="./stage5/ch01-ts-basics.html">第5段階を開く →</a>
           </div>
-          <h3>データの登録・更新・削除（INSERT / UPDATE / DELETE）</h3>
-          <p style="color:var(--text-muted); font-size:0.9rem; margin-bottom:0;">
-            Webアプリの「追加・編集・削除」に直結する操作を学習。<code>WHERE</code> 忘れ事故を防ぐ実務手順や外部キー制約の挙動も体験します。
-          </p>
-        </a>
+          <div class="progress-track"><div id="stage5-progress-fill" class="progress-fill"></div></div>
+        </div>
+        <div class="grid-2">
+          <a class="card card-link" href="./stage5/ch01-ts-basics.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第1章</span><span class="pill" data-portal-badge="s5-ch01">未完了</span></div>
+            <h3>TypeScript の基礎と型設計</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">基本型・<code>type</code>・ユニオン型・ジェネリクス <code>&lt;T&gt;</code>・<code>unknown</code>＋型ガード・<code>strict</code> 設定。</p>
+          </a>
+          <a class="card card-link" href="./stage5/ch02-react-ts.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第2章</span><span class="pill" data-portal-badge="s5-ch02">未完了</span></div>
+            <h3>React × TypeScript（Props・State・イベント）</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">ドメイン型ファイル、API 関数の <code>Promise&lt;T&gt;</code>、<code>Props</code>、<code>useState&lt;T[]&gt;</code>、イベント型。</p>
+          </a>
+          <a class="card card-link" href="./stage5/ch03-express-ts.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第3章</span><span class="pill" data-portal-badge="s5-ch03">未完了</span></div>
+            <h3>Node.js + Express × TypeScript</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;"><code>@types/*</code>・<code>tsx</code>・<code>tsc</code>、認証用 <code>Request</code> 型拡張（<code>express.d.ts</code>）、型付き DB クエリ。</p>
+          </a>
+          <a class="card card-link" href="./stage5/ch04-migration-and-cheat.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-accent">第4章（完結）</span><span class="pill" data-portal-badge="s5-ch04">未完了</span></div>
+            <h3>スモールステップ移行ガイド＆チートシート</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">壊さず 1 ファイルずつ JS → TS 化する順序、Render 本番ビルド更新、頻出型エラー逆引き表。</p>
+          </a>
+        </div>
+      </section>
 
-        <a class="card card-link" href="./stage2/ch05-join.html">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-            <span class="pill pill-primary">第5章</span>
-            <span class="pill" data-portal-badge="s2-ch05">未完了</span>
-          </div>
-          <h3>複数テーブルの結合（INNER JOIN / LEFT JOIN）</h3>
-          <p style="color:var(--text-muted); font-size:0.9rem; margin-bottom:0;">
-            インタラクティブ結合シミュレーターで <code>INNER JOIN</code> と <code>LEFT JOIN</code> の違いを視覚的に理解し、3テーブル結合まで書けるようにします。
-          </p>
-        </a>
-
-        <a class="card card-link" href="./stage2/ch06-table-design.html">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-            <span class="pill pill-primary">第6章</span>
-            <span class="pill" data-portal-badge="s2-ch06">未完了</span>
-          </div>
-          <h3>テーブル設計・正規化・ER図の書き方</h3>
-          <p style="color:var(--text-muted); font-size:0.9rem; margin-bottom:0;">
-            なぜ分割するのか（更新異常・削除異常）、第1〜第3正規形、1対多と多対多、ER図（カラスの足記法）、命名規則とテーブル定義書の作成方法を学びます。
-          </p>
-        </a>
-
-        <a class="card card-link" href="./stage2/ch07-practice-and-cheat.html" style="grid-column: 1 / -1;">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-            <span class="pill pill-accent">第7章（仕上げ）</span>
-            <span class="pill" data-portal-badge="s2-ch07">未完了</span>
-          </div>
-          <h3>総合ハンズオン演習・設計チャレンジ・SQL＆PostgreSQLチートシート</h3>
-          <p style="color:var(--text-muted); font-size:0.9rem; margin-bottom:0;">
-            DBeaverで解く全10問のSQL総合問題、別テーマのテーブル設計チャレンジ、自分のアプリ設計用ワークシート、MySQL⇄PostgreSQL差分付きチートシートを収録しています。
-          </p>
-        </a>
-      </div>
-
-      <!-- 第2段階 完了チェックリスト -->
-      <h2 id="checklist">第2段階 完了チェックリスト（ロードマップ連動）</h2>
-      <p>以下の4項目すべてにチェックが入れられれば、第2段階はクリアです！</p>
+      <!-- 第2段階 完了チェックリスト（現在地用） -->
+      <h2 id="checklist">現在地（第2段階）完了チェックリスト</h2>
       <ul class="checklist">
         <li>
           <input type="checkbox" id="chk-s2-1" data-check-id="s2-goal-1">
@@ -199,13 +268,6 @@
           <label for="chk-s2-4">自分のアプリのテーブル定義（カラム名・データ型・主キー・外部キー・制約・ER図）を自力でまとめられた</label>
         </li>
       </ul>
-
-      <div class="callout callout-pg">
-        <div class="callout-title">PostgreSQL への将来移行について</div>
-        <p>
-          この教材の実習コードは現在の環境に合わせて <strong>MySQL</strong> でそのまま動くように書いていますが、将来 PostgreSQL に切り替えるときに違いが出る箇所（自動採番、日付関数、型名など）には毎回 <strong>「PostgreSQL との違いメモ」</strong> を添えています。
-        </p>
-      </div>
     </div>
   </main>
 

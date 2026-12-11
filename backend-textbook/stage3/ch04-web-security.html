@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第3段階・第4章：Webセキュリティ基礎｜バックエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage3" data-chapter-id="s3-ch04">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 3</span>
+        <span>バックエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第3段階：DB連携・認証・セキュリティ</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-primary">第3段階</span>
+            <span class="pill">第4章 / 全5章</span>
+            <span class="pill">目安：30分</span>
+          </div>
+          <h1>第4章：Web セキュリティ基礎（SQLi / XSS / CSRF / バリデーション）</h1>
+          <p class="lead">
+            インターネットに公開するアプリを作る前に必ず押さえておくべき「4大セキュリティ対策」を、実際の攻撃の仕組みとセットで理解します。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li>SQL インジェクションが起きる仕組みと、プレースホルダで完全に防げる理由を説明できる</li>
+            <li>XSS と CSRF の違い、および React＋<code>HttpOnly</code> Cookie＋CORS でどう守るか理解できる</li>
+            <li>なぜフロントエンドだけでなく<strong>サーバー側でも入力バリデーションが必要</strong>かを説明できる</li>
+          </ul>
+        </div>
+
+        <h2 id="sqli">1. SQL インジェクション（SQLi）と完全防御</h2>
+        <p>
+          ユーザーの入力値を文字列連結（テンプレートリテラル <code>`${...}`</code>）でそのまま SQL に埋め込むと、入力値に SQL 文を混ぜ込まれてデータベースを乗っ取られる超危険な脆弱性です。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header"><span>❌ 危険なコード（文字列連結）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">// 攻撃者が email に「' OR '1'='1」と入力すると…
+const sql = `SELECT * FROM members WHERE email = '${email}'`;
+// 実際に実行される SQL：
+// SELECT * FROM members WHERE email = '' OR '1'='1'  ← 全会員のレコードが返ってしまう！
+await pool.query(sql);</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-header"><span>✅ 安全なコード（プレースホルダ / バインド変数）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">// SQLの「構造」と「値」を分離して DB に渡すため、入力は絶対に SQL 命令として解釈されない！
+await pool.query(
+  "SELECT id, name, email FROM members WHERE email = $1",
+  [email]
+);</code></pre>
+        </div>
+
+        <h2 id="xss">2. XSS（クロスサイトスクリプティング）</h2>
+        <p>
+          入力欄に <code>&lt;script&gt;...悪意あるJS...&lt;/script&gt;</code> を紛れ込ませ、別のユーザーのブラウザ上で不正な JavaScript を実行させる攻撃です。
+        </p>
+        <ul>
+          <li><strong>対策①（表示時のエスケープ）</strong>：React の通常の JSX（<code>&lt;p&gt;{book.title}&lt;/p&gt;</code>）は自動で安全な文字列に変換してくれるため強力です。<code>dangerouslySetInnerHTML</code> は原則使わないこと。</li>
+          <li><strong>対策②（トークン保管）</strong>：万が一 XSS が起きても、JWT を <code>localStorage</code> ではなく <strong><code>HttpOnly</code> Cookie</strong> に保存していれば、JavaScript からトークンを盗めません。</li>
+        </ul>
+
+        <h2 id="csrf">3. CSRF（クロスサイトリクエストフォージェリ）</h2>
+        <p>
+          ログイン済みのユーザーが、うっかり悪意ある別サイト（<code>https://evil.example</code>）を開いたとき、そのサイトから勝手に「あなたのアプリへの削除リクエスト」を送信させる攻撃です（Cookie はブラウザが自動送信する性質があるため）。
+        </p>
+        <ul>
+          <li><strong>対策①</strong>：Cookie に <strong><code>SameSite</code></strong> 属性を適切に設定する。</li>
+          <li><strong>対策②</strong>：Express の CORS 設定で、許可する <code>origin</code> を自分のフロントエンド URL だけに限定する（<code>origin: "*"</code> は使わない）。</li>
+          <li><strong>対策③</strong>：データの追加・変更・削除は必ず <code>POST / PUT / DELETE</code>（<code>Content-Type: application/json</code>）で行い、<code>GET</code> リクエストでデータを書き換えない。</li>
+        </ul>
+
+        <h2 id="validation">4. サーバー側での入力バリデーション</h2>
+        <p>
+          HTML の <code>required</code> 属性や React 側のチェックは、<strong>「ユーザーに親切な UI」のため</strong>のものであり、セキュリティ対策にはなりません。DevTools や <code>curl</code> を使えばフロント画面を素通りして直接 API へ空文字や 100万文字の文字列・不正な日付を送れるからです。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header"><span>JavaScript（サーバー側バリデーションの基本例）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">function isValidDateString(str) {
+  // "YYYY-MM-DD" 形式かつ実在する日付かチェック
+  if (typeof str !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(str)) return false;
+  const date = new Date(str + "T00:00:00Z");
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(str);
+}
+
+app.post("/api/loans", requireAuth, async (req, res) => {
+  const { bookId, dueDate } = req.body;
+  if (!Number.isInteger(bookId) || bookId &lt;= 0) {
+    return res.status(400).json({ error: "bookId は正の整数で指定してください" });
+  }
+  if (!isValidDateString(dueDate)) {
+    return res.status(400).json({ error: "dueDate は YYYY-MM-DD 形式で指定してください" });
+  }
+  // ここから安心して DB 保存処理へ進む
+});</code></pre>
+        </div>
+
+        <h2 id="quiz">5. 理解度チェッククイズ</h2>
+        <div class="quiz-box" data-explain="文字列連結で SQL を作ると入力値が SQL 命令として解釈されてしまいます。プレースホルダ（$1, ?）または Prisma 等の ORM を使うのが確実な対策です。">
+          <div class="quiz-q">Q1. SQL インジェクションを確実に防ぐための最も正しい書き方はどれ？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>`SELECT * FROM books WHERE title = '${req.query.q}'`</code></button>
+            <button class="quiz-opt" type="button" data-correct="true">B. <code>pool.query("SELECT * FROM books WHERE title = $1", [req.query.q])</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">C. React の <code>&lt;input required /&gt;</code> を付ける</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第3段階・第4章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch03-jwt-cookie-middleware.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第3章：JWT/Cookie・認証ミドルウェア・認可</span>
+          </a>
+          <a class="nav-next" href="./ch05-react-auth-and-practice.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第5章：React連携・総合演習＆早見表</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

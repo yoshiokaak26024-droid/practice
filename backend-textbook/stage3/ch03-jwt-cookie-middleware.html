@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第3段階・第3章：JWT/Cookie・認証ミドルウェア・認可｜バックエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage3" data-chapter-id="s3-ch03">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 3</span>
+        <span>バックエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第3段階：DB連携・認証・セキュリティ</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-primary">第3段階</span>
+            <span class="pill">第3章 / 全5章</span>
+            <span class="pill">目安：35分</span>
+          </div>
+          <h1>第3章：認証ミドルウェアと認可（他人のデータを守る）</h1>
+          <p class="lead">
+            ログインした本人だけが自分の API を呼べるようにする<strong>認証ミドルウェア</strong>と、他人のデータへの不正アクセスを防ぐ<strong>認可（アクセス制御）</strong>を徹底理解します。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li>JWT の3部構成（Header / Payload / Signature）と「Payload は暗号化されていない」注意点を知っている</li>
+            <li>認証ミドルウェア（<code>requireAuth</code>）と <code>/api/auth/me</code>・<code>/api/auth/logout</code> を実装できる</li>
+            <li><strong>認証（Authentication）</strong>と<strong>認可（Authorization）</strong>の違いを説明し、他人のレコード削除を防げる</li>
+          </ul>
+        </div>
+
+        <h2 id="jwt-structure">1. JWT の中身と <code>HttpOnly</code> Cookie</h2>
+        <p>
+          JWT は <code>xxxxx.yyyyy.zzzzz</code> のようにドットで区切られた3つの文字列です。
+        </p>
+        <ul>
+          <li><strong>Header</strong>：署名アルゴリズムの情報</li>
+          <li><strong>Payload</strong>：<code>{ memberId: 2, exp: ... }</code> のようなデータ（<strong>※Base64 変換しているだけで暗号化ではない！誰でも読めるのでパスワード等の秘密情報は絶対に入れない</strong>）</li>
+          <li><strong>Signature（署名）</strong>：サーバーだけが知る <code>JWT_SECRET</code> で作った改ざん検知用の印鑑。1文字でも書き換えられると <code>jwt.verify()</code> が即エラーを出す！</li>
+        </ul>
+
+        <h3>Cookie の安全な3属性</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>属性</th>
+                <th>効果</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>httpOnly: true</code></td>
+                <td>ブラウザの JavaScript（<code>document.cookie</code>）からトークンを読み取れなくする（XSS 対策の切り札！）</td>
+              </tr>
+              <tr>
+                <td><code>secure: true</code></td>
+                <td>HTTPS 通信のときだけ送信する（本番公開時は必須）</td>
+              </tr>
+              <tr>
+                <td><code>sameSite: "lax"</code> / <code>"none"</code></td>
+                <td>別サイトからの不正な自動送信を防ぐ（CSRF 対策。本番で別ドメイン間通信するときは <code>"none"</code>＋<code>secure: true</code>）</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="auth-middleware">2. 認証ミドルウェア（<code>requireAuth</code>）を作る</h2>
+        <p>
+          <code>cookie-parser</code> パッケージを使うと、Express 側で <code>req.cookies.token</code> として Cookie を簡単に読めます。認証チェックをミドルウェアにしておけば、保護したい API に差し込むだけで使い回せます。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header"><span>JavaScript（middleware/requireAuth.js）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">import jwt from "jsonwebtoken";
+
+export function requireAuth(req, res, next) {
+  const token = req.cookies.token;
+  if (!token) {
+    return res.status(401).json({ error: "ログインが必要です" });
+  }
+
+  try {
+    // 署名と有効期限を検証する
+    const payload = jwt.verify(token, process.env.JWT_SECRET);
+    // 検証済みのユーザー情報を req に乗せて次のルートへ渡す！
+    req.member = { id: payload.memberId, email: payload.email };
+    next(); // ← これを呼んで初めて次のルート処理に進む
+  } catch (err) {
+    return res.status(401).json({ error: "セッションが無効または期限切れです" });
+  }
+}</code></pre>
+        </div>
+
+        <h3><code>GET /api/auth/me</code> と <code>POST /api/auth/logout</code></h3>
+        <div class="code-block">
+          <div class="code-header"><span>JavaScript（ログイン状態の確認とログアウト）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">// 現在ログイン中の会員情報を返す（React 起動時に呼ぶ）
+app.get("/api/auth/me", requireAuth, async (req, res) => {
+  const result = await pool.query(
+    "SELECT id, name, email FROM members WHERE id = $1",
+    [req.member.id]
+  );
+  if (result.rowCount === 0) {
+    return res.status(401).json({ error: "会員が存在しません" });
+  }
+  res.json({ member: result.rows[0] });
+});
+
+// ログアウト（Cookie を消去する）
+app.post("/api/auth/logout", (req, res) => {
+  res.clearCookie("token", {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+  });
+  res.json({ message: "ログアウトしました" });
+});</code></pre>
+        </div>
+
+        <h2 id="authn-vs-authz">3. 超重要：「認証」と「認可」の違い（IDOR 脆弱性を防ぐ）</h2>
+        <div class="grid-2">
+          <div class="card">
+            <h4>認証（Authentication）＝「あなたは誰？」</h4>
+            <p style="font-size:0.9rem; margin-bottom:0;">
+              メール＋パスワードや JWT で「ログイン済みの会員 B（<code>id = 2</code>）である」と確認すること。
+            </p>
+          </div>
+          <div class="card">
+            <h4>認可（Authorization）＝「あなたにその権限はある？」</h4>
+            <p style="font-size:0.9rem; margin-bottom:0;">
+              「削除しようとしている貸出レコードの持ち主が、本当に会員 B（<code>id = 2</code>）か？」をサーバー側で確認すること。
+            </p>
+          </div>
+        </div>
+
+        <div class="callout callout-danger">
+          <div class="callout-title">致命的なバグ（IDOR）：認証だけして認可を忘れたコード</div>
+          <p>
+            画面（React）では自分のデータしか見えなくても、攻撃者は <code>curl</code> や DevTools から <code>DELETE /api/loans/1</code> のように<strong>他人の ID を直接叩く</strong>ことができます！<br>
+            さらに、<code>req.body.memberId</code> のように<strong>フロントから送られてきた ID を信じてはいけません</strong>。必ず検証済み JWT から取り出した <strong><code>req.member.id</code></strong> を使います。
+          </p>
+        </div>
+
+        <div class="code-block">
+          <div class="code-header"><span>NG例 vs 安全な OK例（認可チェックつき API）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">// ❌ NG：id だけで消しているため、会員Bが会員Aの貸出(id=1)を消せてしまう！
+app.delete("/api/loans/:id", requireAuth, async (req, res) => {
+  await pool.query("DELETE FROM loans WHERE id = $1", [req.params.id]);
+  res.json({ message: "削除しました" });
+});
+
+// ✅ OK：ログイン中の本人（req.member.id）のレコードしか絶対に消せない！
+app.delete("/api/loans/:id", requireAuth, async (req, res) => {
+  const loanId = Number(req.params.id);
+  const myMemberId = req.member.id; // ← JWTから復元した信頼できる自分のID
+
+  const result = await pool.query(
+    "DELETE FROM loans WHERE id = $1 AND member_id = $2 RETURNING id",
+    [loanId, myMemberId]
+  );
+
+  if (result.rowCount === 0) {
+    return res.status(404).json({ error: "削除対象が見つからないか、権限がありません" });
+  }
+  res.json({ message: "削除しました", id: loanId });
+});</code></pre>
+        </div>
+
+        <h2 id="quiz">4. 理解度チェッククイズ</h2>
+        <div class="quiz-box" data-explain="フロントエンドから送られてくる req.body の値は攻撃者が自由に改ざんできます。必ず認証ミドルウェアで署名検証した JWT の req.member.id を使い、WHERE id = $1 AND member_id = $2 で絞り込みます。">
+          <div class="quiz-q">Q1. ログイン中のユーザーが自分の貸出レコードを登録・削除するとき、所有者 ID（<code>member_id</code>）はどこから取得すべき？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. フロントエンドが送る <code>req.body.memberId</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">B. URL クエリの <code>req.query.memberId</code></button>
+            <button class="quiz-opt" type="button" data-correct="true">C. サーバー側で JWT を検証して取り出した <code>req.member.id</code></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第3段階・第3章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch02-password-and-auth.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第2章：パスワードハッシュと認証</span>
+          </a>
+          <a class="nav-next" href="./ch04-web-security.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第4章：Webセキュリティ（SQLi/XSS/CSRF）</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

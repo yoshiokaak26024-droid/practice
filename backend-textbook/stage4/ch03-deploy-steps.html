@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第4段階・第3章：Neon → Render → Cloudflare 公開手順｜バックエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage4" data-chapter-id="s4-ch03">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 4</span>
+        <span>バックエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第4段階：デプロイして公開</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-primary">第4段階</span>
+            <span class="pill">第3章 / 全4章</span>
+            <span class="pill">目安：30分</span>
+          </div>
+          <h1>第3章：公開ハンズオン手順（DB → Backend → Frontend）</h1>
+          <p class="lead">
+            公開作業は必ず<strong>土台から順番に（① DB → ② バックエンド → ③ フロントエンド）</strong>進めます。各サービスの URL や接続文字列を次のサービスへ順番に繋いでいく流れを押さえましょう。
+          </p>
+        </header>
+
+        <h2 id="step1-neon">Step 1：Neon で本番用 PostgreSQL を作る</h2>
+        <ol>
+          <li>Neon に GitHub アカウントでログインし、新しい Project を作成（リージョンは <code>Asia Pacific (Tokyo / Singapore)</code> など近い場所を選択）。</li>
+          <li>ダッシュボードに表示される <strong>Connection String</strong>（<code>postgresql://user:pass@ep-xxx.neon.tech/neondb?sslmode=require</code>）を控える。</li>
+          <li>Neon の画面にある <strong>SQL Editor</strong> を開き、第2段階で設計した <code>CREATE TABLE</code> 文を実行して本番テーブルを作成する。</li>
+        </ol>
+
+        <div class="code-block">
+          <div class="code-header"><span>backend/db.js（クラウド PostgreSQL の SSL 接続対応）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">import "dotenv/config";
+import pg from "pg";
+
+const { Pool } = pg;
+
+export const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  // 本番（Neon 等）は SSL 暗号化接続が必須
+  ssl: process.env.NODE_ENV === "production" ? { rejectUnauthorized: false } : false,
+});</code></pre>
+        </div>
+
+        <h2 id="step2-render">Step 2：Render へ Express バックエンドをデプロイする</h2>
+        <ol>
+          <li>Render に GitHub ログイン → <strong>New + → Web Service</strong> → 対象リポジトリを選択。</li>
+          <li>ビルド＆起動設定を入力する：
+            <div class="table-wrap" style="margin-top:8px;">
+              <table>
+                <thead><tr><th>設定項目</th><th>設定値（モノレポ構成の例）</th></tr></thead>
+                <tbody>
+                  <tr><td>Root Directory</td><td><code>backend</code></td></tr>
+                  <tr><td>Runtime</td><td><code>Node</code></td></tr>
+                  <tr><td>Build Command</td><td><code>npm install</code></td></tr>
+                  <tr><td>Start Command</td><td><code>node index.js</code>（または <code>npm start</code>）</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </li>
+          <li><strong>Environment Variables</strong> に以下を登録してデプロイ開始：
+            <ul>
+              <li><code>NODE_ENV</code> = <code>production</code></li>
+              <li><code>DATABASE_URL</code> = Step 1 で控えた Neon の接続文字列</li>
+              <li><code>JWT_SECRET</code> = ランダムな長い英数字（ローカルとは別の本番用を使う！）</li>
+              <li><code>FRONTEND_URL</code> = （Step 3 の Cloudflare Pages URL が決まったら設定・更新する）</li>
+            </ul>
+          </li>
+          <li>デプロイ完了後、発行された URL（例：<code>https://library-api.onrender.com/api/health</code>）をブラウザで開き、JSON が返ることを確認！</li>
+        </ol>
+
+        <h2 id="step3-cloudflare">Step 3：Cloudflare Pages へ React フロントを公開する</h2>
+        <ol>
+          <li>Cloudflare ダッシュボード → <strong>Workers &amp; Pages → Create → Pages → Connect to Git</strong> で同じリポジトリを選択。</li>
+          <li>ビルド設定を入力する：
+            <div class="table-wrap" style="margin-top:8px;">
+              <table>
+                <thead><tr><th>設定項目</th><th>設定値</th></tr></thead>
+                <tbody>
+                  <tr><td>Root directory（Path）</td><td><code>my-react-app</code>（フロントのフォルダ名）</td></tr>
+                  <tr><td>Build command</td><td><code>npm run build</code></td></tr>
+                  <tr><td>Build output directory</td><td><code>dist</code></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </li>
+          <li><strong>Environment variables</strong> に <code>VITE_API_URL</code> = Step 2 の Render URL（末尾に <code>/</code> を付けない！）を設定してデプロイ。</li>
+          <li>発行された <code>https://xxx.pages.dev</code> の URL を控えたら、<strong>Render の <code>FRONTEND_URL</code> 環境変数へ設定して再デプロイ</strong>する（これで CORS が通る！）。</li>
+        </ol>
+
+        <h2 id="cicd">4. GitHub 連携の自動デプロイ（CI/CD）</h2>
+        <p>
+          一度 Render と Cloudflare Pages を GitHub に繋いでしまえば、以降はコードを修正して <strong><code>git push origin main</code> するだけで自動的にビルド＆本番反映</strong>されます。これが実務でよく聞く <strong>CD（継続的デプロイ）</strong> の基本体験です。
+        </p>
+
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第4段階・第3章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch02-env-cors-https.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第2章：本番の環境変数・CORS・HTTPS</span>
+          </a>
+          <a class="nav-next" href="./ch04-troubleshooting-and-cheat.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第4章：公開トラブル集＆チートシート</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

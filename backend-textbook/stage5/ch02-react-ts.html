@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第5段階・第2章：React × TypeScript｜バックエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage5" data-chapter-id="s5-ch02">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 5</span>
+        <span>バックエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第5段階：TypeScript で書き直し</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-primary">第5段階</span>
+            <span class="pill">第2章 / 全4章</span>
+            <span class="pill">目安：30分</span>
+          </div>
+          <h1>第2章：React × TypeScript（Props・State・イベント・API）</h1>
+          <p class="lead">
+            React の <code>.jsx</code> を <code>.tsx</code> に書き換えるときに必要な型付けは、実は<strong>「Props」「useState」「イベント」「API 関数」の4パターンだけ</strong>です。図書館アプリのコンポーネント例で一気に押さえましょう。
+          </p>
+        </header>
+
+        <h2 id="types-file">1. まずは型定義ファイルを作る（<code>src/types/loan.ts</code>）</h2>
+        <div class="code-block">
+          <div class="code-header"><span>TypeScript（src/types/loan.ts）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-ts">export type Loan = {
+  id: number;
+  bookTitle: string;
+  dueDate: string;
+  returnedAt: string | null;
+};
+
+export type Member = {
+  id: number;
+  name: string;
+  email: string;
+};</code></pre>
+        </div>
+
+        <h2 id="api-ts">2. API モジュールの型付け（<code>src/api/loanApi.ts</code>）</h2>
+        <div class="code-block">
+          <div class="code-header"><span>TypeScript（src/api/loanApi.ts）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-ts">import type { Loan } from "../types/loan";
+
+const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:3000";
+
+export async function fetchLoans(): Promise&lt;Loan[]&gt; {
+  const res = await fetch(`${API_BASE}/api/loans`, { credentials: "include" });
+  if (!res.ok) throw new Error(`取得に失敗しました (${res.status})`);
+  return res.json() as Promise&lt;Loan[]&gt;;
+}
+
+export async function deleteLoan(id: number): Promise&lt;void&gt; {
+  const res = await fetch(`${API_BASE}/api/loans/${id}`, {
+    method: "DELETE",
+    credentials: "include",
+  });
+  if (!res.ok) throw new Error(`削除に失敗しました (${res.status})`);
+}</code></pre>
+        </div>
+
+        <h2 id="props-state-events">3. Props・useState・イベント型の実例（<code>.tsx</code>）</h2>
+        <div class="code-block">
+          <div class="code-header"><span>TypeScript + JSX（src/components/LoanForm.tsx）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-ts">import { useState, type FormEvent, type ChangeEvent } from "react";
+
+// ① Props の型定義（関数 Props は引数と戻り値の型を書く）
+type LoanFormProps = {
+  onAdd: (title: string, dueDate: string) =&gt; Promise&lt;void&gt;;
+};
+
+export function LoanForm({ onAdd }: LoanFormProps) {
+  // ② useState：初期値が文字列なら自動で string と推論される。
+  //   配列 [] や null 初期値のときだけ明示する（例：useState&lt;string | null&gt;(null)）
+  const [title, setTitle] = useState("");
+  const [dueDate, setDueDate] = useState("");
+  const [error, setError] = useState&lt;string | null&gt;(null);
+
+  // ③ フォーム送信イベント型：FormEvent&lt;HTMLFormElement&gt;
+  const handleSubmit = async (e: FormEvent&lt;HTMLFormElement&gt;) =&gt; {
+    e.preventDefault();
+    setError(null);
+    try {
+      await onAdd(title, dueDate);
+      setTitle("");
+      setDueDate("");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "登録に失敗しました");
+    }
+  };
+
+  // ④ 入力変更イベント型：ChangeEvent&lt;HTMLInputElement&gt;
+  const handleTitleChange = (e: ChangeEvent&lt;HTMLInputElement&gt;) =&gt; {
+    setTitle(e.target.value);
+  };
+
+  return (
+    &lt;form onSubmit={handleSubmit}&gt;
+      &lt;input type="text" value={title} onChange={handleTitleChange} /&gt;
+      &lt;input type="date" value={dueDate} onChange={(e) =&gt; setDueDate(e.target.value)} /&gt;
+      {error &amp;&amp; &lt;p&gt;{error}&lt;/p&gt;}
+      &lt;button type="submit"&gt;登録&lt;/button&gt;
+    &lt;/form&gt;
+  );
+}</code></pre>
+        </div>
+
+        <div class="callout callout-tip">
+          <div class="callout-title">イベント型を暗記しなくていいコツ</div>
+          <p>
+            上の <code>onChange={(e) =&gt; setDueDate(e.target.value)}</code> のように JSX の中にインラインで書くと、TypeScript が自動でイベント型を推論してくれます。外に関数を切り出したいときは、インラインの <code>e</code> にマウスホバーして表示された型をそのままコピーすれば OK です！
+          </p>
+        </div>
+
+        <h2 id="quiz">4. 理解度チェッククイズ</h2>
+        <div class="quiz-box" data-explain="空配列 [] だけでは中身が何の配列か推論できない（never[] になる）ため、useState<Loan[]>([]) のようにジェネリクスで明示します。">
+          <div class="quiz-q">Q1. 貸出リスト（<code>Loan[]</code>）を空配列で初期化する <code>useState</code> の正しい書き方は？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>const [loans, setLoans] = useState([]);</code></button>
+            <button class="quiz-opt" type="button" data-correct="true">B. <code>const [loans, setLoans] = useState&lt;Loan[]&gt;([]);</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>const [loans, setLoans] = useState&lt;Loan&gt;([]);</code></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第5段階・第2章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch01-ts-basics.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第1章：TypeScript の基礎と型設計</span>
+          </a>
+          <a class="nav-next" href="./ch03-express-ts.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第3章：Node.js + Express × TypeScript</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

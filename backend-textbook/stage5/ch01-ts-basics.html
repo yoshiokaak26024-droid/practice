@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第5段階・第1章：TypeScript の基礎と型設計｜バックエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage5" data-chapter-id="s5-ch01">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 5</span>
+        <span>バックエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第5段階：TypeScript で書き直し</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-primary">第5段階</span>
+            <span class="pill">第1章 / 全4章</span>
+            <span class="pill">目安：30分</span>
+          </div>
+          <h1>第1章：TypeScript の基礎と型設計</h1>
+          <p class="lead">
+            JavaScript のまま公開したアプリを TypeScript 化すると、スペルミス・<code>undefined</code> 参照・フロントとバックのデータ型ズレを<strong>実行する前にエディタが赤線で教えてくれる</strong>ようになります。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li>基本型・配列・オブジェクト型・<code>type</code> / <code>interface</code>・オプショナル（<code>?</code>）・ユニオン型を書ける</li>
+            <li>ジェネリクス（<code>Promise&lt;Book[]&gt;</code> など）の読み方・使い方がわかる</li>
+            <li>なぜ <code>any</code> を避けて <code>unknown</code> ＋型ガードを使うのかを説明できる</li>
+          </ul>
+        </div>
+
+        <h2 id="basic-types">1. よく使う型と <code>type</code> 定義</h2>
+        <div class="code-block">
+          <div class="code-header"><span>TypeScript（図書館ドメインの型定義例）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-ts">// 基本型
+const title: string = "SQL実践トレーニング";
+const year: number = 2024;
+const isAvailable: boolean = true;
+const tags: string[] = ["DB", "入門"];
+
+// ユニオン型（いくつかの候補のいずれか）＋ リテラル型
+type MemberPlan = "standard" | "premium";
+
+// オブジェクト型（type または interface）
+export type Loan = {
+  id: number;
+  memberId: number;
+  bookTitle: string;
+  dueDate: string;          // "YYYY-MM-DD"
+  returnedAt: string | null; // 未返却なら null（ユニオン型で明示！）
+  memo?: string;            // "?" は「あってもなくてもよい（省略可能）」
+};
+
+// 新規作成フォームの入力型など（Pick / Omit も便利！）
+export type CreateLoanInput = {
+  bookId: number;
+  dueDate: string;
+};</code></pre>
+        </div>
+
+        <h2 id="functions-generics">2. 関数の型とジェネリクス（<code>&lt;T&gt;</code>）</h2>
+        <p>
+          <strong>ジェネリクス（<code>&lt;T&gt;</code>）</strong>は「型の引数（入れ物の中身は何型でも当てはめられる）」です。React の <code>useState&lt;Book[]&gt;([])</code> や非同期関数の <code>Promise&lt;Loan&gt;</code> で毎日使います。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header"><span>TypeScript（関数と Promise&lt;T&gt; の型）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-ts">// 引数と戻り値に型を付ける
+function isOverdue(loan: Loan, today: string): boolean {
+  return loan.returnedAt === null &amp;&amp; loan.dueDate &lt; today;
+}
+
+// async 関数の戻り値は必ず Promise&lt;中身の型&gt; になる
+async function fetchJson&lt;T&gt;(url: string): Promise&lt;T&gt; {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()) as T;
+}
+
+// 呼ぶときに T = Loan[] を指定すると、loans が自動的に Loan[] 型になる！
+// const loans = await fetchJson&lt;Loan[]&gt;("/api/loans");</code></pre>
+        </div>
+
+        <h2 id="any-vs-unknown">3. <code>any</code> を封印し、<code>unknown</code> ＋型ガードを使う</h2>
+        <div class="callout callout-warn">
+          <div class="callout-title"><code>any</code> は「型チェックの電源を切るスイッチ」</div>
+          <p>
+            型エラーが出たときに <code>: any</code> を付けるとエラーは消えますが、TypeScript を使う意味も同時に消えます。外部から来る正体不明の値（<code>catch (err)</code> など）には <strong><code>unknown</code></strong> を使い、<code>if (err instanceof Error)</code> のように<strong>型ガード</strong>で安全に絞り込みます。
+          </p>
+        </div>
+
+        <div class="code-block">
+          <div class="code-header"><span>TypeScript（catch (err: unknown) の鉄板パターン）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-ts">try {
+  // 何らかの API 呼び出し
+} catch (err: unknown) {
+  const message = err instanceof Error ? err.message : "予期せぬエラーが発生しました";
+  console.error(message);
+}</code></pre>
+        </div>
+
+        <h2 id="tsconfig">4. <code>tsconfig.json</code> で必ず ON にする設定</h2>
+        <ul>
+          <li><code>"strict": true</code>：<code>null</code> / <code>undefined</code> チェックや暗黙の <code>any</code> 禁止を有効化する最重要設定。</li>
+          <li><code>"noEmit": true</code>（フロントエンド / Vite 側）：型チェックだけ TS に任せ、ビルド出力は Vite に任せる設定。</li>
+        </ul>
+
+        <h2 id="quiz">5. 理解度チェッククイズ</h2>
+        <div class="quiz-box" data-explain="未返却時は null、返却済みなら日付文字列が入るため string | null（ユニオン型）で定義すると、使うときに null チェック忘れをコンパイラが防いでくれます。">
+          <div class="quiz-q">Q1. 「返却済みなら日付文字列、未返却なら <code>null</code> が入る」<code>returnedAt</code> の型として最も適切なのは？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>any</code></button>
+            <button class="quiz-opt" type="button" data-correct="true">B. <code>string | null</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>string[]</code></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第5段階・第1章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="../index.html#stage5">
+            <span class="nav-dir">← 戻る</span>
+            <span class="nav-title">学習ポータル（第5段階）</span>
+          </a>
+          <a class="nav-next" href="./ch02-react-ts.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第2章：React × TypeScript</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

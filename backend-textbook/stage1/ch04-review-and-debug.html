@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第1段階・第4章：DevTools デバッグ＆復習演習｜バックエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage1" data-chapter-id="s1-ch04">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 1</span>
+        <span>バックエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第1段階：Node.js + Express API</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-accent">第1段階・まとめ</span>
+            <span class="pill">第4章 / 全4章</span>
+            <span class="pill">目安：25分</span>
+          </div>
+          <h1>第4章：DevTools デバッグ＆第1段階 復習演習</h1>
+          <p class="lead">
+            「画面が動かないとき、フロントが悪いかバックエンドが悪いかを自力で切り分けられる力」を固め、復習演習とチートシートで第1段階を盤石にします。
+          </p>
+        </header>
+
+        <h2 id="devtools">1. Chrome DevTools（Network タブ）の読み方</h2>
+        <p>
+          API が動かないときに最初に見るべき場所は、ブラウザで <code>F12</code> → <strong>Network（ネットワーク）タブ</strong> → <strong>Fetch/XHR</strong> フィルタです。
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>見るタブ</th>
+                <th>ここで確認できること</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Headers</strong></td>
+                <td>リクエスト先の URL・メソッド・ステータスコード・<code>Content-Type</code>・CORS ヘッダーが正しいか</td>
+              </tr>
+              <tr>
+                <td><strong>Payload</strong></td>
+                <td>フロントエンドからサーバーへ実際に送った JSON の中身（キー名のスペルミスが一発で見つかる！）</td>
+              </tr>
+              <tr>
+                <td><strong>Response / Preview</strong></td>
+                <td>サーバーから実際に返ってきた JSON やエラーメッセージ</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout callout-tip">
+          <div class="callout-title">切り分けの黄金ルール</div>
+          <ol>
+            <li><strong>Payload がおかしい / 通信自体が飛んでいない</strong> → <strong>フロントエンド（React）</strong>のバグ</li>
+            <li><strong>Payload は正しいのに Status が 400 / 404 / 500</strong> → <strong>バックエンド（Express）</strong>のバグ（サーバー側のターミナルログを見る！）</li>
+            <li><strong>Status が <code>CORS error</code> や <code>(failed) net::ERR_CONNECTION_REFUSED</code></strong> → Express サーバーが起動していない、ポート違い、または CORS 設定漏れ</li>
+          </ol>
+        </div>
+
+        <h2 id="troubleshooting">2. 第1段階 よくあるトラブル早見表</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>症状・エラー</th>
+                <th>よくある原因</th>
+                <th>直し方</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>Error: listen EADDRINUSE :::3000</code></td>
+                <td>別のターミナルで同じポート 3000 のサーバーがまだ動きっぱなし</td>
+                <td>古いサーバーを <code>Ctrl + C</code> で止めてから再起動</td>
+              </tr>
+              <tr>
+                <td><code>Cannot GET /api/books</code></td>
+                <td>URL パスの打ち間違い、または Express を編集後に再起動していない</td>
+                <td>ルート名を確認し、Express を再起動（<code>node --watch</code> を使うと自動再起動で便利）</td>
+              </tr>
+              <tr>
+                <td><code>req.body</code> が <code>undefined</code></td>
+                <td><code>app.use(express.json())</code> 未設定、またはフロントの <code>Content-Type</code> 漏れ</td>
+                <td>両方を確認する</td>
+              </tr>
+              <tr>
+                <td>削除しても 404 が返る</td>
+                <td><code>req.params.id</code>（文字列）と数値 ID を <code>===</code> 比較している</td>
+                <td><code>Number(req.params.id)</code> に変換する</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="review-exercise">3. 第1段階 復習演習</h2>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">復習問題：図書館 API に「返却期限の更新（PATCH）」を追加しよう</span>
+            <span class="pill pill-accent">思考＆コード確認</span>
+          </div>
+          <p>
+            第2章の <code>server.js</code>（配列 <code>books</code>）に対して、<strong><code>PATCH /api/books/:id</code></strong> を追加するとしたらどう書きますか？
+          </p>
+          <ul>
+            <li>リクエスト Body に <code>{ "dueDate": "2026-12-28" }</code> が送られてくる</li>
+            <li><code>dueDate</code> が空なら <code>400</code>、対象の本が存在しなければ <code>404</code> を返す</li>
+            <li>更新できたら <code>200</code> で更新後の本オブジェクトを JSON で返す</li>
+          </ul>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s1-ex-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを閉じる">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s1-ex-ans" data-label-show="解答例を見る" data-label-hide="解答を閉じる">解答例を見る</button>
+          </div>
+          <div id="s1-ex-hint" class="reveal-panel">
+            <code>const id = Number(req.params.id);</code> で数値化し、<code>books.find((b) => b.id === id)</code> で対象を探します。見つからなければ <code>404</code>、見つかれば <code>book.dueDate = dueDate;</code> で書き換えて返します。
+          </div>
+          <div id="s1-ex-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0;">
+              <div class="code-header"><span>解答例</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">app.patch("/api/books/:id", (req, res) => {
+  const id = Number(req.params.id);
+  const { dueDate } = req.body;
+
+  if (Number.isNaN(id) || !dueDate) {
+    return res.status(400).json({ error: "正しい id と dueDate が必要です" });
+  }
+
+  const book = books.find((b) => b.id === id);
+  if (!book) {
+    return res.status(404).json({ error: "対象の本が見つかりません" });
+  }
+
+  book.dueDate = dueDate;
+  res.status(200).json(book);
+});</code></pre>
+            </div>
+          </div>
+        </div>
+
+        <h2 id="cheatsheet">4. 第1段階 チートシート</h2>
+        <div class="code-block">
+          <div class="code-header"><span>Express 最小テンプレート</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">import express from "express";
+import cors from "cors";
+
+const app = express();
+app.use(cors({ origin: "http://localhost:5173" }));
+app.use(express.json());
+
+app.get("/api/health", (req, res) => res.json({ status: "ok" }));
+
+app.listen(3000, () => console.log("Listening on http://localhost:3000"));</code></pre>
+        </div>
+
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第1段階・第4章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch03-cors-and-fetch.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第3章：CORS と fetch / async・await</span>
+          </a>
+          <a class="nav-next" href="../stage2/ch01-rdb-basics.html">
+            <span class="nav-dir">次の段階へ →</span>
+            <span class="nav-title">第2段階 第1章：RDBの基本概念</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

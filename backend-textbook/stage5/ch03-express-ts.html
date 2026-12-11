@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第5段階・第3章：Node.js + Express × TypeScript｜バックエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage5" data-chapter-id="s5-ch03">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 5</span>
+        <span>バックエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第5段階：TypeScript で書き直し</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-primary">第5段階</span>
+            <span class="pill">第3章 / 全4章</span>
+            <span class="pill">目安：30分</span>
+          </div>
+          <h1>第3章：Node.js + Express × TypeScript</h1>
+          <p class="lead">
+            Express サーバーを TypeScript 化するためのパッケージ構成、開発実行（<code>tsx</code>）と本番ビルド（<code>tsc</code>）、そして認証ミドルウェア用の <strong><code>Request</code> 型拡張</strong>を学びます。
+          </p>
+        </header>
+
+        <h2 id="setup-express-ts">1. 必要な開発用パッケージ（<code>devDependencies</code>）</h2>
+        <p>
+          Express や <code>pg</code>、<code>bcrypt</code> 自体は JS で書かれているため、TypeScript 用の型定義パッケージ <strong><code>@types/*</code></strong> を <code>-D</code>（開発依存）で追加します。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header"><span>bash（backend/ で実行）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code>npm install -D typescript tsx @types/node @types/express @types/cors @types/cookie-parser @types/pg @types/bcrypt @types/jsonwebtoken
+npx tsc --init</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-header"><span>package.json の scripts 例（開発は tsx、本番は tsc → node）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code>{
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js"
+  }
+}</code></pre>
+        </div>
+
+        <h2 id="request-extend">2. 認証ミドルウェアで <code>req.member</code> を生やす型拡張</h2>
+        <p>
+          第3段階の <code>requireAuth</code> では <code>req.member = { id, email }</code> を代入しました。しかし標準の Express の <code>Request</code> 型には <code>member</code> プロパティが存在しないため、そのまま書くと TypeScript がエラーを出します。<br>
+          ここで使うのが<strong>宣言マージ（<code>src/types/express.d.ts</code>）</strong>です！
+        </p>
+
+        <div class="code-block">
+          <div class="code-header"><span>TypeScript（backend/src/types/express.d.ts）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-ts">export type AuthMember = {
+  id: number;
+  email: string;
+};
+
+// Express 標準の Request 型に member? を安全に拡張する
+declare global {
+  namespace Express {
+    interface Request {
+      member?: AuthMember;
+    }
+  }
+}</code></pre>
+        </div>
+
+        <h2 id="typed-route">3. 型安全な Express ミドルウェア＆DB クエリ</h2>
+        <div class="code-block">
+          <div class="code-header"><span>TypeScript（middleware/requireAuth.ts ＆ ルートの例）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-ts">import type { Request, Response, NextFunction } from "express";
+import jwt from "jsonwebtoken";
+import { pool } from "../db.js";
+
+type JwtPayload = {
+  memberId: number;
+  email: string;
+};
+
+export function requireAuth(req: Request, res: Response, next: NextFunction) {
+  const token: unknown = req.cookies?.token;
+  if (typeof token !== "string") {
+    return res.status(401).json({ error: "ログインが必要です" });
+  }
+
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    return res.status(500).json({ error: "サーバー設定エラー" });
+  }
+
+  try {
+    const payload = jwt.verify(token, secret) as JwtPayload;
+    req.member = { id: payload.memberId, email: payload.email };
+    next();
+  } catch {
+    return res.status(401).json({ error: "セッションが無効です" });
+  }
+}
+
+// DB クエリ結果にも型を付けられる（pg のジェネリクス！）
+type LoanRow = {
+  id: number;
+  book_title: string;
+  due_date: string;
+};
+
+app.get("/api/loans", requireAuth, async (req: Request, res: Response) => {
+  if (!req.member) return res.status(401).json({ error: "未認証" });
+
+  const result = await pool.query&lt;LoanRow&gt;(
+    `SELECT l.id, b.title AS book_title, l.due_date
+     FROM loans l
+     INNER JOIN books b ON l.book_id = b.id
+     WHERE l.member_id = $1
+     ORDER BY l.due_date ASC`,
+    [req.member.id]
+  );
+
+  // result.rows は LoanRow[] 型として補完が効く！
+  res.json(result.rows);
+});</code></pre>
+        </div>
+
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第5段階・第3章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch02-react-ts.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第2章：React × TypeScript</span>
+          </a>
+          <a class="nav-next" href="./ch04-migration-and-cheat.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第4章：段階的移行ガイド＆チートシート</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

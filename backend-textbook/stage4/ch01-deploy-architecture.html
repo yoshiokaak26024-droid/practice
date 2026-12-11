@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第4段階・第1章：本番構成と dev / build の違い｜バックエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage4" data-chapter-id="s4-ch01">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 4</span>
+        <span>バックエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第4段階：デプロイして公開</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-primary">第4段階</span>
+            <span class="pill">第1章 / 全4章</span>
+            <span class="pill">目安：20分</span>
+          </div>
+          <h1>第1章：本番公開のアーキテクチャと dev / build の違い</h1>
+          <p class="lead">
+            ローカル PC（<code>localhost</code>）で動いていたアプリをインターネット上へ公開するとき、フロントエンド・バックエンド・DB がそれぞれどこで動くのか全体像をつかみます。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li>Cloudflare Pages の役割と、なぜ Express は別のホスティング（Render 等）に置くのかを説明できる</li>
+            <li>本番構成（Cloudflare Pages ＋ Render ＋ Neon PostgreSQL）の通信の流れをイメージできる</li>
+            <li><code>npm run dev</code> と <code>npm run build</code>（<code>dist/</code> 生成）の違いを理解している</li>
+          </ul>
+        </div>
+
+        <h2 id="architecture">1. 本番公開の王道構成（3サービスの役割分担）</h2>
+        <p>
+          <strong>Cloudflare Pages</strong> は「ビルド済みの静的ファイル（HTML / CSS / JS）」を世界中のサーバーから超高速・無料で配信するサービスです。通常の常駐型 Node.js（Express）サーバーをそのまま動かす場所ではないため、<strong>Express は Render（または Railway 等）</strong>、<strong>データベースは Neon（クラウド PostgreSQL）</strong>へ分けて配置します。
+        </p>
+
+        <div class="diagram-box">
+          <svg viewBox="0 0 780 210" width="100%" style="max-width:760px; height:auto;" aria-label="本番デプロイ構成図">
+            <!-- User -->
+            <rect x="15" y="65" width="130" height="80" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+            <text x="80" y="98" text-anchor="middle" fill="#1e40af" font-size="13" font-weight="700">スマホ / PC</text>
+            <text x="80" y="122" text-anchor="middle" fill="#475569" font-size="11.5">ブラウザ</text>
+
+            <!-- Cloudflare Pages -->
+            <rect x="200" y="20" width="195" height="72" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="2"/>
+            <text x="297" y="48" text-anchor="middle" fill="#b45309" font-size="13" font-weight="700">Cloudflare Pages</text>
+            <text x="297" y="70" text-anchor="middle" fill="currentColor" font-size="11">React (dist/) を HTTPS 配信</text>
+
+            <!-- Render -->
+            <rect x="200" y="120" width="195" height="72" rx="10" fill="#f0fdfa" stroke="#0d9488" stroke-width="2"/>
+            <text x="297" y="148" text-anchor="middle" fill="#0f766e" font-size="13" font-weight="700">Render (Web Service)</text>
+            <text x="297" y="170" text-anchor="middle" fill="currentColor" font-size="11">Node.js + Express API</text>
+
+            <!-- Neon -->
+            <rect x="520" y="120" width="240" height="72" rx="10" fill="#eef2ff" stroke="#4f46e5" stroke-width="2"/>
+            <text x="640" y="148" text-anchor="middle" fill="#3730a3" font-size="13" font-weight="700">Neon (クラウド PostgreSQL)</text>
+            <text x="640" y="170" text-anchor="middle" fill="currentColor" font-size="11">永続データ（SSL 接続）</text>
+
+            <!-- Arrows -->
+            <line x1="145" y1="88" x2="195" y2="60" stroke="#d97706" stroke-width="2"/>
+            <line x1="145" y1="122" x2="195" y2="152" stroke="#0d9488" stroke-width="2"/>
+            <line x1="395" y1="156" x2="515" y2="156" stroke="#4f46e5" stroke-width="2"/>
+            <text x="455" y="146" text-anchor="middle" fill="#4f46e5" font-size="11" font-weight="700">SQL (pg)</text>
+            <text x="155" y="55" fill="#b45309" font-size="10.5">①画面取得</text>
+            <text x="150" y="172" fill="#0f766e" font-size="10.5">②API通信</text>
+          </svg>
+          <div class="diagram-caption">① まずブラウザが Cloudflare Pages から React 画面をダウンロードし、② 画面内の JS が Render の API へ通信、③ Render が Neon DB を読み書きします。</div>
+        </div>
+
+        <h2 id="dev-vs-build">2. <code>npm run dev</code> と <code>npm run build</code> の違い</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>コマンド</th>
+                <th>用途</th>
+                <th>裏側で起きていること</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>npm run dev</code></td>
+                <td>ローカル開発用</td>
+                <td>Vite の開発サーバーを起動し、ファイル保存のたびにブラウザを即時更新（HMR）。本番では使わない。</td>
+              </tr>
+              <tr>
+                <td><code>npm run build</code></td>
+                <td><strong>本番公開用</strong></td>
+                <td>JSX や複数ファイルをブラウザがそのまま読める最小化済み HTML/CSS/JS に変換し、<strong><code>dist/</code> フォルダ</strong>へ出力する。</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="free-tier">3. 無料枠で知っておくべき挙動（Render のスリープ）</h2>
+        <div class="callout callout-info">
+          <div class="callout-title">初回アクセスが 30〜50 秒遅くても故障ではありません！</div>
+          <p>
+            Render の無料プランは、約 15 分間アクセスがないとサーバーが自動的にスリープ（省電力停止）します。次にアクセスしたときにサーバーを起こすため初回だけ数十秒かかりますが、1回起きれば通常通り高速に動きます。フロント側で「読み込み中...」のローディング表示を用意しておくと親切です。
+          </p>
+        </div>
+
+        <h2 id="quiz">4. 理解度チェッククイズ</h2>
+        <div class="quiz-box" data-explain="Cloudflare Pages はフロントエンドの静的ファイル（dist/）配信に特化しているため、通常の Node.js + Express サーバーは Render 等の Node.js 実行環境に配置します。">
+          <div class="quiz-q">Q1. 王道構成（Cloudflare Pages ＋ Render ＋ Neon）で、Express バックエンドをデプロイするのはどれ？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. Cloudflare Pages</button>
+            <button class="quiz-opt" type="button" data-correct="true">B. Render（Web Service）</button>
+            <button class="quiz-opt" type="button" data-correct="false">C. Neon</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第4段階・第1章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="../index.html#stage4">
+            <span class="nav-dir">← 戻る</span>
+            <span class="nav-title">学習ポータル（第4段階）</span>
+          </a>
+          <a class="nav-next" href="./ch02-env-cors-https.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第2章：本番の環境変数・CORS・HTTPS</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

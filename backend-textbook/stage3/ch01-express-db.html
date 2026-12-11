@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第3段階・第1章：Express と DB 接続・.env｜バックエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage3" data-chapter-id="s3-ch01">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 3</span>
+        <span>バックエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第3段階：DB連携・認証・セキュリティ</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-primary">第3段階</span>
+            <span class="pill">第1章 / 全5章</span>
+            <span class="pill">目安：35分</span>
+          </div>
+          <h1>第1章：Express と DB の接続・環境変数（.env）管理</h1>
+          <p class="lead">
+            第1段階の Express と第2段階のデータベースをつなぎます。接続プール（Pool）・プレースホルダによる安全な SQL 実行・機密情報を守る <code>.env</code> 管理を習得しましょう。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li>DB 接続ライブラリ（<code>pg</code> / <code>mysql2</code>）のコネクションプール（<code>Pool</code>）の仕組みを理解できる</li>
+            <li>プレースホルダ（<code>$1, $2</code> または <code>?</code>）を使って Express から CRUD SQL を安全に実行できる</li>
+            <li><code>.env</code>・<code>.gitignore</code>・<code>.env.example</code> の3点セットを正しく運用できる</li>
+            <li>生 SQL と ORM（Prisma）のメリット・使い分けを理解できる</li>
+          </ul>
+        </div>
+
+        <h2 id="env-management">1. 秘密情報は必ず <code>.env</code> で管理する</h2>
+        <p>
+          DB のパスワードや認証用の秘密鍵を <code>index.js</code> に直接書いて GitHub に push すると、<strong>公開リポジトリなら数分で世界中から悪用</strong>されます。必ず環境変数ファイル <strong><code>.env</code></strong> に切り出し、<strong><code>.gitignore</code> に <code>.env</code> を追加</strong>します。
+        </p>
+
+        <div class="grid-2">
+          <div class="code-block" style="margin:0;">
+            <div class="code-header"><span>.env（Git管理外・自分のPCだけに置く）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code>PORT=3000
+DATABASE_URL=postgres://dev:secretpass@localhost:5432/library_practice
+JWT_SECRET=a9f8c2e1b4d7...（長いランダム文字列）
+FRONTEND_URL=http://localhost:5173</code></pre>
+          </div>
+          <div class="code-block" style="margin:0;">
+            <div class="code-header"><span>.env.example（Git に上げる見本）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code>PORT=3000
+DATABASE_URL=postgres://USER:PASSWORD@localhost:5432/DB_NAME
+JWT_SECRET=replace-with-random-secret
+FRONTEND_URL=http://localhost:5173</code></pre>
+          </div>
+        </div>
+
+        <div class="callout callout-danger">
+          <div class="callout-title">最重要チェック：<code>.gitignore</code> に <code>.env</code> を最初に書く！</div>
+          <p>
+            <code>git add .</code> する前に、必ず <code>.gitignore</code> に <code>.env</code> と <code>node_modules/</code> が入っていることを確認してください。複数 PC 間で同期するときは、GitHub にある <code>.env.example</code> をコピーして各 PC で <code>.env</code> を作り、値だけ埋めるのが定番の運用です。
+          </p>
+        </div>
+
+        <h2 id="connection-pool">2. コネクションプール（Pool）で DB に繋ぐ</h2>
+        <p>
+          リクエストが来るたびに DB へ新しく接続して切断すると非常に遅くなります。そのため、あらかじめ接続をいくつか確保して使い回す <strong>コネクションプール（<code>Pool</code>）</strong> を <code>db.js</code> に切り出します。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header"><span>JavaScript（backend/db.js — PostgreSQL / pg の例）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">import "dotenv/config"; // .env を読み込んで process.env に入れる
+import pg from "pg";
+
+const { Pool } = pg;
+
+export const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+});</code></pre>
+        </div>
+
+        <div class="callout callout-pg">
+          <div class="callout-title">MySQL（<code>mysql2</code>）との違いメモ</div>
+          <p>
+            PostgreSQL の <code>pg</code> は <code>$1, $2</code>、MySQL の <code>mysql2/promise</code> は <code>?</code> をプレースホルダに使う点が違うだけで、<code>pool.query(sql, [値1, 値2])</code> の書き方はそっくりです。
+          </p>
+        </div>
+
+        <h2 id="express-crud-db">3. Express のルートから DB を操作する（図書館 API）</h2>
+        <p>
+          配列 <code>books</code> の代わりに <code>await pool.query(...)</code> を呼び出すだけで、サーバーを再起動しても消えない本物のバックエンドになります。DB 処理は非同期なのでルート関数には必ず <strong><code>async</code></strong> と <strong><code>try / catch</code></strong> を付けます。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header"><span>JavaScript（PostgreSQL 版 図書館 API の例）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">import express from "express";
+import { pool } from "./db.js";
+
+const app = express();
+app.use(express.json());
+
+// 一覧取得（GET）
+app.get("/api/books", async (req, res) => {
+  try {
+    const result = await pool.query(
+      "SELECT id, title, author, category, published_year FROM books ORDER BY id ASC"
+    );
+    res.json(result.rows);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "データの取得に失敗しました" });
+  }
+});
+
+// 新規追加（POST）※プレースホルダ $1〜$4 を使って安全に値を渡す！
+app.post("/api/books", async (req, res) => {
+  const { title, author, category, publishedYear } = req.body;
+  if (!title || !author || !category) {
+    return res.status(400).json({ error: "必須項目が不足しています" });
+  }
+
+  try {
+    const result = await pool.query(
+      `INSERT INTO books (title, author, category, published_year)
+       VALUES ($1, $2, $3, $4)
+       RETURNING id, title, author, category, published_year`,
+      [title.trim(), author.trim(), category.trim(), publishedYear ?? null]
+    );
+    res.status(201).json(result.rows[0]);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "登録に失敗しました" });
+  }
+});
+
+// 削除（DELETE）
+app.delete("/api/books/:id", async (req, res) => {
+  const id = Number(req.params.id);
+  if (Number.isNaN(id)) {
+    return res.status(400).json({ error: "ID が不正です" });
+  }
+
+  try {
+    const result = await pool.query(
+      "DELETE FROM books WHERE id = $1 RETURNING id",
+      [id]
+    );
+    if (result.rowCount === 0) {
+      return res.status(404).json({ error: "対象の本が見つかりません" });
+    }
+    res.json({ message: "削除しました", id });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "削除に失敗しました" });
+  }
+});</code></pre>
+        </div>
+
+        <h2 id="raw-sql-vs-prisma">4. 生 SQL（pg）vs ORM（Prisma）の選び方</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>方式</th>
+                <th>メリット</th>
+                <th>デメリット</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>生 SQL（<code>pg</code> / <code>mysql2</code>）</strong></td>
+                <td>第2段階で学んだ SQL がそのまま活きる。裏側の仕組みとプレースホルダが完全に理解できる。</td>
+                <td>テーブル変更（マイグレーション）や型付けを自分で管理する手間がある。</td>
+              </tr>
+              <tr>
+                <td><strong>ORM（Prisma 等）</strong></td>
+                <td><code>prisma.book.findMany()</code> のように JS/TS で直感的に書け、第5段階の TypeScript と相性抜群。マイグレーションも自動管理。</td>
+                <td>裏でどんな SQL が発行されているかブラックボックスになりやすい。</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          学習としては、まず <code>pg</code>（生 SQL）で「自分の書いた SQL が Express から動く」体験を一度しておくと、後から Prisma を使う場合も仕組みが手に取るように分かります。
+        </p>
+
+        <h2 id="quiz">5. 理解度チェッククイズ</h2>
+        <div class="quiz-box" data-explain=".env にはパスワードや秘密鍵が入るため絶対に Git に上げず（.gitignore に記載）、キー名だけ残した .env.example を Git で共有するのが正解です。">
+          <div class="quiz-q">Q1. 複数 PC で開発するとき、DB パスワード等の環境変数の正しい Git 管理方法は？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>.env</code> をそのまま GitHub に push して別 PC で pull する</button>
+            <button class="quiz-opt" type="button" data-correct="true">B. <code>.env</code> は <code>.gitignore</code> に入れ、ダミー値だけの <code>.env.example</code> を GitHub で共有する</button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>db.js</code> に直接パスワードを書く</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第3段階・第1章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="../index.html#stage3">
+            <span class="nav-dir">← 戻る</span>
+            <span class="nav-title">学習ポータル（第3段階）</span>
+          </a>
+          <a class="nav-next" href="./ch02-password-and-auth.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第2章：パスワードハッシュと認証</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第1段階・第2章：Express で CRUD API｜バックエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage1" data-chapter-id="s1-ch02">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 1</span>
+        <span>バックエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第1段階：Node.js + Express API</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-accent">第1段階（復習）</span>
+            <span class="pill">第2章 / 全4章</span>
+            <span class="pill">目安：25分</span>
+          </div>
+          <h1>第2章：Express で CRUD API を作る</h1>
+          <p class="lead">
+            Express のルーティング・ミドルウェア・リクエストデータの受け取り方（<code>req.body</code> / <code>req.params</code> / <code>req.query</code>）を、図書館の蔵書管理 API を例に復習します。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li><code>app.use(express.json())</code> の役割（ミドルウェアとは何か）を説明できる</li>
+            <li><code>req.body</code>・<code>req.params</code>・<code>req.query</code> の3つの違いを正しく使い分けられる</li>
+            <li><code>GET / POST / DELETE</code> のエンドポイントで適切なステータスコード（<code>200</code> / <code>201</code> / <code>400</code> / <code>404</code>）を返せる</li>
+          </ul>
+        </div>
+
+        <h2 id="middleware">1. ミドルウェアと <code>express.json()</code> の正体</h2>
+        <p>
+          Express では、リクエストが届いてから各ルート（<code>app.get</code> など）に到達するまでの間に挟む共通処理を<strong>ミドルウェア（Middleware）</strong>と呼びます。
+        </p>
+
+        <div class="diagram-box">
+          <svg viewBox="0 0 760 110" width="100%" style="max-width:740px; height:auto;" aria-label="Expressミドルウェアのパイプライン">
+            <rect x="10" y="30" width="120" height="48" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+            <text x="70" y="59" text-anchor="middle" fill="#1e40af" font-size="13" font-weight="700">リクエスト</text>
+            <line x1="130" y1="54" x2="165" y2="54" stroke="#64748b" stroke-width="2"/>
+            <polygon points="170,54 160,48 160,60" fill="#64748b"/>
+
+            <rect x="170" y="30" width="135" height="48" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="2"/>
+            <text x="237" y="59" text-anchor="middle" fill="#0f766e" font-size="12.5" font-weight="700">cors() 許可確認</text>
+            <line x1="305" y1="54" x2="340" y2="54" stroke="#64748b" stroke-width="2"/>
+            <polygon points="345,54 335,48 335,60" fill="#64748b"/>
+
+            <rect x="345" y="30" width="165" height="48" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="2"/>
+            <text x="427" y="59" text-anchor="middle" fill="#0f766e" font-size="12.5" font-weight="700">express.json() 解析</text>
+            <line x1="510" y1="54" x2="545" y2="54" stroke="#64748b" stroke-width="2"/>
+            <polygon points="550,54 540,48 540,60" fill="#64748b"/>
+
+            <rect x="550" y="30" width="195" height="48" rx="8" fill="#eef2ff" stroke="#4f46e5" stroke-width="2"/>
+            <text x="647" y="59" text-anchor="middle" fill="#3730a3" font-size="12.5" font-weight="700">app.post("/api/books")</text>
+          </svg>
+          <div class="diagram-caption">ミドルウェアは <code>app.use(...)</code> で書いた順番に上から実行されます（第3段階ではここに認証ミドルウェアも挟みます！）。</div>
+        </div>
+
+        <p>
+          <code>app.use(express.json())</code> を書き忘れると、フロントから送られてきた JSON 文字列がオブジェクトに変換されないため、ルート内で <strong><code>req.body</code> が <code>undefined</code> になる</strong>定番ミスが起きます。
+        </p>
+
+        <h2 id="req-sources">2. リクエストデータの受け取り方3パターン</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>プロパティ</th>
+                <th>どこから来る？</th>
+                <th>リクエスト例</th>
+                <th>受け取れる値</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>req.params</code></td>
+                <td>URL パス内の <code>:変数名</code></td>
+                <td><code>DELETE /api/books/12</code><br>（ルート：<code>/api/books/:id</code>）</td>
+                <td><code>{ id: "12" }</code><br><strong>※必ず文字列になる！</strong></td>
+              </tr>
+              <tr>
+                <td><code>req.query</code></td>
+                <td>URL の <code>?</code> 以降（検索条件など）</td>
+                <td><code>GET /api/books?category=技術書</code></td>
+                <td><code>{ category: "技術書" }</code></td>
+              </tr>
+              <tr>
+                <td><code>req.body</code></td>
+                <td>リクエストの Body（JSON）</td>
+                <td><code>POST /api/books</code><br>Body: <code>{"title":"SQL入門"}</code></td>
+                <td><code>{ title: "SQL入門" }</code><br>（※<code>express.json()</code> 必須）</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout callout-danger">
+          <div class="callout-title">超頻出ミス：<code>req.params.id</code> は文字列（<code>"12"</code>）！</div>
+          <p>
+            サーバー側の配列に <code>id: 12</code>（数値）で入っているとき、<code>book.id === req.params.id</code> と厳密比較すると <code>12 === "12"</code> で <strong><code>false</code></strong> になり、「あるはずのデータが見つからない（404）」バグになります。必ず <strong><code>Number(req.params.id)</code></strong> で数値に変換し、<code>Number.isNaN(id)</code> も確認しましょう。
+          </p>
+        </div>
+
+        <h2 id="full-example">3. 図書館 API の完全な実装例（Express）</h2>
+        <div class="code-block">
+          <div class="code-header">
+            <span>JavaScript（server.js の例）</span>
+            <button class="copy-btn" type="button">コピー</button>
+          </div>
+          <pre><code class="lang-js">import express from "express";
+import cors from "cors";
+
+const app = express();
+const PORT = 3000;
+
+// 1. ミドルウェア登録（必ずルート定義より前に書く）
+app.use(cors({ origin: "http://localhost:5173" }));
+app.use(express.json());
+
+// メモリ上の仮データ（第3段階でここが DB に置き換わる！）
+let books = [
+  { id: 1, title: "データベース設計の教科書", dueDate: "2026-12-15" },
+  { id: 2, title: "SQL実践トレーニング", dueDate: "2026-12-20" },
+];
+let nextId = 3;
+
+// 2. 一覧取得（GET）
+app.get("/api/books", (req, res) => {
+  res.status(200).json(books);
+});
+
+// 3. 新規追加（POST）※ID はフロントではなくサーバー側で採番するのが原則
+app.post("/api/books", (req, res) => {
+  const { title, dueDate } = req.body;
+
+  // 入力バリデーション（不備があれば 400 を返して即 return）
+  if (!title || !title.trim() || !dueDate) {
+    return res.status(400).json({ error: "title と dueDate は必須です" });
+  }
+
+  const newBook = { id: nextId++, title: title.trim(), dueDate };
+  books.push(newBook);
+
+  // 新規作成成功は 201 Created で作成したオブジェクトを返す
+  res.status(201).json(newBook);
+});
+
+// 4. 削除（DELETE）
+app.delete("/api/books/:id", (req, res) => {
+  const id = Number(req.params.id);
+  if (Number.isNaN(id)) {
+    return res.status(400).json({ error: "ID が不正です" });
+  }
+
+  const index = books.findIndex((b) => b.id === id);
+  if (index === -1) {
+    return res.status(404).json({ error: "対象の本が見つかりません" });
+  }
+
+  books.splice(index, 1);
+  res.status(200).json({ message: "削除しました", id });
+});
+
+app.listen(PORT, () => {
+  console.log(`Server running on http://localhost:${PORT}`);
+});</code></pre>
+        </div>
+
+        <div class="callout callout-info">
+          <div class="callout-title">なぜ ID はフロントエンドではなくサーバー側で採番するのか？</div>
+          <p>
+            もしフロント側で <code>Date.now()</code> や連番を振ると、複数ブラウザから同時に送信したときに ID が衝突したり、悪意あるユーザーが勝手に他人の ID を上書きできたりしてしまいます。<strong>「ID の発番権限はバックエンド（最終的には DB の <code>AUTO_INCREMENT</code>）が持つ」</strong>のが鉄則です。
+          </p>
+        </div>
+
+        <h2 id="return-trap">4. もう1つの定番ミス：<code>res.json()</code> 後の <code>return</code> 忘れ</h2>
+        <p>
+          エラーチェックで <code>res.status(400).json(...)</code> を呼んでも、<strong>関数自体はそこで止まりません</strong>。<code>return</code> を忘れると下の処理も続けて実行され、2回レスポンスを返そうとして <code>Error: Cannot set headers after they are sent</code> でクラッシュします。早期エラー返却には必ず <strong><code>return res.status(...).json(...)</code></strong> と書きましょう。
+        </p>
+
+        <h2 id="quiz">5. 理解度チェッククイズ</h2>
+
+        <div class="quiz-box" data-explain="app.use(express.json()) をルートより前に登録していないと、JSON ボディがパースされず req.body が undefined になります。">
+          <div class="quiz-q">Q1. <code>POST /api/books</code> の中で <code>console.log(req.body)</code> をしたら <code>undefined</code> になった。最も疑うべき原因は？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="true">A. <code>app.use(express.json())</code> を書き忘れている（またはルートより下に書いている）</button>
+            <button class="quiz-opt" type="button" data-correct="false">B. <code>app.listen()</code> のポート番号が違う</button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>res.status(201)</code> を <code>200</code> にしている</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第1段階・第2章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch01-http-rest-node.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第1章：Node.js・HTTP・REST API</span>
+          </a>
+          <a class="nav-next" href="./ch03-cors-and-fetch.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第3章：CORS と fetch / async・await</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>
