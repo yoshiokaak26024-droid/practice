@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第5段階・第4章：フロント API 層とフルスタック型設計｜バックエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage5" data-chapter-id="s5-ch04">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 5</span>
+        <span>バックエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第5段階：TypeScript で書き直し</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-primary">第5段階</span>
+            <span class="pill">第4章 / 全6章</span>
+            <span class="pill">目安：30分</span>
+          </div>
+          <h1>第4章：フロント API 層とフルスタック型設計</h1>
+          <p class="lead">
+            フロントエンドとバックエンドの両方を TypeScript で書く最大の旨みは、<strong>「API の契約（リクエスト・レスポンスのデータ構造）を型でピタッと揃えられること」</strong>です。snake_case / camelCase の変換設計やカスタムエラークラスも押さえましょう。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li>ジェネリクス関数 <code>apiFetch&lt;T&gt;</code> とカスタムエラー <code>ApiError</code> で型安全な API クライアントを書ける</li>
+            <li>DB の <code>snake_case</code>（<code>due_date</code>）とフロントの <code>camelCase</code>（<code>dueDate</code>）を綺麗に橋渡しする設計を選べる</li>
+            <li>「TypeScript の型は実行時に消える」ことを踏まえ、外部データ境界での検証の考え方を理解している</li>
+          </ul>
+        </div>
+
+        <h2 id="typed-api-client">1. 型安全な API クライアント設計（<code>src/api/client.ts</code> ＆ <code>loanApi.ts</code>）</h2>
+        <div class="code-block">
+          <div class="code-header"><span>TypeScript（src/api/client.ts — カスタム ApiError つき）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-ts">const API_BASE = (import.meta.env.VITE_API_URL || "http://localhost:3000").replace(/\/+$/, "");
+
+// ステータスコードを持てる独自エラークラス（401 判定が型安全になる！）
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
+type ErrorResponseBody = {
+  error?: string;
+};
+
+export async function apiFetch&lt;T&gt;(path: string, options: RequestInit = {}): Promise&lt;T&gt; {
+  const res = await fetch(`${API_BASE}${path}`, {
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+    ...options,
+  });
+
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as ErrorResponseBody;
+    throw new ApiError(res.status, body.error ?? `HTTPエラー (${res.status})`);
+  }
+
+  if (res.status === 204) {
+    return undefined as T;
+  }
+  return (await res.json()) as T;
+}</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-header"><span>TypeScript（src/api/loanApi.ts）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-ts">import { apiFetch } from "./client";
+import type { CreateLoanInput, Loan } from "../types/loan";
+
+export const fetchLoans = (): Promise&lt;Loan[]&gt; =&gt;
+  apiFetch&lt;Loan[]&gt;("/api/loans");
+
+export const createLoan = (input: CreateLoanInput): Promise&lt;Loan&gt; =&gt;
+  apiFetch&lt;Loan&gt;("/api/loans", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+
+export const deleteLoan = (id: number): Promise&lt;{ message: string; id: number }&gt; =&gt;
+  apiFetch&lt;{ message: string; id: number }&gt;(`/api/loans/${id}`, {
+    method: "DELETE",
+  });</code></pre>
+        </div>
+
+        <h2 id="case-mapping">2. DB（<code>snake_case</code>）と JS/TS（<code>camelCase</code>）の橋渡し</h2>
+        <p>
+          PostgreSQL のカラム名は <code>due_date</code>・<code>returned_at</code>（スネークケース）、JS/TS の慣習は <code>dueDate</code>・<code>returnedAt</code>（キャメルケース）です。バックエンド側で JSON を返す直前に<strong>マッパー関数</strong>で1回変換しておくと、フロント側は全部きれいなキャメルケースで統一できます！
+        </p>
+
+        <div class="code-block">
+          <div class="code-header"><span>TypeScript（バックエンド側マッパー関数の例）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-ts">// DB から返ってくる行の型（snake_case）
+type LoanRow = {
+  id: number;
+  book_title: string;
+  due_date: string;
+  returned_at: string | null;
+};
+
+// API の JSON レスポンス型（camelCase — フロントの Loan 型と完全一致！）
+export type LoanDto = {
+  id: number;
+  bookTitle: string;
+  dueDate: string;
+  returnedAt: string | null;
+};
+
+export function toLoanDto(row: LoanRow): LoanDto {
+  return {
+    id: row.id,
+    bookTitle: row.book_title,
+    dueDate: row.due_date,
+    returnedAt: row.returned_at,
+  };
+}</code></pre>
+        </div>
+
+        <div class="callout callout-info">
+          <div class="callout-title">ポイント：TypeScript の型は「実行時」には消える！</div>
+          <p>
+            <code>as T</code> はコンパイラに対して「この JSON は T 型のはずだよ」と教えているだけで、実行時に中身を検査しているわけではありません。だからこそ、<strong>バックエンド（Express）の入口では <code>typeof</code> や <code>zod</code> 等で実行時バリデーション</strong>を行い、内側のロジックは TypeScript の型で守る役割分担が最強です。
+          </p>
+        </div>
+
+        <h2 id="quiz">3. 理解度チェッククイズ</h2>
+
+        <div class="quiz-box" data-explain="ApiError クラスに readonly status: number を持たせておけば、catch (err: unknown) 内で if (err instanceof ApiError && err.status === 401) のように型安全に判定できます。">
+          <div class="quiz-q">Q1. <code>catch (err: unknown)</code> の中で 401（未認証）エラーだけを型安全に見分けるのに最適な方法は？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="true">A. <code>status</code> を持つ <code>ApiError</code> クラスを作り、<code>if (err instanceof ApiError &amp;&amp; err.status === 401)</code> で判定する</button>
+            <button class="quiz-opt" type="button" data-correct="false">B. <code>(err as any).status === 401</code> と書く</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="TS の型定義はビルド時に消えるため、悪意あるクライアントが送る req.body の中身を実行時に弾くことはできません。サーバー入口のバリデーションは TS 化後も引き続き必須です。">
+          <div class="quiz-q">Q2. Express を TypeScript 化して <code>req.body as CreateLoanInput</code> と書けば、サーバー側の入力バリデーションは不要になる？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. 不要になる。TypeScript が実行時に不正な JSON を弾いてくれる</button>
+            <button class="quiz-opt" type="button" data-correct="true">B. 引き続き必須。<code>as</code> はコンパイル時だけの宣言であり、実行時にはチェックされない</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <h2 id="hands-on">4. ハンズオン演習（2問）</h2>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習1：<code>authApi.ts</code> を <code>apiFetch&lt;T&gt;</code> ベースで型安全に書こう</span>
+            <span class="pill pill-accent">API 型付け</span>
+          </div>
+          <p><code>Member</code> 型を使って、<code>loginMember(email, password)</code>・<code>fetchMe()</code>・<code>logoutMember()</code> の3関数を <code>src/api/authApi.ts</code> として書いてみてください（戻り値は <code>Promise&lt;{ member: Member }&gt;</code> や <code>Promise&lt;{ message: string }&gt;</code>）。</p>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s5c4-ex1" data-label-show="解答例を見る" data-label-hide="閉じる">解答例を見る</button></div>
+          <div id="s5c4-ex1" class="reveal-panel">
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>src/api/authApi.ts</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-ts">import { apiFetch } from "./client";
+import type { Member } from "../types/member";
+
+type AuthResponse = { member: Member };
+
+export const loginMember = (email: string, password: string): Promise&lt;AuthResponse&gt; =&gt;
+  apiFetch&lt;AuthResponse&gt;("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email, password }),
+  });
+
+export const fetchMe = (): Promise&lt;AuthResponse&gt; =&gt;
+  apiFetch&lt;AuthResponse&gt;("/api/auth/me");
+
+export const logoutMember = (): Promise&lt;{ message: string }&gt; =&gt;
+  apiFetch&lt;{ message: string }&gt;("/api/auth/logout", { method: "POST" });</code></pre></div>
+          </div>
+        </div>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習2：<code>BookRow</code>（snake_case）→ <code>BookDto</code>（camelCase）のマッパー関数を書こう</span>
+            <span class="pill pill-accent">変換実装</span>
+          </div>
+          <p>DB 行 <code>{ id, title, author, category, published_year, created_at }</code> を、フロント用の <code>{ id, title, author, category, publishedYear, createdAt }</code> へ変換する型と関数 <code>toBookDto</code> を書いてみてください。</p>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s5c4-ex2" data-label-show="解答例を見る" data-label-hide="閉じる">解答例を見る</button></div>
+          <div id="s5c4-ex2" class="reveal-panel">
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>解答例</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-ts">type BookRow = {
+  id: number;
+  title: string;
+  author: string;
+  category: string;
+  published_year: number | null;
+  created_at: Date;
+};
+
+export type BookDto = {
+  id: number;
+  title: string;
+  author: string;
+  category: string;
+  publishedYear: number | null;
+  createdAt: string;
+};
+
+export function toBookDto(row: BookRow): BookDto {
+  return {
+    id: row.id,
+    title: row.title,
+    author: row.author,
+    category: row.category,
+    publishedYear: row.published_year,
+    createdAt: row.created_at.toISOString(),
+  };
+}</code></pre></div>
+          </div>
+        </div>
+
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第5段階・第4章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch03-react-ts.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第3章：React × TypeScript 完全ガイド</span>
+          </a>
+          <a class="nav-next" href="./ch05-express-ts.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第5章：Node.js + Express × TypeScript 完全ガイド</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

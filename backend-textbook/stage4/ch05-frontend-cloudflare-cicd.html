@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第4段階・第5章：React フロント公開（Cloudflare Pages）＆CI/CD｜バックエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage4" data-chapter-id="s4-ch05">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 4</span>
+        <span>バックエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第4段階：デプロイして公開</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-primary">第4段階</span>
+            <span class="pill">第5章 / 全6章</span>
+            <span class="pill">目安：25分</span>
+          </div>
+          <h1>第5章：React フロント公開（Cloudflare Pages）と CI/CD 運用</h1>
+          <p class="lead">
+            公開作業の仕上げとなる Step 3（Cloudflare Pages）と、忘れがちな<strong>「フロント公開後に Render の <code>FRONTEND_URL</code> を更新する相互リンク」</strong>、そして GitHub 連携による自動デプロイ（CI/CD）運用をマスターします。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li>Cloudflare Pages のモノレポ設定（Root directory / Build command / Output directory / <code>VITE_API_URL</code>）を正しく行える</li>
+            <li>フロント公開 URL 確定後の「Render 側 <code>FRONTEND_URL</code> 更新 → 再デプロイ」の流れを説明できる</li>
+            <li>ブランチを使ったプレビューデプロイと安全な CI/CD 更新フローを理解している</li>
+          </ul>
+        </div>
+
+        <h2 id="cloudflare-steps">1. Cloudflare Pages のデプロイ手順</h2>
+        <ol>
+          <li>Cloudflare ダッシュボード → <strong>Workers &amp; Pages → Create → Pages → Connect to Git</strong> でリポジトリを選択。</li>
+          <li>ビルド設定を入力する：
+            <div class="table-wrap" style="margin-top:8px;">
+              <table>
+                <thead><tr><th>項目</th><th>設定値</th></tr></thead>
+                <tbody>
+                  <tr><td>Production branch</td><td><code>main</code></td></tr>
+                  <tr><td>Framework preset</td><td><code>Vite</code>（または None で手動入力）</td></tr>
+                  <tr><td>Root directory (advanced)</td><td><code>my-react-app</code>（フロントのフォルダ名）</td></tr>
+                  <tr><td>Build command</td><td><code>npm run build</code></td></tr>
+                  <tr><td>Build output directory</td><td><code>dist</code></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </li>
+          <li><strong>Environment variables (Production)</strong> に <code>VITE_API_URL</code> = Render の URL（例：<code>https://library-api.onrender.com</code>、<strong>末尾スラッシュなし</strong>）を追加して <strong>Save and Deploy</strong>！</li>
+        </ol>
+
+        <h2 id="mutual-link">2. 最後の仕上げ：相互リンク（Render の <code>FRONTEND_URL</code> 更新）</h2>
+        <div class="diagram-box">
+          <svg viewBox="0 0 760 155" width="100%" style="max-width:740px; height:auto;" aria-label="フロントとバックのURL相互登録図">
+            <rect x="20" y="25" width="270" height="105" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="2"/>
+            <text x="155" y="52" text-anchor="middle" fill="#b45309" font-size="13" font-weight="700">Cloudflare Pages</text>
+            <text x="155" y="78" text-anchor="middle" fill="currentColor" font-size="11.5">公開URL: https://library.pages.dev</text>
+            <text x="155" y="106" text-anchor="middle" fill="#0f766e" font-size="11" font-weight="700">環境変数 VITE_API_URL → Render</text>
+
+            <rect x="470" y="25" width="270" height="105" rx="10" fill="#f0fdfa" stroke="#0d9488" stroke-width="2"/>
+            <text x="605" y="52" text-anchor="middle" fill="#0f766e" font-size="13" font-weight="700">Render (Express)</text>
+            <text x="605" y="78" text-anchor="middle" fill="currentColor" font-size="11.5">公開URL: https://library-api.onrender.com</text>
+            <text x="605" y="106" text-anchor="middle" fill="#b45309" font-size="11" font-weight="700">環境変数 FRONTEND_URL → Cloudflare</text>
+
+            <line x1="290" y1="60" x2="465" y2="60" stroke="#0d9488" stroke-width="2.2"/>
+            <polygon points="470,60 459,54 459,66" fill="#0d9488"/>
+            <text x="380" y="50" text-anchor="middle" fill="#0f766e" font-size="11" font-weight="700">① API 送信先</text>
+
+            <line x1="470" y1="100" x2="295" y2="100" stroke="#d97706" stroke-width="2.2"/>
+            <polygon points="290,100 301,94 301,106" fill="#d97706"/>
+            <text x="380" y="120" text-anchor="middle" fill="#b45309" font-size="11" font-weight="700">② CORS 許可先</text>
+          </svg>
+        </div>
+
+        <p>
+          Cloudflare Pages から <code>https://xxx.pages.dev</code> が発行されたら、<strong>忘れずに Render の <code>FRONTEND_URL</code> をその URL に書き換えて保存（自動再デプロイ）</strong>してください。これで両方向の通信が開通します！
+        </p>
+
+        <h2 id="cicd-workflow">3. CI/CD（自動デプロイ）と安全なブランチ運用</h2>
+        <p>
+          Cloudflare Pages には<strong>プレビューデプロイ</strong>機能があり、<code>main</code> 以外の作業ブランチ（例：<code>feature/add-filter</code>）を GitHub に push すると、本番とは別の一時確認 URL（<code>https://feature-add-filter.xxx.pages.dev</code>）が自動発行されます。
+        </p>
+        <ol>
+          <li>新機能は作業ブランチで作る（<code>git checkout -b feature/...</code>）</li>
+          <li>ローカルで動作確認 → <code>npm run build</code> が通ることを確認</li>
+          <li><code>main</code> にマージして push → <strong>Cloudflare Pages と Render が自動で最新コードを本番反映！</strong></li>
+        </ol>
+
+        <h2 id="quiz">4. 理解度チェッククイズ</h2>
+
+        <div class="quiz-box" data-explain="VITE_API_URL はビルド（npm run build）時に dist/ の JS へ焼き込まれるため、設定・変更したあとに再デプロイ（再ビルド）しないと反映されません。">
+          <div class="quiz-q">Q1. Cloudflare Pages の管理画面で <code>VITE_API_URL</code> をあとから修正したのに、本番サイトが古い URL に通信し続けている理由は？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="true">A. <code>VITE_*</code> はビルド時に埋め込まれるため、環境変数の変更後に再デプロイ（再ビルド）が必要だから</button>
+            <button class="quiz-opt" type="button" data-correct="false">B. Cloudflare Pages は環境変数をサポートしていないから</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="Cloudflare Pages のフロントから Render の API へ通信するには、Render 側の FRONTEND_URL を発行された https://xxx.pages.dev（末尾 / なし）に更新する必要があります。">
+          <div class="quiz-q">Q2. Cloudflare Pages でアプリが表示された直後に API を叩くと CORS エラーになった。確認すべき場所は？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. Neon のパスワード</button>
+            <button class="quiz-opt" type="button" data-correct="true">B. Render の環境変数 <code>FRONTEND_URL</code> が Cloudflare の公開 URL と完全一致（末尾 <code>/</code> なし）しているか</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <h2 id="hands-on">5. ハンズオン演習（2問）</h2>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習1：SPA ルーティング用 <code>_redirects</code> ファイルを用意しよう</span>
+            <span class="pill pill-accent">設定準備</span>
+          </div>
+          <p>React Router 等で <code>/login</code> や <code>/books/1</code> のようにサブパスを使う場合、その URL で直接ブラウザ再読み込み（F5）しても 404 にならないようにする <code>public/_redirects</code> の1行を書いてみてください。</p>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s4c5-ex1" data-label-show="解答を見る" data-label-hide="閉じる">解答を見る</button></div>
+          <div id="s4c5-ex1" class="reveal-panel">
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>frontend/public/_redirects</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code>/* /index.html 200</code></pre></div>
+            <p style="margin:8px 0 0; font-size:0.88rem;"><code>public/</code> に置いておくと <code>npm run build</code> 時に自動で <code>dist/_redirects</code> へコピーされます。</p>
+          </div>
+        </div>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習2：スマホ（モバイル回線）での公開テスト計画を立てよう</span>
+            <span class="pill pill-accent">実機テスト</span>
+          </div>
+          <p>本番公開後、自分の PC だけでなく<strong>Wi-Fi を切ったスマホ（4G/5G）</strong>からアクセスして確認すべき5つの動作シナリオを挙げてみてください。</p>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s4c5-ex2" data-label-show="チェック項目例を見る" data-label-hide="閉じる">チェック項目例を見る</button></div>
+          <div id="s4c5-ex2" class="reveal-panel">
+            <ol style="margin:0;">
+              <li>新規ユーザー登録 → そのままログインできるか</li>
+              <li>データを1件追加し、<strong>ブラウザを完全リロードしてもデータが残る</strong>か</li>
+              <li>データを削除し、リロードしても消えたままか</li>
+              <li>別ユーザーで新規登録し、<strong>最初のユーザーのデータが見えない</strong>か</li>
+              <li>ログアウト後、リロードしてもログイン画面のままか（スマホ幅でレイアウト崩れがないか）</li>
+            </ol>
+          </div>
+        </div>
+
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第4段階・第5章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch04-backend-render.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第4章：Express バックエンド公開（Render）</span>
+          </a>
+          <a class="nav-next" href="./ch06-troubleshooting-practice-cheat.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第6章：本番トラブル診断演習8問＆チートシート</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

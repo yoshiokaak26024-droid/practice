@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第4段階・第1章：Web公開の仕組みと本番構成｜バックエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage4" data-chapter-id="s4-ch01">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 4</span>
+        <span>バックエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第4段階：デプロイして公開</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-primary">第4段階</span>
+            <span class="pill">第1章 / 全6章</span>
+            <span class="pill">目安：30分</span>
+          </div>
+          <h1>第1章：Web 公開の仕組み（DNS / HTTPS / ビルド / 本番構成）</h1>
+          <p class="lead">
+            自分の PC の中（<code>localhost</code>）でしか動かなかったアプリを、スマホや世界中のブラウザから安全に開けるようにする「Web 公開の土台知識」と本番アーキテクチャを整理します。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li>DNS・HTTPS（TLS）・静的配信（CDN）と動的サーバーの役割をざっくり説明できる</li>
+            <li>なぜ Cloudflare Pages 単体で通常の Express が動かないのか、構成 A（Pages ＋ Render ＋ Neon）の理由を理解している</li>
+            <li><code>npm run dev</code> と <code>npm run build</code>（<code>dist/</code> 生成・ファイルハッシュ）の違いを説明できる</li>
+            <li>無料枠のスリープ挙動（コールドスタート）と UX 対策を知っている</li>
+          </ul>
+        </div>
+
+        <h2 id="internet-basics">1. URL を叩いてから画面が出るまで（DNS / HTTPS / CDN）</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>用語</th><th>ひとことで言うと</th><th>本番公開での出番</th></tr></thead>
+            <tbody>
+              <tr><td><strong>DNS</strong></td><td>インターネットの電話帳（ドメイン名 → IP アドレス変換）</td><td><code>xxx.pages.dev</code> や <code>yyy.onrender.com</code> の宛先を自動解決</td></tr>
+              <tr><td><strong>HTTPS（TLS）</strong></td><td>ブラウザとサーバー間の通信を暗号化する仕組み</td><td>パスワードや Cookie の盗聴を防ぐ（Cloudflare・Render が無料自動対応！）</td></tr>
+              <tr><td><strong>静的ホスティング / CDN</strong></td><td>ビルド済みの HTML/CSS/JS ファイルを世界最寄りサーバーから爆速配信</td><td><strong>Cloudflare Pages</strong>（React フロント担当）</td></tr>
+              <tr><td><strong>PaaS（動的サーバー）</strong></td><td>Node.js / Express などのプログラムを常駐実行してくれるクラウド</td><td><strong>Render</strong>（Express API 担当）</td></tr>
+              <tr><td><strong>マネージド DB</strong></td><td>クラウド上で PostgreSQL を運用・バックアップしてくれるサービス</td><td><strong>Neon</strong>（PostgreSQL 担当）</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="architecture">2. 本番構成の比較（なぜ構成 A を選ぶのか？）</h2>
+        <div class="diagram-box">
+          <svg viewBox="0 0 780 225" width="100%" style="max-width:760px; height:auto;" aria-label="本番3サービス連携図">
+            <rect x="15" y="70" width="135" height="82" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+            <text x="82" y="102" text-anchor="middle" fill="#1e40af" font-size="13" font-weight="700">スマホ / PC</text>
+            <text x="82" y="126" text-anchor="middle" fill="#475569" font-size="11.5">HTTPS ブラウザ</text>
+
+            <rect x="215" y="18" width="215" height="76" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="2"/>
+            <text x="322" y="45" text-anchor="middle" fill="#b45309" font-size="13" font-weight="700">Cloudflare Pages</text>
+            <text x="322" y="66" text-anchor="middle" fill="currentColor" font-size="11">https://library.pages.dev</text>
+            <text x="322" y="83" text-anchor="middle" fill="#475569" font-size="10.5">React (dist/) を無料・超高速配信</text>
+
+            <rect x="215" y="128" width="215" height="76" rx="10" fill="#f0fdfa" stroke="#0d9488" stroke-width="2"/>
+            <text x="322" y="155" text-anchor="middle" fill="#0f766e" font-size="13" font-weight="700">Render (Web Service)</text>
+            <text x="322" y="176" text-anchor="middle" fill="currentColor" font-size="11">https://library-api.onrender.com</text>
+            <text x="322" y="193" text-anchor="middle" fill="#475569" font-size="10.5">Node.js + Express API</text>
+
+            <rect x="530" y="128" width="235" height="76" rx="10" fill="#eef2ff" stroke="#4f46e5" stroke-width="2"/>
+            <text x="647" y="155" text-anchor="middle" fill="#3730a3" font-size="13" font-weight="700">Neon PostgreSQL</text>
+            <text x="647" y="176" text-anchor="middle" fill="currentColor" font-size="11">ep-xxx.neon.tech:5432</text>
+            <text x="647" y="193" text-anchor="middle" fill="#475569" font-size="10.5">クラウド DB（SSL 暗号化）</text>
+
+            <line x1="150" y1="92" x2="210" y2="58" stroke="#d97706" stroke-width="2"/>
+            <polygon points="214,55 202,56 208,65" fill="#d97706"/>
+            <text x="165" y="55" fill="#b45309" font-size="10.5" font-weight="700">①画面取得</text>
+
+            <line x1="150" y1="130" x2="210" y2="162" stroke="#0d9488" stroke-width="2"/>
+            <polygon points="214,165 208,155 202,164" fill="#0d9488"/>
+            <text x="155" y="175" fill="#0f766e" font-size="10.5" font-weight="700">②JSON API</text>
+
+            <line x1="430" y1="166" x2="524" y2="166" stroke="#4f46e5" stroke-width="2"/>
+            <polygon points="529,166 518,160 518,172" fill="#4f46e5"/>
+            <text x="480" y="156" text-anchor="middle" fill="#4f46e5" font-size="10.5" font-weight="700">③SQL (TLS)</text>
+          </svg>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>構成</th><th>フロント</th><th>バックエンド</th><th>DB</th><th>特徴</th></tr></thead>
+            <tbody>
+              <tr><td><strong>構成 A（今回推奨）</strong></td><td>Cloudflare Pages</td><td>Render</td><td>Neon PostgreSQL</td><td>学んだ Express と <code>pg</code> をそのまま動かせて最もつまずきにくい王道構成</td></tr>
+              <tr><td>構成 B（発展）</td><td>Cloudflare Pages</td><td>Cloudflare Workers (Hono)</td><td>Cloudflare D1</td><td>Cloudflare 統一だが Node.js 標準 API の制約対応やフレームワーク書き換えが必要</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="dev-vs-build">3. <code>npm run dev</code> vs <code>npm run build</code>（<code>dist/</code> の正体）</h2>
+        <p>
+          ブラウザは本来 React の <code>.jsx</code> や TypeScript の <code>.ts</code> を直接読めません。開発中は Vite（<code>npm run dev</code>）がその場でリアルタイム変換してくれていますが、本番では <strong><code>npm run build</code> で事前に純粋な HTML / CSS / 圧縮 JS に変換して <code>dist/</code> フォルダへ出力</strong>します。
+        </p>
+        <ul>
+          <li><strong>バンドル＆ミニファイ</strong>：何十個もの JS ファイルを数個にまとめ、空白やコメントを削って読み込みを高速化。</li>
+          <li><strong>キャッシュバスティング</strong>：<code>assets/index-D4a9xB.js</code> のように内容から計算したハッシュをファイル名に付け、更新後に古いファイルがブラウザに居座るのを防ぐ。</li>
+          <li><strong><code>npm run preview</code></strong>：<code>dist/</code> の本番ビルド結果を自分の PC 上で擬似配信して事前確認できるコマンド。</li>
+        </ul>
+
+        <h2 id="cold-start">4. 無料枠の「コールドスタート（スリープ）」と UX 対策</h2>
+        <div class="callout callout-info">
+          <div class="callout-title">初回アクセスに 30〜50 秒かかる理由とユーザー向け工夫</div>
+          <p>
+            Render の無料プランは約 15 分間無通信だとサーバーがスリープし、次のリクエストで再起動（コールドスタート）します。Neon も数分無通信でコンピュートが一時停止します（復帰は約1秒）。<br>
+            壊れたと誤解されないよう、フロントの初期読み込み画面に<strong>「サーバーを起動中です…（初回は最大1分ほどかかることがあります）」</strong>と表示しておくと親切です。
+          </p>
+        </div>
+
+        <h2 id="quiz">5. 理解度チェッククイズ</h2>
+
+        <div class="quiz-box" data-explain="Cloudflare Pages はビルド済みの静的ファイル（dist/）配信サービスなので、常駐型の Express サーバーは Render などの Node.js 実行サービスへ置きます。">
+          <div class="quiz-q">Q1. Cloudflare Pages 単体で通常の Express サーバーをそのまま動かせない理由は？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="true">A. Cloudflare Pages は静的ファイル（HTML/CSS/JS）配信向けで、常駐 Node.js サーバー実行環境ではないから</button>
+            <button class="quiz-opt" type="button" data-correct="false">B. Cloudflare Pages は HTTPS に対応していないから</button>
+            <button class="quiz-opt" type="button" data-correct="false">C. Express が JavaScript ではないから</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="dist/ は npm run build でいつでも再生成できる成果物なので Git には上げず（.gitignore に記載）、Cloudflare Pages がデプロイ時に自動でビルドします。">
+          <div class="quiz-q">Q2. <code>npm run build</code> で作られる <code>dist/</code> フォルダは Git にコミットすべき？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. 毎回必ずコミットして push すべき</button>
+            <button class="quiz-opt" type="button" data-correct="true">B. <code>.gitignore</code> に入れてコミットしない（公開サービス側が自動ビルドする）</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="Render の無料枠は一定時間アクセスがないと自動スリープし、次のアクセスで再起動するため初回だけ数十秒かかります（故障ではありません）。">
+          <div class="quiz-q">Q3. Render 無料プランで公開した翌日、最初にアクセスしたときだけ 40 秒かかった。主な原因は？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. CORS 設定が壊れている</button>
+            <button class="quiz-opt" type="button" data-correct="true">B. 無料枠の自動スリープからの起動（コールドスタート）</button>
+            <button class="quiz-opt" type="button" data-correct="false">C. データベースのデータが消えた</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <h2 id="hands-on">6. ハンズオン演習（2問）</h2>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習1：手元の Vite + React アプリで <code>npm run build</code> と <code>npm run preview</code> を実行しよう</span>
+            <span class="pill pill-accent">実機確認</span>
+          </div>
+          <p><code>my-react-app/</code> フォルダで以下のコマンドを実行し、① <code>dist/index.html</code> の中身がどう書き換わっているか、② <code>npm run preview</code> で本番ビルドがローカル表示できるかを確認しましょう。</p>
+          <div class="code-block" style="margin:10px 0;"><div class="code-header"><span>bash</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code>npm run build
+cat dist/index.html
+ls -lh dist/assets
+npm run preview</code></pre></div>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s4c1-ex1" data-label-show="観察ポイントを見る" data-label-hide="閉じる">観察ポイントを見る</button></div>
+          <div id="s4c1-ex1" class="reveal-panel"><code>dist/index.html</code> の <code>&lt;script src="/assets/index-xxxx.js"&gt;</code> にハッシュ付きバンドルファイルが差し込まれており、<code>src/main.jsx</code> ではなくブラウザが直接実行できる純粋な JS へ変換されているのが確認できます。</div>
+        </div>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習2：自分のリポジトリの「ビルド設定メモ」を整理しよう</span>
+            <span class="pill pill-accent">公開準備</span>
+          </div>
+          <p>モノレポ構成（1つの Git リポジトリ内にフロントとバックの両フォルダがある構成）では、各サービスに <strong>Root Directory</strong> を正しく伝える必要があります。<code>frontend/</code> と <code>backend/</code> が同居する構成で、Cloudflare Pages と Render それぞれに設定する3項目（Root / Build / Output or Start）を書き出してみてください。</p>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s4c1-ex2" data-label-show="解答例を見る" data-label-hide="閉じる">解答例を見る</button></div>
+          <div id="s4c1-ex2" class="reveal-panel">
+            <ul>
+              <li><strong>Cloudflare Pages</strong>：Root = <code>frontend</code>（自分のフォルダ名）、Build = <code>npm run build</code>、Output = <code>dist</code></li>
+              <li><strong>Render</strong>：Root = <code>backend</code>、Build = <code>npm install</code>、Start = <code>node index.js</code>（または <code>npm start</code>）</li>
+            </ul>
+          </div>
+        </div>
+
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第4段階・第1章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="../index.html#stage4">
+            <span class="nav-dir">← 戻る</span>
+            <span class="nav-title">学習ポータル（第4段階）</span>
+          </a>
+          <a class="nav-next" href="./ch02-env-cors-cookie-prod.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第2章：本番対応コード仕上げ（環境変数・CORS・Cookie）</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

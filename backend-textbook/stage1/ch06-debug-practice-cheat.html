@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第1段階・第6章：DevTools デバッグ・総合演習8問＆早見表｜バックエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage1" data-chapter-id="s1-ch06">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 1</span>
+        <span>バックエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第1段階：Node.js + Express API</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-accent">第1段階・総仕上げ</span>
+            <span class="pill">第6章 / 全6章</span>
+            <span class="pill">目安：50分</span>
+          </div>
+          <h1>第6章：DevTools デバッグ・総合演習8問＆チートシート</h1>
+          <p class="lead">
+            「動かないときに自力で原因を切り分けられるデバッグ手順」を確立し、第1段階の総復習として実践8問とチートシートで知識を盤石にします。
+          </p>
+        </header>
+
+        <h2 id="devtools-flow">1. Chrome DevTools（Network タブ）原因切り分けフロー</h2>
+        <p>画面が思い通りに動かないときは、推測でコードをいじる前に必ず <strong><code>F12</code> → Network タブ → Fetch/XHR</strong> を開いて次の順で確認します。</p>
+
+        <div class="diagram-box">
+          <svg viewBox="0 0 760 190" width="100%" style="max-width:740px; height:auto;" aria-label="デバッグ切り分けフローチャート">
+            <rect x="15" y="20" width="170" height="58" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+            <text x="100" y="44" text-anchor="middle" fill="#1e40af" font-size="12" font-weight="700">① リクエストが出ているか?</text>
+            <text x="100" y="64" text-anchor="middle" fill="#475569" font-size="10.5">NO → React / イベント確認</text>
+
+            <line x1="185" y1="49" x2="220" y2="49" stroke="#64748b" stroke-width="2"/>
+            <polygon points="225,49 215,43 215,55" fill="#64748b"/>
+
+            <rect x="225" y="20" width="180" height="58" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="2"/>
+            <text x="315" y="44" text-anchor="middle" fill="#b45309" font-size="12" font-weight="700">② Status は数字か?</text>
+            <text x="315" y="64" text-anchor="middle" fill="#475569" font-size="10.5">CORS/Failed → 起動・CORS確認</text>
+
+            <line x1="405" y1="49" x2="440" y2="49" stroke="#64748b" stroke-width="2"/>
+            <polygon points="445,49 435,43 435,55" fill="#64748b"/>
+
+            <rect x="445" y="20" width="300" height="58" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="2"/>
+            <text x="595" y="44" text-anchor="middle" fill="#0f766e" font-size="12" font-weight="700">③ Payload と Response を見比べる</text>
+            <text x="595" y="64" text-anchor="middle" fill="#475569" font-size="10.5">4xx → Payload/URL確認 | 5xx → Express ログ確認</text>
+
+            <rect x="15" y="108" width="730" height="62" rx="8" fill="var(--surface-alt)" stroke="var(--border)"/>
+            <text x="32" y="132" fill="currentColor" font-size="12.5" font-weight="700">200 / 201 で正しい JSON が返っているのに画面が変わらない場合は？</text>
+            <text x="32" y="154" fill="#475569" font-size="12">→ バックエンドは100%正常！ React 側の setState（配列のスプレッド更新や key、await 忘れ）を調べれば解決します。</text>
+          </svg>
+        </div>
+
+        <h2 id="trouble-table">2. 第1段階 頻出エラー10選 トラブルシューティング</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>エラー / 症状</th><th>原因</th><th>対処法</th></tr></thead>
+            <tbody>
+              <tr><td><code>Error: listen EADDRINUSE :::3000</code></td><td>別ターミナルでポート 3000 が起動中</td><td>古いプロセスを終了（<code>Ctrl+C</code>）して再起動</td></tr>
+              <tr><td><code>ERR_CONNECTION_REFUSED</code></td><td>Express サーバーが起動していない／ポート違い</td><td>Express を起動し、URL ポートを確認</td></tr>
+              <tr><td><code>Cannot GET /api/books</code></td><td>パス誤字、または編集後にサーバー未再起動</td><td>スペル確認＋<code>node --watch</code> で再起動</td></tr>
+              <tr><td><code>req.body</code> が <code>undefined</code></td><td><code>express.json()</code> 未登録またはルートより下</td><td>ルートより上に <code>app.use(express.json())</code></td></tr>
+              <tr><td><code>req.body</code> が空 <code>{}</code></td><td>フロント側 <code>Content-Type</code> または <code>JSON.stringify</code> 漏れ</td><td>Headers と Body を DevTools Payload で確認</td></tr>
+              <tr><td><code>ERR_HTTP_HEADERS_SENT</code></td><td>エラー返却時に <code>return</code> を書き忘れた</td><td><code>return res.status(400).json(...)</code> にする</td></tr>
+              <tr><td><code>CORS policy</code> エラー</td><td><code>cors()</code> 未設定またはオリジン不一致（末尾 <code>/</code> 等）</td><td><code>origin</code> を完全一致させる</td></tr>
+              <tr><td>削除しても <code>404</code></td><td><code>req.params.id</code>（文字列）と数値 ID の <code>===</code> 比較</td><td><code>Number(req.params.id)</code> で数値化</td></tr>
+              <tr><td><code>Unexpected token '&lt;' is not valid JSON</code></td><td>HTML（404ページ等）を <code>res.json()</code> した</td><td>URL 間違いを確認＋<code>if (!res.ok)</code> を入れる</td></tr>
+              <tr><td><code>SyntaxError: Cannot use import statement</code></td><td><code>package.json</code> に <code>"type": "module"</code> がない</td><td><code>package.json</code> に <code>"type": "module"</code> を追記</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="drills">3. 第1段階 総合ハンズオン演習（全8問）</h2>
+
+        <!-- Drill 1 -->
+        <div class="exercise-box">
+          <div class="exercise-header"><span class="exercise-title">問1：ステータスコードの使い分け</span><span class="pill">基礎</span></div>
+          <p>次の4ケースで Express が返すべき最適なステータスコードを答えてください：① 新規追加成功 / ② 入力文字が空 / ③ 指定 ID が存在しない / ④ DB 接続が落ちた</p>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s1d1" data-label-show="解答を見る" data-label-hide="閉じる">解答を見る</button></div>
+          <div id="s1d1" class="reveal-panel">① <code>201 Created</code> / ② <code>400 Bad Request</code> / ③ <code>404 Not Found</code> / ④ <code>500 Internal Server Error</code></div>
+        </div>
+
+        <!-- Drill 2 -->
+        <div class="exercise-box">
+          <div class="exercise-header"><span class="exercise-title">問2：Express で <code>GET /api/books/count</code> を追加</span><span class="pill">Express</span></div>
+          <p>現在登録されている本の総数と、カテゴリごとの件数を <code>{ total: 3, byCategory: { "技術書": 2, "小説": 1 } }</code> の JSON で返すルートを書いてください（<strong>注意：<code>/api/books/:id</code> より上と下、どちらに書くべき？</strong>）。</p>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s1d2-h" data-label-show="ヒント" data-label-hide="閉じる">ヒント</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s1d2-a" data-label-show="解答例" data-label-hide="閉じる">解答例</button>
+          </div>
+          <div id="s1d2-h" class="reveal-panel">超重要ポイント！<code>/api/books/:id</code> より<strong>上</strong>に書かないと、<code>"count"</code> が <code>:id</code> に吸い込まれて 400 エラーになります！</div>
+          <div id="s1d2-a" class="reveal-panel">
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>解答例（必ず /api/books/:id より前に書く）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">app.get("/api/books/count", async (req, res, next) => {
+  try {
+    const books = await loadBooks();
+    const byCategory = {};
+    for (const b of books) {
+      byCategory[b.category] = (byCategory[b.category] || 0) + 1;
+    }
+    res.json({ total: books.length, byCategory });
+  } catch (err) {
+    next(err);
+  }
+});</code></pre></div>
+          </div>
+        </div>
+
+        <!-- Drill 3 -->
+        <div class="exercise-box">
+          <div class="exercise-header"><span class="exercise-title">問3：<code>POST /api/books</code> の厳格バリデーション</span><span class="pill">入力検証</span></div>
+          <p><code>dueDate</code> が <code>"YYYY-MM-DD"</code> 形式（正規表現 <code>/^\d{4}-\d{2}-\d{2}$/</code>）に一致しない場合、<code>400</code> を返すチェックを追加してください。</p>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s1d3" data-label-show="解答例" data-label-hide="閉じる">解答例</button></div>
+          <div id="s1d3" class="reveal-panel">
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>解答例</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">if (typeof dueDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) {
+  return res.status(400).json({ error: "dueDate は YYYY-MM-DD 形式で入力してください" });
+}</code></pre></div>
+          </div>
+        </div>
+
+        <!-- Drill 4 -->
+        <div class="exercise-box">
+          <div class="exercise-header"><span class="exercise-title">問4：ミドルウェアで簡易 API キー保護を作る</span><span class="pill">ミドルウェア</span></div>
+          <p>リクエストヘッダー <code>x-api-key</code> が <code>"library-dev-key"</code> と一致しない場合に <code>401</code> を返すミドルウェア <code>checkApiKey</code> を書き、<code>DELETE /api/books/:id</code> にだけ適用してください。</p>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s1d4" data-label-show="解答例" data-label-hide="閉じる">解答例</button></div>
+          <div id="s1d4" class="reveal-panel">
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>解答例</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">function checkApiKey(req, res, next) {
+  if (req.headers["x-api-key"] !== "library-dev-key") {
+    return res.status(401).json({ error: "API キーが無効です" });
+  }
+  next();
+}
+
+app.delete("/api/books/:id", checkApiKey, async (req, res, next) => {
+  // 削除処理
+});</code></pre></div>
+          </div>
+        </div>
+
+        <!-- Drill 5 -->
+        <div class="exercise-box">
+          <div class="exercise-header"><span class="exercise-title">問5：<code>return</code> 忘れクラッシュの修正</span><span class="pill">デバッグ</span></div>
+          <p><code>if (!target) { res.status(404).json({ error: "Not found" }); } res.json(target);</code> を実行したときに起きるエラー名と修正方法を答えてください。</p>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s1d5" data-label-show="解答を見る" data-label-hide="閉じる">解答を見る</button></div>
+          <div id="s1d5" class="reveal-panel"><code>Error [ERR_HTTP_HEADERS_SENT]: Cannot set headers after they are sent to the client</code> が発生します。<code>return res.status(404).json(...)</code> に修正します。</div>
+        </div>
+
+        <!-- Drill 6 -->
+        <div class="exercise-box">
+          <div class="exercise-header"><span class="exercise-title">問6：<code>fetch</code> で <code>PATCH</code> を送る関数を書く</span><span class="pill">フロント通信</span></div>
+          <p><code>updateDueDate(id, newDueDate)</code> を <code>fetch</code> で書き、<code>res.ok</code> チェックとエラー時の <code>throw</code> まで実装してください。</p>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s1d6" data-label-show="解答例" data-label-hide="閉じる">解答例</button></div>
+          <div id="s1d6" class="reveal-panel">
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>解答例</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">export async function updateDueDate(id, newDueDate) {
+  const res = await fetch(`http://localhost:3000/api/books/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ dueDate: newDueDate }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || `更新失敗 (${res.status})`);
+  }
+  return res.json();
+}</code></pre></div>
+          </div>
+        </div>
+
+        <!-- Drill 7 -->
+        <div class="exercise-box">
+          <div class="exercise-header"><span class="exercise-title">問7：Network タブからの原因特定</span><span class="pill">切り分け</span></div>
+          <p>「削除ボタンを押したら Network タブに <code>DELETE /api/books/undefined</code> と <code>400 Bad Request</code> が出ていた」場合、フロントとバックのどちらにバグがあり、何を疑うべき？</p>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s1d7" data-label-show="解答を見る" data-label-hide="閉じる">解答を見る</button></div>
+          <div id="s1d7" class="reveal-panel"><strong>フロントエンド側</strong>のバグです（バックエンドは <code>"undefined"</code> を正しく 400 で弾いています）。React 側で <code>onDelete(book.id)</code> のプロパティ名（例：<code>book.ID</code> と大文字違いなど）や引数の渡し忘れを確認します。</div>
+        </div>
+
+        <!-- Drill 8 -->
+        <div class="exercise-box">
+          <div class="exercise-header"><span class="exercise-title">問8：Express サーバーのルーター分割（整理のコツ）</span><span class="pill">設計</span></div>
+          <p><code>index.js</code> にルートが増えてきたら、<code>express.Router()</code> を使って <code>routes/books.js</code> へ切り出せます。<code>app.use("/api/books", booksRouter)</code> で繋ぐときの <code>routes/books.js</code> の書き方を書いてみましょう。</p>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s1d8" data-label-show="解答例" data-label-hide="閉じる">解答例</button></div>
+          <div id="s1d8" class="reveal-panel">
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>routes/books.js（第3段階でも大活躍する構成！）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">import { Router } from "express";
+export const booksRouter = Router();
+
+// マウント先が "/api/books" なので、ここでは "/" や "/:id" と書く！
+booksRouter.get("/", (req, res) => { /* 一覧 */ });
+booksRouter.post("/", (req, res) => { /* 追加 */ });
+booksRouter.delete("/:id", (req, res) => { /* 削除 */ });</code></pre></div>
+          </div>
+        </div>
+
+        <h2 id="checklist-s1">4. 第1段階 完了チェックリスト</h2>
+        <ul class="checklist">
+          <li><input type="checkbox" id="s1-c1" data-check-id="s1-goal-1"><label for="s1-c1"><code>npm run dev</code>（React）と Express サーバーを同時に起動できる</label></li>
+          <li><input type="checkbox" id="s1-c2" data-check-id="s1-goal-2"><label for="s1-c2">ブラウザの画面から追加・削除したデータが Express サーバー経由で反映される</label></li>
+          <li><input type="checkbox" id="s1-c3" data-check-id="s1-goal-3"><label for="s1-c3">DevTools の Network タブでリクエスト・ステータス・レスポンスを確認して原因を切り分けられる</label></li>
+        </ul>
+
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第1段階・第6章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch05-cors-architecture.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第5章：CORS の完全理解と連携設計</span>
+          </a>
+          <a class="nav-next" href="../stage2/ch01-rdb-basics.html">
+            <span class="nav-dir">次の段階へ →</span>
+            <span class="nav-title">第2段階 第1章：RDBの基本概念・型・制約</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

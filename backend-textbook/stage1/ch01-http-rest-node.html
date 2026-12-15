@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>第1段階・第1章：Node.js・HTTP・REST API｜バックエンド開発 学習テキスト</title>
+  <title>第1段階・第1章：Node.js・npm と HTTP / REST API｜バックエンド開発 学習テキスト</title>
   <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body data-stage="stage1" data-chapter-id="s1-ch01">
@@ -43,28 +43,101 @@
       <div class="container">
         <header class="chapter-header">
           <div class="chapter-meta">
-            <span class="pill pill-accent">第1段階（復習）</span>
-            <span class="pill">第1章 / 全4章</span>
-            <span class="pill">目安：20分</span>
+            <span class="pill pill-accent">第1段階（復習＆土台固め）</span>
+            <span class="pill">第1章 / 全6章</span>
+            <span class="pill">目安：35分</span>
           </div>
-          <h1>第1章：Node.js と HTTP / REST API の仕組み</h1>
+          <h1>第1章：Node.js・npm と HTTP / REST API の仕組み</h1>
           <p class="lead">
-            フロントエンド（React）とバックエンド（Express）がどうやって会話しているのか？ 第2〜5段階のすべての土台になる <strong>Node.js・HTTP 通信・REST API・ステータスコード</strong> の基本をスッキリ整理します。
+            ブラウザの外で JavaScript を動かす <strong>Node.js</strong> の正体から、React と Express が会話する共通言語である <strong>HTTP 通信・REST API・ステータスコード</strong> の仕組みを、インタラクティブシミュレーターと図解でしっかり定着させます。
           </p>
         </header>
 
         <div class="goals-box">
           <h3>この章の到達目標</h3>
           <ul>
-            <li>Node.js と <code>package.json</code> / <code>node_modules</code> の役割（および Git 同期時の注意点）を説明できる</li>
-            <li>HTTP リクエストとレスポンスの4要素（メソッド・URL・ヘッダー・ボディ）を理解している</li>
-            <li>REST API における <code>GET / POST / PUT / PATCH / DELETE</code> と代表的なステータスコードを使い分けられる</li>
+            <li>ブラウザ上の JavaScript と Node.js 上の JavaScript の違い（使える機能・モジュール記法）を説明できる</li>
+            <li><code>package.json</code>・<code>package-lock.json</code>・<code>node_modules/</code> の役割と Git 同期時のルールを理解している</li>
+            <li>HTTP リクエストとレスポンスの4要素（メソッド・URL・ヘッダー・ボディ）の構造を読める</li>
+            <li>REST API の設計ルール（名詞 URL ＋ HTTP メソッド）と代表的なステータスコードを使い分けられる</li>
           </ul>
         </div>
 
-        <h2 id="nodejs-npm">1. Node.js と npm / package.json の役割</h2>
+        <!-- 1. Node.js とは -->
+        <h2 id="what-is-nodejs">1. Node.js とは？（ブラウザ JS との違い）</h2>
         <p>
-          もともと JavaScript はブラウザ（Chrome など）の中で画面を動かすための言語でした。それを<strong>サーバー側（ブラウザの外・ターミナル上）でも動かせるようにした実行環境が Node.js</strong> です。
+          もともと JavaScript は Chrome などの Web ブラウザの中で「ボタンを押したら色を変える」といった画面操作を行うための言語でした。Google Chrome に搭載されている高速な JS 実行エンジン（<strong>V8</strong>）を取り出し、<strong>PC やサーバー上で直接 JavaScript を動かせるようにした実行環境が Node.js</strong> です。
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>比較項目</th>
+                <th>ブラウザの JavaScript（React 側）</th>
+                <th>Node.js（Express サーバー側）</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>主な仕事</td>
+                <td>画面描画、クリックや入力イベントの処理、API 呼び出し</td>
+                <td>HTTP リクエスト受付、DB の読み書き、認証チェック、ファイル操作</td>
+              </tr>
+              <tr>
+                <td>DOM 操作（<code>document</code> / <code>window</code>）</td>
+                <td><strong>使える</strong></td>
+                <td><strong>存在しない</strong>（画面がないため）</td>
+              </tr>
+              <tr>
+                <td>PC のファイル読み書き（<code>fs</code>）</td>
+                <td>セキュリティ上ほぼ不可</td>
+                <td><strong>自由に使える</strong></td>
+              </tr>
+              <tr>
+                <td>環境変数（<code>process.env</code>）</td>
+                <td>直接は読めない（Vite 経由で <code>VITE_*</code> のみ）</td>
+                <td><strong><code>process.env</code> で秘密情報を安全に読める</strong></td>
+              </tr>
+              <tr>
+                <td><code>localStorage</code></td>
+                <td>使える（ブラウザごとの保存領域）</td>
+                <td>存在しない（代わりに DB を使う）</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>ESM（<code>import</code>）と CommonJS（<code>require</code>）の2つの書き方</h3>
+        <p>
+          Node.js の教材やネット記事を見ていると、<code>import express from "express"</code> と <code>const express = require("express")</code> の2通りが出てきて混乱しがちです。違いは <strong><code>package.json</code> の <code>"type": "module"</code> の有無</strong>だけです。
+        </p>
+
+        <div class="grid-2">
+          <div class="card">
+            <h4>ES Modules（ESM・現在の標準・おすすめ）</h4>
+            <p style="font-size:0.88rem;"><code>package.json</code> に <code>"type": "module"</code> を書く（または拡張子 <code>.mjs</code>）。React と同じ <code>import / export</code> が使えて統一感がある。</p>
+            <div class="code-block" style="margin:8px 0 0;">
+              <div class="code-header"><span>ESM</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">import express from "express";
+export const PORT = 3000;</code></pre>
+            </div>
+          </div>
+          <div class="card">
+            <h4>CommonJS（CJS・従来方式）</h4>
+            <p style="font-size:0.88rem;"><code>"type"</code> 未指定時のデフォルト。古い Node.js 記事に多い。混ぜるとエラーになるためプロジェクト内で統一する。</p>
+            <div class="code-block" style="margin:8px 0 0;">
+              <div class="code-header"><span>CommonJS</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">const express = require("express");
+module.exports = { PORT: 3000 };</code></pre>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. npm と package.json -->
+        <h2 id="npm-packages">2. npm・package.json と複数 PC 同期のルール</h2>
+        <p>
+          Node.js には世界中のライブラリを管理する <strong>npm（Node Package Manager）</strong> が付属しています。プロジェクト直下で <code>npm init -y</code> を実行すると <code>package.json</code> が作られます。
         </p>
 
         <div class="table-wrap">
@@ -73,191 +146,177 @@
               <tr>
                 <th>ファイル / フォルダ</th>
                 <th>役割</th>
-                <th>Git に上げる？</th>
+                <th>Git にコミットする？</th>
               </tr>
             </thead>
             <tbody>
               <tr>
                 <td><code>package.json</code></td>
-                <td>プロジェクトの設計書（依存パッケージ名・バージョン・<code>scripts</code> を記録）</td>
-                <td><strong>必ず上げる</strong></td>
+                <td>レシピ本：使うパッケージ一覧（<code>dependencies</code> / <code>devDependencies</code>）と実行コマンド（<code>scripts</code>）</td>
+                <td><strong>必須（必ず上げる）</strong></td>
               </tr>
               <tr>
                 <td><code>package-lock.json</code></td>
-                <td>別PCでも完全に同じバージョンを再現するための厳密な一覧表</td>
-                <td><strong>必ず上げる</strong></td>
+                <td>厳密なバージョン固定表：別PCでも完全に同じバージョンを再現する</td>
+                <td><strong>必須（必ず上げる）</strong></td>
               </tr>
               <tr>
                 <td><code>node_modules/</code></td>
-                <td><code>npm install</code> でダウンロードされたライブラリ本体（数千ファイルで超巨大）</td>
-                <td><strong>絶対に上げない</strong>（<code>.gitignore</code> に書く）</td>
+                <td><code>npm install</code> で落としてきたライブラリ実体（数千〜数万ファイルで巨大）</td>
+                <td><strong>絶対禁止（<code>.gitignore</code> に書く）</strong></td>
               </tr>
             </tbody>
           </table>
         </div>
 
-        <div class="callout callout-tip">
-          <div class="callout-title">複数PC間で Git 同期するときの鉄則</div>
+        <div class="callout callout-warn">
+          <div class="callout-title">複数 PC で Git 同期するときの定番エラーと対処</div>
           <p>
-            <code>node_modules/</code> は Git に含めないため、別PCで <code>git clone</code> や <code>git pull</code>（パッケージ追加後）をした直後は、フロント・バックそれぞれのフォルダで <strong><code>npm install</code></strong> を1回実行して復元します。
+            別 PC で <code>git clone</code> や <code>git pull</code>（新しいパッケージ追加後）をした直後に <code>node index.js</code> を動かすと、<code>Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'express'</code> と出ます。これは <code>node_modules/</code> が Git に入っていないためなので、焦らず <strong><code>npm install</code></strong> を1回実行すれば一瞬で復元されます。
           </p>
         </div>
 
-        <h2 id="http-flow">2. HTTP リクエスト＆レスポンスの全体像</h2>
+        <!-- 3. HTTP の仕組み -->
+        <h2 id="http-anatomy">3. HTTP 通信の仕組みを完全分解する</h2>
         <p>
-          React（ブラウザ）と Express（サーバー）は、<strong>HTTP</strong> という共通ルールで「お願い（リクエスト）」と「返事（レスポンス）」をやり取りします。データは通常 <strong>JSON 形式</strong> で運びます。
+          React（フロントエンド）と Express（バックエンド）は別のプログラムとして動いています（例：<code>localhost:5173</code> と <code>localhost:3000</code>）。この2つが会話するための決まりごとが <strong>HTTP（HyperText Transfer Protocol）</strong> です。
         </p>
 
         <div class="diagram-box">
-          <svg viewBox="0 0 760 220" width="100%" style="max-width:740px; height:auto;" aria-label="HTTPリクエストとレスポンスの図">
-            <rect x="20" y="30" width="180" height="150" rx="10" fill="none" stroke="#2563eb" stroke-width="2"/>
-            <rect x="20" y="30" width="180" height="36" rx="10" fill="#2563eb"/>
-            <text x="110" y="53" text-anchor="middle" fill="#fff" font-size="14" font-weight="700">ブラウザ (React)</text>
-            <text x="110" y="95" text-anchor="middle" fill="currentColor" font-size="12.5">localhost:5173</text>
-            <text x="110" y="122" text-anchor="middle" fill="#475569" font-size="12">fetch() で API を呼ぶ</text>
-            <text x="110" y="148" text-anchor="middle" fill="#475569" font-size="12">画面（UI）を描画する</text>
+          <svg viewBox="0 0 780 245" width="100%" style="max-width:760px; height:auto;" aria-label="HTTPリクエストとレスポンスの構造図">
+            <!-- Client -->
+            <rect x="15" y="25" width="190" height="190" rx="10" fill="none" stroke="#2563eb" stroke-width="2"/>
+            <rect x="15" y="25" width="190" height="36" rx="10" fill="#2563eb"/>
+            <text x="110" y="48" text-anchor="middle" fill="#fff" font-size="13.5" font-weight="700">クライアント (React)</text>
+            <text x="110" y="86" text-anchor="middle" fill="currentColor" font-size="12">http://localhost:5173</text>
+            <text x="110" y="116" text-anchor="middle" fill="#475569" font-size="11.5">1. ユーザー操作を受付</text>
+            <text x="110" y="140" text-anchor="middle" fill="#475569" font-size="11.5">2. fetch() で要求送信</text>
+            <text x="110" y="164" text-anchor="middle" fill="#475569" font-size="11.5">3. JSON を受け取る</text>
+            <text x="110" y="188" text-anchor="middle" fill="#475569" font-size="11.5">4. 画面(State)を更新</text>
 
-            <rect x="560" y="30" width="180" height="150" rx="10" fill="none" stroke="#0d9488" stroke-width="2"/>
-            <rect x="560" y="30" width="180" height="36" rx="10" fill="#0d9488"/>
-            <text x="650" y="53" text-anchor="middle" fill="#fff" font-size="14" font-weight="700">サーバー (Express)</text>
-            <text x="650" y="95" text-anchor="middle" fill="currentColor" font-size="12.5">localhost:3000</text>
-            <text x="650" y="122" text-anchor="middle" fill="#475569" font-size="12">データ処理・DB保存</text>
-            <text x="650" y="148" text-anchor="middle" fill="#475569" font-size="12">JSON で結果を返す</text>
+            <!-- Server -->
+            <rect x="575" y="25" width="190" height="190" rx="10" fill="none" stroke="#0d9488" stroke-width="2"/>
+            <rect x="575" y="25" width="190" height="36" rx="10" fill="#0d9488"/>
+            <text x="670" y="48" text-anchor="middle" fill="#fff" font-size="13.5" font-weight="700">サーバー (Express)</text>
+            <text x="670" y="86" text-anchor="middle" fill="currentColor" font-size="12">http://localhost:3000</text>
+            <text x="670" y="116" text-anchor="middle" fill="#475569" font-size="11.5">1. URL とメソッド判定</text>
+            <text x="670" y="140" text-anchor="middle" fill="#475569" font-size="11.5">2. 入力値チェック</text>
+            <text x="670" y="164" text-anchor="middle" fill="#475569" font-size="11.5">3. データ保存・読込</text>
+            <text x="670" y="188" text-anchor="middle" fill="#475569" font-size="11.5">4. ステータス+JSON返却</text>
 
-            <!-- Request Arrow -->
-            <line x1="210" y1="80" x2="545" y2="80" stroke="#2563eb" stroke-width="2.5"/>
-            <polygon points="550,80 538,73 538,87" fill="#2563eb"/>
-            <text x="380" y="62" text-anchor="middle" fill="#2563eb" font-size="13" font-weight="700">① HTTP リクエスト</text>
-            <text x="380" y="98" text-anchor="middle" fill="currentColor" font-size="11.5">POST /api/books | Header: Content-Type: application/json | Body: {"title":"..."}</text>
+            <!-- Request Box -->
+            <rect x="235" y="30" width="310" height="82" rx="8" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.5"/>
+            <text x="250" y="50" fill="#1d4ed8" font-size="12" font-weight="700">HTTP リクエスト →</text>
+            <text x="250" y="68" fill="#0f172a" font-size="11" font-family="monospace">POST /api/books HTTP/1.1</text>
+            <text x="250" y="84" fill="#475569" font-size="10.5" font-family="monospace">Content-Type: application/json</text>
+            <text x="250" y="100" fill="#0f766e" font-size="10.5" font-family="monospace">{"title":"SQL入門","dueDate":"2026-12-20"}</text>
+            <line x1="205" y1="71" x2="235" y2="71" stroke="#2563eb" stroke-width="2"/>
+            <line x1="545" y1="71" x2="570" y2="71" stroke="#2563eb" stroke-width="2"/>
+            <polygon points="575,71 564,65 564,77" fill="#2563eb"/>
 
-            <!-- Response Arrow -->
-            <line x1="550" y1="145" x2="215" y2="145" stroke="#0d9488" stroke-width="2.5"/>
-            <polygon points="210,145 222,138 222,152" fill="#0d9488"/>
-            <text x="380" y="132" text-anchor="middle" fill="#0d9488" font-size="13" font-weight="700">② HTTP レスポンス</text>
-            <text x="380" y="165" text-anchor="middle" fill="currentColor" font-size="11.5">Status: 201 Created | Body: {"id":1, "title":"...", "author":"..."}</text>
+            <!-- Response Box -->
+            <rect x="235" y="132" width="310" height="82" rx="8" fill="#f0fdfa" stroke="#5eead4" stroke-width="1.5"/>
+            <text x="250" y="152" fill="#0f766e" font-size="12" font-weight="700">← HTTP レスポンス</text>
+            <text x="250" y="170" fill="#0f172a" font-size="11" font-family="monospace">HTTP/1.1 201 Created</text>
+            <text x="250" y="186" fill="#475569" font-size="10.5" font-family="monospace">Content-Type: application/json</text>
+            <text x="250" y="202" fill="#1d4ed8" font-size="10.5" font-family="monospace">{"id":3,"title":"SQL入門","dueDate":"..."}</text>
+            <line x1="575" y1="173" x2="545" y2="173" stroke="#0d9488" stroke-width="2"/>
+            <line x1="235" y1="173" x2="210" y2="173" stroke="#0d9488" stroke-width="2"/>
+            <polygon points="205,173 216,167 216,179" fill="#0d9488"/>
           </svg>
+          <div class="diagram-caption">HTTP は「リクエスト（お願い）1回に対して、レスポンス（返事）1回」のシンプルな往復で成り立っています。</div>
         </div>
 
-        <p>リクエストもレスポンスも、次の4つの要素で成り立っています。</p>
-        <ul>
-          <li><strong>メソッド（Method）</strong>：何をするか（<code>GET</code>, <code>POST</code>, <code>DELETE</code> など）</li>
-          <li><strong>URL（パス）</strong>：どのリソースに対する操作か（<code>/api/books</code>, <code>/api/books/3</code> など）</li>
-          <li><strong>ヘッダー（Headers）</strong>：付帯情報（<code>Content-Type: application/json</code>、認証 Cookie など）</li>
-          <li><strong>ボディ（Body）</strong>：実際に送るデータ本体（<code>POST</code> / <code>PUT</code> の JSON など。※<code>GET</code> には原則ボディを付けない）</li>
-        </ul>
+        <p>HTTP メッセージは次の<strong>4つの部品</strong>でできています。</p>
+        <ol>
+          <li><strong>開始行（メソッド＋URL / ステータスコード）</strong>：「何を・どこに」あるいは「結果はどうだったか」</li>
+          <li><strong>ヘッダー（Headers）</strong>：データの形式（<code>Content-Type: application/json</code>）や認証情報（<code>Cookie</code>）などのメタ情報</li>
+          <li><strong>空行</strong>：ヘッダーとボディの区切り</li>
+          <li><strong>ボディ（Body）</strong>：実際に送る JSON データ本体（<code>GET</code> や <code>204</code> では空）</li>
+        </ol>
 
-        <h2 id="rest-api">3. REST API の設計ルール（図書館 API の例）</h2>
+        <!-- 4. REST API & インタラクティブシミュレーター -->
+        <h2 id="rest-and-sim">4. REST API 設計ルールとインタラクティブ通信シミュレーター</h2>
         <p>
-          REST API では、<strong>「URL には名詞（リソース）を書き、操作の種類は HTTP メソッドで表す」</strong>のが基本ルールです。<code>/api/deleteBook</code> のように URL に動詞を入れないのがポイントです。
+          <strong>REST API</strong> とは「URL に操作対象の名詞（リソース）を置き、やりたい操作を HTTP メソッドで表す」世界標準の設計スタイルです。
         </p>
 
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>やりたい操作</th>
-                <th>メソッド</th>
-                <th>エンドポイント（URL）</th>
-                <th>正常時ステータス</th>
+                <th>操作</th>
+                <th>HTTP メソッド</th>
+                <th>URL パターン（図書館 API）</th>
+                <th>ボディ</th>
+                <th>成功ステータス</th>
+                <th>冪等性※</th>
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <td>本の一覧を取得</td>
-                <td><code>GET</code></td>
-                <td><code>/api/books</code></td>
-                <td><code>200 OK</code></td>
-              </tr>
-              <tr>
-                <td>本を1件だけ取得</td>
-                <td><code>GET</code></td>
-                <td><code>/api/books/:id</code></td>
-                <td><code>200 OK</code></td>
-              </tr>
-              <tr>
-                <td>本を1件新規追加</td>
-                <td><code>POST</code></td>
-                <td><code>/api/books</code></td>
-                <td><code>201 Created</code></td>
-              </tr>
-              <tr>
-                <td>本の一部を更新（例：返却済みにする）</td>
-                <td><code>PATCH</code> / <code>PUT</code></td>
-                <td><code>/api/books/:id</code></td>
-                <td><code>200 OK</code></td>
-              </tr>
-              <tr>
-                <td>本を1件削除</td>
-                <td><code>DELETE</code></td>
-                <td><code>/api/books/:id</code></td>
-                <td><code>200 OK</code> または <code>204 No Content</code></td>
-              </tr>
+              <tr><td>一覧取得</td><td><code>GET</code></td><td><code>/api/books</code></td><td>なし</td><td><code>200 OK</code></td><td>あり</td></tr>
+              <tr><td>1件取得</td><td><code>GET</code></td><td><code>/api/books/:id</code></td><td>なし</td><td><code>200 OK</code></td><td>あり</td></tr>
+              <tr><td>新規作成</td><td><code>POST</code></td><td><code>/api/books</code></td><td>JSON あり</td><td><code>201 Created</code></td><td>なし（押すたび増える）</td></tr>
+              <tr><td>一部更新</td><td><code>PATCH</code></td><td><code>/api/books/:id</code></td><td>JSON あり</td><td><code>200 OK</code></td><td>あり</td></tr>
+              <tr><td>全体置換</td><td><code>PUT</code></td><td><code>/api/books/:id</code></td><td>JSON あり</td><td><code>200 OK</code></td><td>あり</td></tr>
+              <tr><td>削除</td><td><code>DELETE</code></td><td><code>/api/books/:id</code></td><td>なし</td><td><code>200</code> / <code>204</code></td><td>あり</td></tr>
             </tbody>
           </table>
         </div>
-
-        <h2 id="status-codes">4. 必ず覚えておく HTTP ステータスコード</h2>
-        <p>
-          レスポンスの3桁の数字を見ると、<strong>「成功したのか」「フロントの送り方が悪いのか（4xx）」「サーバーがバグったのか（5xx）」</strong>が一瞬で分かります。
+        <p style="font-size:0.86rem; color:var(--text-muted); margin-top:-10px;">
+          ※<strong>冪等性（べきとうせい）</strong>：同じリクエストを何回送ってもサーバー側の状態が同じになる性質。<code>POST</code> は連打すると二重登録されるため、フロント側のボタン無効化が重要です。
         </p>
 
+        <h3>インタラクティブ HTTP リクエスト／レスポンス・シミュレーター</h3>
+        <p>各シナリオのボタンを押して、実際の HTTP リクエスト内容とサーバーから返るレスポンス・ステータスコードを見比べてみましょう。</p>
+
+        <div class="sim-box">
+          <div class="sim-tabs">
+            <button class="sim-tab active" type="button" data-http-case="get-list">GET 一覧取得 (200)</button>
+            <button class="sim-tab" type="button" data-http-case="post-ok">POST 新規登録 (201)</button>
+            <button class="sim-tab" type="button" data-http-case="post-400">POST 入力不足 (400)</button>
+            <button class="sim-tab" type="button" data-http-case="del-ok">DELETE 削除成功 (200)</button>
+            <button class="sim-tab" type="button" data-http-case="del-404">DELETE 存在しないID (404)</button>
+          </div>
+          <p id="http-sim-desc" style="font-weight:600; margin-bottom:14px;"></p>
+          <div class="grid-2" style="margin-top:0;">
+            <div>
+              <h4 style="margin:0 0 6px;">① ブラウザが送る HTTP リクエスト</h4>
+              <div class="code-block" style="margin:0;">
+                <div class="code-header"><span>Request</span></div>
+                <pre><code id="http-sim-req"></code></pre>
+              </div>
+            </div>
+            <div>
+              <h4 style="margin:0 0 6px;">② Express が返す HTTP レスポンス</h4>
+              <div class="code-block" style="margin:0;">
+                <div class="code-header"><span id="http-sim-status">Response</span></div>
+                <pre><code id="http-sim-res"></code></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5. ステータスコード -->
+        <h2 id="status-codes">5. ステータスコードの分類（100の位で意味がわかる）</h2>
         <div class="table-wrap">
           <table>
             <thead>
-              <tr>
-                <th>コード</th>
-                <th>分類</th>
-                <th>意味とよく使う場面</th>
-              </tr>
+              <tr><th>分類</th><th>代表コード</th><th>意味とフロント側の受け止め方</th></tr>
             </thead>
             <tbody>
-              <tr>
-                <td><code>200 OK</code></td>
-                <td>成功（2xx）</td>
-                <td>取得・更新・削除が正常に完了した</td>
-              </tr>
-              <tr>
-                <td><code>201 Created</code></td>
-                <td>成功（2xx）</td>
-                <td><code>POST</code> で新しいリソースの作成に成功した</td>
-              </tr>
-              <tr>
-                <td><code>204 No Content</code></td>
-                <td>成功（2xx）</td>
-                <td>処理成功だが返すデータ（Body）が空（削除成功時など）</td>
-              </tr>
-              <tr>
-                <td><code>400 Bad Request</code></td>
-                <td>クライアント起因（4xx）</td>
-                <td>入力ミス（必須項目の空文字、不正な日付形式など）</td>
-              </tr>
-              <tr>
-                <td><code>401 Unauthorized</code></td>
-                <td>クライアント起因（4xx）</td>
-                <td>未ログイン・認証トークン切れ（第3段階でよく使う！）</td>
-              </tr>
-              <tr>
-                <td><code>403 Forbidden</code></td>
-                <td>クライアント起因（4xx）</td>
-                <td>ログインはしているが権限がない（他人のデータを消そうとした等）</td>
-              </tr>
-              <tr>
-                <td><code>404 Not Found</code></td>
-                <td>クライアント起因（4xx）</td>
-                <td>指定した URL や <code>:id</code> のデータが存在しない</td>
-              </tr>
-              <tr>
-                <td><code>500 Internal Server Error</code></td>
-                <td>サーバー起因（5xx）</td>
-                <td>サーバー内のバグ・DB 接続エラーなど予期せぬ障害</td>
-              </tr>
+              <tr><td><strong>2xx（成功）</strong></td><td><code>200 OK</code> / <code>201 Created</code> / <code>204 No Content</code></td><td>成功！ <code>fetch</code> の <code>res.ok</code> が <code>true</code> になる。</td></tr>
+              <tr><td><strong>3xx（転送）</strong></td><td><code>301</code> / <code>302</code> / <code>304 Not Modified</code></td><td>別 URL へ移動、またはキャッシュ再利用。</td></tr>
+              <tr><td><strong>4xx（送信側エラー）</strong></td><td><code>400 Bad Request</code>（入力不備）<br><code>401 Unauthorized</code>（未ログイン）<br><code>403 Forbidden</code>（権限なし）<br><code>404 Not Found</code>（対象なし）<br><code>409 Conflict</code>（メール重複等）</td><td>リクエスト内容や認証状態に問題あり。サーバーは正常に判断して弾いている。ユーザーへ分かりやすい案内を表示する。</td></tr>
+              <tr><td><strong>5xx（サーバー異常）</strong></td><td><code>500 Internal Server Error</code><br><code>502 Bad Gateway</code> / <code>503</code></td><td>バックエンドのバグや DB 停止などサーバー側の異常。サーバーのターミナルログを確認して直す！</td></tr>
             </tbody>
           </table>
         </div>
 
-        <h2 id="quiz">5. 理解度チェッククイズ</h2>
+        <!-- 6. クイズ -->
+        <h2 id="quiz">6. 理解度チェッククイズ</h2>
 
-        <div class="quiz-box" data-explain="REST API では URL は複数形の名詞 (/api/books/:id) にし、削除という操作は HTTP メソッドの DELETE で表します。">
+        <div class="quiz-box" data-explain="REST API では URL は複数形の名詞 (/api/books/:id) とし、削除操作は DELETE メソッドで表現します。">
           <div class="quiz-q">Q1. 「ID が 5 の書籍データを削除する」REST API 設計として最も適切なのはどれ？</div>
           <div class="quiz-options">
             <button class="quiz-opt" type="button" data-correct="false">A. <code>GET /api/deleteBook/5</code></button>
@@ -267,7 +326,7 @@
           <div class="quiz-feedback"></div>
         </div>
 
-        <div class="quiz-box" data-explain="4xx 番台はクライアント（送信側）の問題、5xx 番台はサーバー側の障害です。タイトル空文字などの入力不備には 400 Bad Request を返します。">
+        <div class="quiz-box" data-explain="4xx はクライアント側の入力や認証の問題、5xx はサーバー側の障害です。必須項目の空文字には 400 Bad Request を返します。">
           <div class="quiz-q">Q2. <code>POST /api/books</code> で必須項目の <code>title</code> が空文字で送られてきたとき、サーバーが返すべきステータスコードは？</div>
           <div class="quiz-options">
             <button class="quiz-opt" type="button" data-correct="false">A. <code>200 OK</code></button>
@@ -278,37 +337,80 @@
           <div class="quiz-feedback"></div>
         </div>
 
-        <h2 id="hands-on">6. ハンズオン演習：HTTP 通信を観察＆REST API を設計しよう</h2>
+        <div class="quiz-box" data-explain="node_modules/ は巨大かつ環境依存もあるため Git には上げず（.gitignore に記載）、別 PC では package.json と package-lock.json から npm install で復元します。">
+          <div class="quiz-q">Q3. 2台の PC で GitHub 経由で開発を同期するとき、<code>node_modules/</code> の正しい扱いはどれ？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>node_modules/</code> も Git にコミットして push する</button>
+            <button class="quiz-opt" type="button" data-correct="true">B. <code>.gitignore</code> に <code>node_modules/</code> を入れ、別 PC で <code>npm install</code> を実行して復元する</button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>package.json</code> も <code>.gitignore</code> に入れる</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <!-- 7. ハンズオン演習 -->
+        <h2 id="hands-on">7. ハンズオン演習（2問）</h2>
+
         <div class="exercise-box">
           <div class="exercise-header">
-            <span class="exercise-title">演習①：WSL の <code>curl -i</code> で実際の HTTP レスポンスを見る</span>
-            <span class="pill pill-accent">手を動かす</span>
+            <span class="exercise-title">演習1：WSL で <code>curl -i</code> を使って生 HTTP 通信を観察しよう</span>
+            <span class="pill pill-accent">ターミナル実習</span>
           </div>
           <p>
-            WSL のターミナルで以下のコマンドを実行し、先頭行の<strong>ステータスコード</strong>と<strong><code>content-type</code> ヘッダー</strong>、そして下の <strong>JSON ボディ</strong>を確認してみましょう。
+            WSL のターミナルで次の2つのコマンドを実行し、「存在するリソース（<code>200</code>）」と「存在しないリソース（<code>404</code>）」のレスポンスヘッダーとボディを見比べてみましょう。
           </p>
           <div class="code-block" style="margin:10px 0;">
             <div class="code-header"><span>bash（WSL）</span><button class="copy-btn" type="button">コピー</button></div>
-<pre><code>curl -i https://jsonplaceholder.typicode.com/todos/1</code></pre>
+<pre><code># 1. 存在するデータ（200 OK）
+curl -i https://jsonplaceholder.typicode.com/todos/1
+
+# 2. 存在しないデータ（404 Not Found）
+curl -i https://jsonplaceholder.typicode.com/todos/999999</code></pre>
+          </div>
+          <div class="reveal-controls">
+            <button class="btn btn-primary" type="button" data-reveal-target="s1c1-ex1-ans" data-label-show="観察ポイントの解説を見る" data-label-hide="閉じる">観察ポイントの解説を見る</button>
+          </div>
+          <div id="s1c1-ex1-ans" class="reveal-panel">
+            <ul>
+              <li>1行目の <code>HTTP/2 200</code> と <code>HTTP/2 404</code> の違いが見えます。</li>
+              <li><code>content-type: application/json; charset=utf-8</code> ヘッダーによって「ボディは JSON だよ」とクライアントへ伝えています。</li>
+              <li>空行の直後に JSON ボディが並んでいる構造（HTTP の4要素）が確認できます。</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習2：図書館「予約（reservations）」API のエンドポイント設計書を作ろう</span>
+            <span class="pill pill-accent">設計演習</span>
           </div>
           <p>
-            次に、図書館 API に新しく<strong>「本の予約（reservations）」</strong>機能を追加すると想定し、次の3操作の「HTTP メソッド」「URL」「正常時ステータスコード」をメモに書いてみてください：
-            ① 予約一覧を取得 / ② 新規予約を登録 / ③ 予約ID 7 をキャンセル（削除）
+            図書館 API に「本の予約（<code>reservations</code>）」機能を追加します。次の4つの操作について、「HTTP メソッド」「URL」「ボディの有無」「成功ステータス」「エラー時ステータス例」をメモに書き出してみてください。
           </p>
+          <ol>
+            <li>予約一覧を取得する</li>
+            <li>新しい予約を作成する（どの本を予約するか送る）</li>
+            <li>予約 ID <code>7</code> の取り置き期限だけを変更する</li>
+            <li>予約 ID <code>7</code> をキャンセル（削除）する</li>
+          </ol>
           <div class="reveal-controls">
-            <button class="btn" type="button" data-reveal-target="s1c1-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを閉じる">ヒントを見る</button>
-            <button class="btn btn-primary" type="button" data-reveal-target="s1c1-ans" data-label-show="解答例を見る" data-label-hide="解答を閉じる">解答例を見る</button>
+            <button class="btn" type="button" data-reveal-target="s1c1-ex2-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを閉じる">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s1c1-ex2-ans" data-label-show="解答例を見る" data-label-hide="解答を閉じる">解答例を見る</button>
           </div>
-          <div id="s1c1-hint" class="reveal-panel">
-            URL は動詞を入れず複数形の名詞 <code>/api/reservations</code> を使い、操作を <code>GET / POST / DELETE</code> で表現します。新規作成成功のステータスコードは <code>201</code> です。
+          <div id="s1c1-ex2-hint" class="reveal-panel">
+            URL は複数形名詞 <code>/api/reservations</code> と <code>/api/reservations/:id</code> だけを使い、部分更新には <code>PATCH</code>、新規作成の成功には <code>201 Created</code> を使います。
           </div>
-          <div id="s1c1-ans" class="reveal-panel">
-            <ul>
-              <li>① 予約一覧を取得：<code>GET /api/reservations</code> → <code>200 OK</code></li>
-              <li>② 新規予約を登録：<code>POST /api/reservations</code> → <code>201 Created</code></li>
-              <li>③ 予約ID 7 を削除：<code>DELETE /api/reservations/7</code> → <code>200 OK</code>（または <code>204 No Content</code>）</li>
-            </ul>
-            <p style="margin:0; font-size:0.9rem;">また <code>curl -i</code> の出力先頭には <code>HTTP/2 200</code> と <code>content-type: application/json</code>、空行を挟んで JSON ボディが表示されます。</p>
+          <div id="s1c1-ex2-ans" class="reveal-panel">
+            <div class="table-wrap" style="margin:0;">
+              <table>
+                <thead><tr><th>操作</th><th>メソッド</th><th>URL</th><th>ボディ</th><th>成功</th><th>失敗例</th></tr></thead>
+                <tbody>
+                  <tr><td>① 一覧取得</td><td><code>GET</code></td><td><code>/api/reservations</code></td><td>なし</td><td><code>200</code></td><td><code>500</code></td></tr>
+                  <tr><td>② 新規作成</td><td><code>POST</code></td><td><code>/api/reservations</code></td><td><code>{"bookId": 3}</code></td><td><code>201</code></td><td><code>400</code>（入力不足）</td></tr>
+                  <tr><td>③ 期限変更</td><td><code>PATCH</code></td><td><code>/api/reservations/7</code></td><td><code>{"expiresDate":"..."}</code></td><td><code>200</code></td><td><code>400</code> / <code>404</code></td></tr>
+                  <tr><td>④ 削除</td><td><code>DELETE</code></td><td><code>/api/reservations/7</code></td><td>なし</td><td><code>200</code> / <code>204</code></td><td><code>404</code>（対象なし）</td></tr>
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
 
@@ -325,9 +427,9 @@
             <span class="nav-dir">← 戻る</span>
             <span class="nav-title">学習ポータル（第1段階）</span>
           </a>
-          <a class="nav-next" href="./ch02-express-api.html">
+          <a class="nav-next" href="./ch02-express-basics.html">
             <span class="nav-dir">次の章へ →</span>
-            <span class="nav-title">第2章：Express で CRUD API を作る</span>
+            <span class="nav-title">第2章：Express 基礎とミドルウェア</span>
           </a>
         </nav>
       </div>
@@ -335,5 +437,59 @@
   </div>
 
   <script src="../assets/app.js"></script>
+  <script>
+    (function () {
+      const cases = {
+        "get-list": {
+          desc: "一覧取得：GET にはボディを付けず、サーバーは配列 JSON と 200 OK を返します。",
+          status: "200 OK（成功）",
+          req: "GET /api/books HTTP/1.1\nHost: localhost:3000\nAccept: application/json",
+          res: 'HTTP/1.1 200 OK\nContent-Type: application/json\n\n[\n  { "id": 1, "title": "DB設計の教科書", "dueDate": "2026-12-15" },\n  { "id": 2, "title": "SQL実践トレーニング", "dueDate": "2026-12-20" }\n]'
+        },
+        "post-ok": {
+          desc: "新規登録：Content-Type: application/json と JSON ボディを送り、サーバーが採番した id 付きで 201 Created を返します。",
+          status: "201 Created（新規作成成功）",
+          req: 'POST /api/books HTTP/1.1\nHost: localhost:3000\nContent-Type: application/json\n\n{\n  "title": "やさしいHTTP入門",\n  "dueDate": "2026-12-25"\n}',
+          res: 'HTTP/1.1 201 Created\nContent-Type: application/json\n\n{\n  "id": 3,\n  "title": "やさしいHTTP入門",\n  "dueDate": "2026-12-25"\n}'
+        },
+        "post-400": {
+          desc: "入力不備：必須項目 title が空文字だったため、サーバーは保存せず 400 Bad Request で理由を返します。",
+          status: "400 Bad Request（クライアント入力エラー）",
+          req: 'POST /api/books HTTP/1.1\nHost: localhost:3000\nContent-Type: application/json\n\n{\n  "title": "",\n  "dueDate": "2026-12-25"\n}',
+          res: 'HTTP/1.1 400 Bad Request\nContent-Type: application/json\n\n{\n  "error": "title と dueDate は必須です"\n}'
+        },
+        "del-ok": {
+          desc: "削除成功：URL パスの :id で削除対象を指定します。削除完了を 200 OK（または 204 No Content）で返します。",
+          status: "200 OK（削除成功）",
+          req: "DELETE /api/books/2 HTTP/1.1\nHost: localhost:3000",
+          res: 'HTTP/1.1 200 OK\nContent-Type: application/json\n\n{\n  "message": "削除しました",\n  "id": 2\n}'
+        },
+        "del-404": {
+          desc: "対象不在：ID 999 は存在しないため 404 Not Found を返します（すでに削除済み・URL間違い等）。",
+          status: "404 Not Found（対象データなし）",
+          req: "DELETE /api/books/999 HTTP/1.1\nHost: localhost:3000",
+          res: 'HTTP/1.1 404 Not Found\nContent-Type: application/json\n\n{\n  "error": "対象の本が見つかりません"\n}'
+        }
+      };
+
+      const tabs = document.querySelectorAll("[data-http-case]");
+      const desc = document.getElementById("http-sim-desc");
+      const reqEl = document.getElementById("http-sim-req");
+      const resEl = document.getElementById("http-sim-res");
+      const statusEl = document.getElementById("http-sim-status");
+
+      function render(key) {
+        const c = cases[key];
+        tabs.forEach((t) => t.classList.toggle("active", t.dataset.httpCase === key));
+        desc.textContent = c.desc;
+        reqEl.textContent = c.req;
+        resEl.textContent = c.res;
+        statusEl.textContent = c.status;
+      }
+
+      tabs.forEach((t) => t.addEventListener("click", () => render(t.dataset.httpCase)));
+      render("get-list");
+    })();
+  </script>
 </body>
 </html>

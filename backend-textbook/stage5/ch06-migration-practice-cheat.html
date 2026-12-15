@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第5段階・第6章：段階的移行ガイド・総合演習8問＆チートシート｜バックエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage5" data-chapter-id="s5-ch06">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 5</span>
+        <span>バックエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第5段階：TypeScript で書き直し</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-accent">第5段階・完結</span>
+            <span class="pill">第6章 / 全6章</span>
+            <span class="pill">目安：50分</span>
+          </div>
+          <h1>第6章：スモールステップ移行ガイド・総合演習8問＆チートシート</h1>
+          <p class="lead">
+            動くフルスタックアプリを壊さずに TypeScript 化する実践手順、インタラクティブ Before/After 比較、頻出エラー12選逆引き表、そして全8問の総合演習で全5段階のロードマップを完走しましょう！
+          </p>
+        </header>
+
+        <h2 id="diff-explorer">1. インタラクティブ JS → TS 移行ビフォー／アフター比較</h2>
+        <p>移行する順番（ステップ1〜4）を切り替えて、既存の JS ファイルがどう TS に生まれ変わるか見比べてみましょう。</p>
+
+        <div class="sim-box">
+          <div class="sim-tabs">
+            <button class="sim-tab active" type="button" data-tsdiff="step1">Step 1：API 層 (.js → .ts)</button>
+            <button class="sim-tab" type="button" data-tsdiff="step2">Step 2：React コンポーネント (.jsx → .tsx)</button>
+            <button class="sim-tab" type="button" data-tsdiff="step3">Step 3：Express 認証ミドルウェア</button>
+            <button class="sim-tab" type="button" data-tsdiff="step4">Step 4：Express DB ルート</button>
+          </div>
+          <p id="tsdiff-note" style="font-weight:600; margin-bottom:12px;"></p>
+          <div class="grid-2" style="margin-top:0;">
+            <div>
+              <h4 style="margin:0 0 6px; color:var(--text-muted);">Before（JavaScript）</h4>
+              <div class="code-block" style="margin:0;">
+                <div class="code-header"><span>JS</span></div>
+                <pre><code id="tsdiff-before"></code></pre>
+              </div>
+            </div>
+            <div>
+              <h4 style="margin:0 0 6px; color:var(--accent);">After（TypeScript）</h4>
+              <div class="code-block" style="margin:0;">
+                <div class="code-header"><span>TS</span></div>
+                <pre><code id="tsdiff-after"></code></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <h2 id="step-by-step">2. 壊さず完走する移行手順（チェック順）</h2>
+        <ol>
+          <li><strong>ブランチを切る</strong>：<code>git checkout -b feat/typescript-migration</code></li>
+          <li><strong>フロントエンド（<code>my-react-app/</code>）を葉っぱから順に TS 化</strong>：
+            <code>tsconfig.json</code> ＋ <code>src/vite-env.d.ts</code> → <code>src/types/*.ts</code> → <code>src/api/*.ts</code> → 子コンポーネント <code>.tsx</code> → <code>App.tsx</code> → <code>main.tsx</code>（<code>index.html</code> の <code>script src</code> も <code>main.tsx</code> に変更！）
+          </li>
+          <li><strong>フロント検証</strong>：<code>npx tsc --noEmit &amp;&amp; npm run build</code> がエラーゼロで通ったらコミット！</li>
+          <li><strong>バックエンド（<code>backend/</code>）を <code>src/</code> 配下で TS 化</strong>：
+            <code>tsconfig.json</code> → <code>src/env.ts</code> ＋ <code>src/types/express.d.ts</code> → <code>src/db.ts</code> → <code>src/middleware/*.ts</code> → <code>src/routes/*.ts</code> → <code>src/index.ts</code>
+          </li>
+          <li><strong>バック検証＆再デプロイ</strong>：<code>npm run build</code>（<code>tsc</code>）→ <code>npm start</code> で動作確認し、Render の Build Command を <code>npm install &amp;&amp; npm run build</code> へ更新して本番反映！</li>
+        </ol>
+
+        <h2 id="error-12">3. 頻出 TypeScript コンパイルエラー 12選 逆引き表</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>エラーメッセージ</th><th>原因</th><th>直し方</th></tr></thead>
+            <tbody>
+              <tr><td><code>'x' is possibly 'null' / 'undefined'</code></td><td><code>null</code> の可能性がある値へ直接アクセス</td><td><code>if (!x) return;</code> または <code>x?.prop</code></td></tr>
+              <tr><td><code>Parameter 'x' implicitly has an 'any' type</code></td><td>関数の引数に型注釈がない</td><td><code>(id: number)</code> のように型を明示</td></tr>
+              <tr><td><code>Property 'member' does not exist on type 'Request'</code></td><td>Express の型拡張がない／<code>tsconfig</code> 外</td><td><code>src/types/express.d.ts</code> を作成</td></tr>
+              <tr><td><code>Could not find a declaration file for module '...'</code></td><td><code>@types/*</code> パッケージ未導入</td><td><code>npm install -D @types/パッケージ名</code></td></tr>
+              <tr><td><code>'err' is of type 'unknown'</code></td><td><code>catch (err)</code> 内で直接 <code>err.message</code> 参照</td><td><code>if (err instanceof Error)</code> で型ガード</td></tr>
+              <tr><td><code>Type 'never[]' is not assignable...</code></td><td>空配列 <code>useState([])</code> に型指定がない</td><td><code>useState&lt;Loan[]&gt;([])</code> にする</td></tr>
+              <tr><td><code>Property 'env' does not exist on type 'ImportMeta'</code></td><td><code>vite-env.d.ts</code> がない</td><td><code>/// &lt;reference types="vite/client" /&gt;</code> を作成</td></tr>
+              <tr><td><code>Argument of type 'string | undefined' is not assignable to 'string'</code></td><td><code>process.env.XXX</code> を直接渡した</td><td><code>src/env.ts</code> の <code>requireEnv()</code> を使う</td></tr>
+              <tr><td><code>Relative import paths need explicit file extensions</code></td><td><code>NodeNext</code> で <code>.js</code> を省略した</td><td><code>import { pool } from "./db.js";</code> と書く</td></tr>
+              <tr><td><code>Type 'string' is not assignable to type 'number'</code></td><td><code>req.params.id</code> 等をそのまま数値引数へ渡した</td><td><code>Number(req.params.id)</code> ＋ <code>isNaN</code> チェック</td></tr>
+              <tr><td><code>'X' is a type and must be imported using a type-only import</code></td><td>型を通常の <code>import</code> で読んだ</td><td><code>import type { Loan } from "..."</code> にする</td></tr>
+              <tr><td><code>Cannot find name 'React'</code> / JSX エラー</td><td>拡張子が <code>.ts</code> のまま JSX を書いた</td><td>JSX を含むファイルは <code>.tsx</code> に変更</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="drills">4. 第5段階 総合書き換え＆エラー修正演習（全8問）</h2>
+
+        <div class="exercise-box">
+          <div class="exercise-header"><span class="exercise-title">問1：<code>null</code> 絞り込みエラーの解消</span><span class="pill">基礎</span></div>
+          <p><code>function getInitial(name: string | null): string { return name[0]; }</code> のエラーを直し、<code>null</code> や空文字のときは <code>"?"</code> を返すようにしてください。</p>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s5d1" data-label-show="解答" data-label-hide="閉じる">解答</button></div>
+          <div id="s5d1" class="reveal-panel"><div class="code-block" style="margin:0;"><pre><code class="lang-ts">function getInitial(name: string | null): string {
+  if (!name) return "?";
+  return name[0];
+}</code></pre></div></div>
+        </div>
+
+        <div class="exercise-box">
+          <div class="exercise-header"><span class="exercise-title">問2：<code>Omit</code> ＋ <code>Partial</code> で更新用型を作る</span><span class="pill">ユーティリティ型</span></div>
+          <p><code>type Book = { id: number; title: string; author: string; category: string };</code> から、<code>id</code> を除いた全項目が省略可能な <code>PatchBookInput</code> を1行で書いてください。</p>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s5d2" data-label-show="解答" data-label-hide="閉じる">解答</button></div>
+          <div id="s5d2" class="reveal-panel"><div class="code-block" style="margin:0;"><pre><code class="lang-ts">type PatchBookInput = Partial&lt;Omit&lt;Book, "id"&gt;&gt;;</code></pre></div></div>
+        </div>
+
+        <div class="exercise-box">
+          <div class="exercise-header"><span class="exercise-title">問3：<code>useState</code> の型エラー修正</span><span class="pill">React</span></div>
+          <p><code>const [selected, setSelected] = useState(null);</code> に対して <code>setSelected(book)</code> を呼ぶとエラーになる理由と修正コードを書いてください。</p>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s5d3" data-label-show="解答" data-label-hide="閉じる">解答</button></div>
+          <div id="s5d3" class="reveal-panel">初期値 <code>null</code> だけだと <code>selected</code> の型が <code>null</code> 固定と推論されるため。<code>const [selected, setSelected] = useState&lt;Book | null&gt;(null);</code> に修正します。</div>
+        </div>
+
+        <div class="exercise-box">
+          <div class="exercise-header"><span class="exercise-title">問4：Props に <code>children</code> とオプショナルクラス名を定義</span><span class="pill">React</span></div>
+          <p>必須の <code>children</code> と省略可能な <code>className?: string</code> を受け取る <code>BoxProps</code> を書いてください。</p>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s5d4" data-label-show="解答" data-label-hide="閉じる">解答</button></div>
+          <div id="s5d4" class="reveal-panel"><div class="code-block" style="margin:0;"><pre><code class="lang-ts">import type { ReactNode } from "react";
+type BoxProps = {
+  children: ReactNode;
+  className?: string;
+};</code></pre></div></div>
+        </div>
+
+        <div class="exercise-box">
+          <div class="exercise-header"><span class="exercise-title">問5：<code>catch (err)</code> の <code>unknown</code> エラーを解消</span><span class="pill">エラー処理</span></div>
+          <p><code>catch (err) { setError(err.message); }</code> を <code>any</code> なしで安全に直してください。</p>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s5d5" data-label-show="解答" data-label-hide="閉じる">解答</button></div>
+          <div id="s5d5" class="reveal-panel"><div class="code-block" style="margin:0;"><pre><code class="lang-ts">catch (err: unknown) {
+  setError(err instanceof Error ? err.message : "予期せぬエラーが発生しました");
+}</code></pre></div></div>
+        </div>
+
+        <div class="exercise-box">
+          <div class="exercise-header"><span class="exercise-title">問6：<code>document.getElementById("root")</code> の <code>null</code> 対策（<code>main.tsx</code>）</span><span class="pill">Vite</span></div>
+          <p><code>createRoot(document.getElementById("root")).render(...)</code> で <code>HTMLElement | null</code> エラーが出ます。安全な直し方を書いてください。</p>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s5d6" data-label-show="解答" data-label-hide="閉じる">解答</button></div>
+          <div id="s5d6" class="reveal-panel"><div class="code-block" style="margin:0;"><pre><code class="lang-ts">const rootEl = document.getElementById("root");
+if (!rootEl) throw new Error("#root 要素が見つかりません");
+createRoot(rootEl).render(&lt;App /&gt;);</code></pre></div></div>
+        </div>
+
+        <div class="exercise-box">
+          <div class="exercise-header"><span class="exercise-title">問7：Express の <code>req.params.id</code> 変換＋型安全チェック</span><span class="pill">Express</span></div>
+          <p><code>DELETE /api/loans/:id</code> で <code>req.params.id</code>（<code>string</code>）と <code>req.member</code>（<code>AuthMember | undefined</code>）をどちらも型エラーゼロで安全に取り出す冒頭8行を書いてください。</p>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s5d7" data-label-show="解答" data-label-hide="閉じる">解答</button></div>
+          <div id="s5d7" class="reveal-panel"><div class="code-block" style="margin:0;"><pre><code class="lang-ts">if (!req.member) {
+  res.status(401).json({ error: "未認証です" });
+  return;
+}
+const loanId = Number(req.params.id);
+if (!Number.isInteger(loanId) || loanId &lt;= 0) {
+  res.status(400).json({ error: "ID が不正です" });
+  return;
+}</code></pre></div></div>
+        </div>
+
+        <div class="exercise-box">
+          <div class="exercise-header"><span class="exercise-title">問8：フロントの <code>index.html</code> 見落としチェック</span><span class="pill">移行トラブル</span></div>
+          <p><code>src/main.jsx</code> を <code>src/main.tsx</code> にリネームした直後、<code>npm run dev</code> で画面が真っ白になった！真っ先に確認すべき1ファイルは？</p>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s5d8" data-label-show="解答" data-label-hide="閉じる">解答</button></div>
+          <div id="s5d8" class="reveal-panel">フロント直下の <strong><code>index.html</code></strong> の <code>&lt;script type="module" src="/src/main.jsx"&gt;</code> を <strong><code>/src/main.tsx</code></strong> へ書き換える必要があります！</div>
+        </div>
+
+        <h2 id="checklist-s5">5. 第5段階 完了チェックリスト（全5段階コンプリート！）</h2>
+        <ul class="checklist">
+          <li><input type="checkbox" id="s5-g1" data-check-id="s5-goal-1"><label for="s5-g1">フロントエンドの <code>.js / .jsx</code> が <code>.ts / .tsx</code> になり、<code>npx tsc --noEmit &amp;&amp; npm run build</code> がエラーなしで通る</label></li>
+          <li><input type="checkbox" id="s5-g2" data-check-id="s5-goal-2"><label for="s5-g2">バックエンドが TypeScript で <code>tsc</code> ビルド・起動でき、本番再デプロイ後も変わらず動作する</label></li>
+          <li><input type="checkbox" id="s5-g3" data-check-id="s5-goal-3"><label for="s5-g3"><code>any</code> をむやみに使わず、ドメイン型・Props・API レスポンス・<code>req.user</code> に明確な型が定義されている</label></li>
+        </ul>
+
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第5段階・第6章 完了チェック（全5段階・32章 完走！）</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch05-express-ts.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第5章：Node.js + Express × TypeScript</span>
+          </a>
+          <a class="nav-next" href="../index.html">
+            <span class="nav-dir">全5段階コンプリート！ →</span>
+            <span class="nav-title">学習ポータルで全体の進捗を見る</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+  <script>
+    (function () {
+      const diffs = {
+        step1: {
+          note: "まず依存の少ない API ファイル（loanApi.js → loanApi.ts）から型を付けると、呼び出し元のバグが一斉に見えてきます。",
+          before: 'export async function fetchLoans() {\n  const res = await fetch(`${API}/api/loans`, {\n    credentials: "include",\n  });\n  if (!res.ok) throw new Error("失敗");\n  return res.json();\n}',
+          after: 'import type { Loan } from "../types/loan";\n\nexport async function fetchLoans(): Promise<Loan[]> {\n  const res = await fetch(`${API}/api/loans`, {\n    credentials: "include",\n  });\n  if (!res.ok) throw new Error("失敗");\n  return (await res.json()) as Loan[];\n}'
+        },
+        step2: {
+          note: "次に子コンポーネントへ Props 型と useState<T> を付けて .jsx → .tsx へ変更します。",
+          before: 'export function LoanList({ loans, onDelete }) {\n  const [busyId, setBusyId] = useState(null);\n  const handleClick = (id) => {\n    setBusyId(id);\n    onDelete(id);\n  };\n  return <ul>...</ul>;\n}',
+          after: 'type Props = {\n  loans: Loan[];\n  onDelete: (id: number) => Promise<void>;\n};\n\nexport function LoanList({ loans, onDelete }: Props) {\n  const [busyId, setBusyId] = useState<number | null>(null);\n  const handleClick = (id: number) => {\n    setBusyId(id);\n    void onDelete(id);\n  };\n  return <ul>...</ul>;\n}'
+        },
+        step3: {
+          note: "Express ミドルウェアには Request / Response / NextFunction と express.d.ts の型拡張を入れます。",
+          before: 'export function requireAuth(req, res, next) {\n  const token = req.cookies?.token;\n  if (!token) return res.status(401).json({ error: "未ログイン" });\n  const payload = jwt.verify(token, process.env.JWT_SECRET);\n  req.member = { id: payload.memberId };\n  next();\n}',
+          after: 'import type { Request, Response, NextFunction } from "express";\nimport { env } from "../env.js";\n\nexport function requireAuth(req: Request, res: Response, next: NextFunction): void {\n  const token: unknown = req.cookies?.token;\n  if (typeof token !== "string") {\n    res.status(401).json({ error: "未ログイン" });\n    return;\n  }\n  const payload = jwt.verify(token, env.JWT_SECRET) as { memberId: number; email: string };\n  req.member = { id: payload.memberId, email: payload.email };\n  next();\n}'
+        },
+        step4: {
+          note: "DB ルートは pool.query<RowType>() で SQL の戻り値行にも補完を効かせます。",
+          before: 'loansRouter.get("/", async (req, res, next) => {\n  try {\n    const r = await pool.query(\n      "SELECT id, due_date FROM loans WHERE member_id = $1",\n      [req.member.id]\n    );\n    res.json(r.rows);\n  } catch (err) { next(err); }\n});',
+          after: 'type LoanRow = { id: number; due_date: string };\n\nloansRouter.get("/", async (req: Request, res: Response, next: NextFunction) => {\n  if (!req.member) { res.status(401).json({ error: "未認証" }); return; }\n  try {\n    const r = await pool.query<LoanRow>(\n      "SELECT id, due_date FROM loans WHERE member_id = $1",\n      [req.member.id]\n    );\n    res.json(r.rows); // LoanRow[] として補完が効く！\n  } catch (err: unknown) { next(err); }\n});'
+        }
+      };
+
+      const tabs = document.querySelectorAll("[data-tsdiff]");
+      const note = document.getElementById("tsdiff-note");
+      const before = document.getElementById("tsdiff-before");
+      const after = document.getElementById("tsdiff-after");
+
+      function render(k) {
+        const d = diffs[k];
+        tabs.forEach((t) => t.classList.toggle("active", t.dataset.tsdiff === k));
+        note.textContent = d.note;
+        before.textContent = d.before;
+        after.textContent = d.after;
+      }
+      tabs.forEach((t) => t.addEventListener("click", () => render(t.dataset.tsdiff)));
+      render("step1");
+    })();
+  </script>
+</body>
+</html>

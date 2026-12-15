@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第1段階・第2章：Express 基礎とミドルウェア｜バックエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage1" data-chapter-id="s1-ch02">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 1</span>
+        <span>バックエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第1段階：Node.js + Express API</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-accent">第1段階</span>
+            <span class="pill">第2章 / 全6章</span>
+            <span class="pill">目安：35分</span>
+          </div>
+          <h1>第2章：Express 基礎・ルーティング・ミドルウェアの仕組み</h1>
+          <p class="lead">
+            Express がリクエストを受け取ってからレスポンスを返すまでの内部フローを完全に理解します。特に「ミドルウェアの順番」「<code>req</code> の4つの入力元」「<code>return</code> 忘れクラッシュ」を押さえると、第3段階の認証実装が圧倒的に楽になります。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li>Express サーバーの起動（<code>app.listen</code>・ポート番号・<code>node --watch</code>）を自在に扱える</li>
+            <li>ミドルウェア（<code>req, res, next</code>）の仕組みと、<code>app.use(express.json())</code> の実行順ルールを説明できる</li>
+            <li><code>req.params</code>・<code>req.query</code>・<code>req.body</code>・<code>req.headers</code> の違いを正しく使い分けられる</li>
+            <li><code>ERR_HTTP_HEADERS_SENT</code> を防ぐ「早期 <code>return</code> パターン」を身につける</li>
+          </ul>
+        </div>
+
+        <h2 id="minimal-server">1. Express 最小構成とポート番号</h2>
+        <p>
+          Node.js の標準機能（<code>http</code> モジュール）だけでも Web サーバーは作れますが、URL 分岐や JSON 変換を全部手書きすると非常に大変です。それをシンプルに書けるようにした軽量フレームワークが <strong>Express</strong> です。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header"><span>JavaScript（最小の Express サーバー）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">import express from "express";
+
+const app = express();
+const PORT = 3000;
+
+// GET /api/health にアクセスが来たら JSON を返す
+app.get("/api/health", (req, res) => {
+  res.status(200).json({ status: "ok", timestamp: new Date().toISOString() });
+});
+
+// 指定したポート番号でリクエスト待機を開始する
+app.listen(PORT, () => {
+  console.log(`Library API running at http://localhost:${PORT}`);
+});</code></pre>
+        </div>
+
+        <div class="callout callout-tip">
+          <div class="callout-title">開発効率アップ：<code>node --watch index.js</code></div>
+          <p>
+            普通に <code>node index.js</code> で起動すると、コードを書き換えるたびに <code>Ctrl + C</code> で止めて再起動する必要があります。Node.js v18 以降なら標準の <strong><code>node --watch index.js</code></strong>（<code>package.json</code> の <code>"dev"</code> に登録）を使うだけで、ファイル保存のたびに自動で再起動してくれます。
+          </p>
+        </div>
+
+        <h2 id="middleware-pipeline">2. ミドルウェアの仕組み（<code>req, res, next</code> のリレー）</h2>
+        <p>
+          Express の最大の強みが <strong>ミドルウェア（Middleware）</strong> です。リクエストが入り口から入って出口（レスポンス）へ抜けるまでの間に、複数の処理（CORS 確認・JSON 解析・アクセスログ記録・ログイン認証チェックなど）をバトンリレーのように繋げます。
+        </p>
+
+        <div class="diagram-box">
+          <svg viewBox="0 0 780 150" width="100%" style="max-width:760px; height:auto;" aria-label="Expressミドルウェアの実行フロー">
+            <rect x="10" y="30" width="105" height="52" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+            <text x="62" y="60" text-anchor="middle" fill="#1e40af" font-size="12.5" font-weight="700">リクエスト</text>
+            <line x1="115" y1="56" x2="145" y2="56" stroke="#64748b" stroke-width="2"/>
+            <polygon points="150,56 140,50 140,62" fill="#64748b"/>
+
+            <rect x="150" y="30" width="130" height="52" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="2"/>
+            <text x="215" y="52" text-anchor="middle" fill="#0f766e" font-size="12" font-weight="700">① ログ出力</text>
+            <text x="215" y="70" text-anchor="middle" fill="#475569" font-size="10.5">next() で次へ</text>
+            <line x1="280" y1="56" x2="310" y2="56" stroke="#64748b" stroke-width="2"/>
+            <polygon points="315,56 305,50 305,62" fill="#64748b"/>
+
+            <rect x="315" y="30" width="145" height="52" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="2"/>
+            <text x="387" y="52" text-anchor="middle" fill="#0f766e" font-size="12" font-weight="700">② express.json()</text>
+            <text x="387" y="70" text-anchor="middle" fill="#475569" font-size="10.5">req.body を生成</text>
+            <line x1="460" y1="56" x2="490" y2="56" stroke="#64748b" stroke-width="2"/>
+            <polygon points="495,56 485,50 485,62" fill="#64748b"/>
+
+            <rect x="495" y="30" width="125" height="52" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="2"/>
+            <text x="557" y="52" text-anchor="middle" fill="#b45309" font-size="12" font-weight="700">③ 認証 (第3段階)</text>
+            <text x="557" y="70" text-anchor="middle" fill="#475569" font-size="10.5">NGなら401で終了</text>
+            <line x1="620" y1="56" x2="650" y2="56" stroke="#64748b" stroke-width="2"/>
+            <polygon points="655,56 645,50 645,62" fill="#64748b"/>
+
+            <rect x="655" y="30" width="115" height="52" rx="8" fill="#eef2ff" stroke="#4f46e5" stroke-width="2"/>
+            <text x="712" y="52" text-anchor="middle" fill="#3730a3" font-size="12" font-weight="700">④ ルート本体</text>
+            <text x="712" y="70" text-anchor="middle" fill="#475569" font-size="10.5">res.json() 返却</text>
+
+            <!-- Reject branch -->
+            <line x1="557" y1="82" x2="557" y2="122" stroke="#dc2626" stroke-width="2" stroke-dasharray="4,3"/>
+            <text x="557" y="138" text-anchor="middle" fill="#dc2626" font-size="11.5" font-weight="700">next() を呼ばず res.status(401).json(...) で止めることもできる！</text>
+          </svg>
+        </div>
+
+        <h3>自作ミドルウェア（リクエストログ）の例</h3>
+        <div class="code-block">
+          <div class="code-header"><span>JavaScript（自作ミドルウェア：必ず next() か res.json() のどちらかを呼ぶ）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">// すべてのリクエストのメソッドとURLをターミナルに表示するミドルウェア
+app.use((req, res, next) => {
+  console.log(`[${new Date().toISOString()}] ${req.method} ${req.url}`);
+  next(); // ← これを書き忘れるとブラウザが永遠に読み込み中のままタイムアウトする！
+});
+
+// JSON ボディを自動パースして req.body に入れる（ルートより必ず上に書く！）
+app.use(express.json());</code></pre>
+        </div>
+
+        <div class="callout callout-danger">
+          <div class="callout-title">ミドルウェアの2大ハマりポイント</div>
+          <ul>
+            <li><strong>順番ミス</strong>：<code>app.post(...)</code> より下に <code>app.use(express.json())</code> を書くと、パース前にルートが実行されて <code>req.body</code> が <code>undefined</code> になる。</li>
+            <li><strong><code>next()</code> 忘れ</strong>：自作ミドルウェアの中で <code>res.json()</code> も <code>next()</code> も呼ばないと、リクエストが途中で宙ぶらりんになり画面がずっとグルグル回り続ける。</li>
+          </ul>
+        </div>
+
+        <h2 id="req-four-inputs">3. リクエストの4つのデータ受け取り口（<code>req</code>）</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>プロパティ</th><th>どこから来る？</th><th>リクエスト例</th><th>値の中身と注意点</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>req.params</code></td>
+                <td>URL パスの <code>:変数名</code></td>
+                <td><code>GET /api/books/12</code><br>(定義: <code>/api/books/:id</code>)</td>
+                <td><code>{ id: "12" }</code><br><strong>必ず文字列！</strong> <code>Number(req.params.id)</code> で変換する</td>
+              </tr>
+              <tr>
+                <td><code>req.query</code></td>
+                <td>URL の <code>?key=val&amp;...</code></td>
+                <td><code>GET /api/books?category=技術書&amp;sort=asc</code></td>
+                <td><code>{ category: "技術書", sort: "asc" }</code><br>未指定のキーは <code>undefined</code></td>
+              </tr>
+              <tr>
+                <td><code>req.body</code></td>
+                <td>リクエストの JSON ボディ</td>
+                <td><code>POST /api/books</code><br>Body: <code>{"title":"SQL"}</code></td>
+                <td><code>{ title: "SQL" }</code><br><code>express.json()</code>＋<code>Content-Type</code> が必須</td>
+              </tr>
+              <tr>
+                <td><code>req.headers</code></td>
+                <td>HTTP ヘッダー</td>
+                <td><code>Authorization: Bearer xxx</code></td>
+                <td>キーはすべて小文字化される（<code>req.headers.authorization</code>）</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="early-return">4. レスポンス返却と <code>return</code> 忘れクラッシュ</h2>
+        <p>
+          エラーチェックで <code>res.status(400).json(...)</code> を呼んでも JavaScript の関数は止まりません。<strong>早期リターン（<code>return res.status(...).json(...)</code>）</strong>を徹底しましょう。
+        </p>
+
+        <div class="grid-2">
+          <div class="code-block" style="margin:0;">
+            <div class="code-header"><span>❌ NG（return 忘れでクラッシュ）</span></div>
+<pre><code class="lang-js">app.get("/api/books/:id", (req, res) => {
+  const id = Number(req.params.id);
+  if (Number.isNaN(id)) {
+    res.status(400).json({ error: "不正なID" });
+    // return がないため下の行も実行される！
+  }
+  // 2回目の送信 → ERR_HTTP_HEADERS_SENT!
+  res.json({ id });
+});</code></pre>
+          </div>
+          <div class="code-block" style="margin:0;">
+            <div class="code-header"><span>✅ OK（return で確実に抜ける）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">app.get("/api/books/:id", (req, res) => {
+  const id = Number(req.params.id);
+  if (Number.isNaN(id)) {
+    return res.status(400).json({ error: "不正なID" });
+  }
+  res.status(200).json({ id });
+});</code></pre>
+          </div>
+        </div>
+
+        <h2 id="quiz">5. 理解度チェッククイズ</h2>
+
+        <div class="quiz-box" data-explain="app.use(express.json()) はルートより上に書かないと実行されないため、req.body が undefined になります。">
+          <div class="quiz-q">Q1. <code>POST /api/books</code> の中で <code>req.body</code> が <code>undefined</code> になった。サーバー側で最も確認すべき点は？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="true">A. <code>app.use(express.json())</code> がルート定義より上に書かれているか</button>
+            <button class="quiz-opt" type="button" data-correct="false">B. <code>app.listen()</code> のポートが 3000 かどうか</button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>res.status(201)</code> を使っているか</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="ミドルウェア内でレスポンスも返さず next() も呼ばないと、Express は処理が終わったことを知れずクライアントがタイムアウトするまで待ち続けます。">
+          <div class="quiz-q">Q2. 自作のログ出力ミドルウェアで <code>next()</code> を書き忘れるとどうなる？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. 自動的に次のルートへ進む</button>
+            <button class="quiz-opt" type="button" data-correct="true">B. リクエストが途中で止まり、ブラウザ側が応答待ちのまま固まる</button>
+            <button class="quiz-opt" type="button" data-correct="false">C. 起動時に構文エラーになる</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="req.params.id は常に文字列です。数値の 12 と文字列の '12' を === で比べると false になるため、Number(req.params.id) で数値に変換してから比較します。">
+          <div class="quiz-q">Q3. <code>GET /api/books/12</code> を受け取ったとき、<code>typeof req.params.id</code> の結果は？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>"number"</code></button>
+            <button class="quiz-opt" type="button" data-correct="true">B. <code>"string"</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>"object"</code></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <h2 id="hands-on">6. ハンズオン演習（2問）</h2>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習1：処理時間を測るカスタムミドルウェアを作ろう</span>
+            <span class="pill pill-accent">ミドルウェア実装</span>
+          </div>
+          <p>
+            リクエストが来てからレスポンス送信が終わるまでの時間（ミリ秒）をターミナルに表示するミドルウェアを書いてみましょう（<code>res.on("finish", () =&gt; { ... })</code> を使うと送信完了タイミングを捉えられます）。
+          </p>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s1c2-ex1-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを閉じる">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s1c2-ex1-ans" data-label-show="模範解答を見る" data-label-hide="解答を閉じる">模範解答を見る</button>
+          </div>
+          <div id="s1c2-ex1-hint" class="reveal-panel">
+            先頭で <code>const start = Date.now();</code> を記録し、<code>res.on("finish", ...)</code> 内で <code>Date.now() - start</code> と <code>res.statusCode</code> を表示します。最後に <code>next()</code> を忘れずに！
+          </div>
+          <div id="s1c2-ex1-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0;">
+              <div class="code-header"><span>模範解答</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">app.use((req, res, next) => {
+  const start = Date.now();
+  res.on("finish", () => {
+    const ms = Date.now() - start;
+    console.log(`${req.method} ${req.url} -> ${res.statusCode} (${ms}ms)`);
+  });
+  next();
+});</code></pre>
+            </div>
+          </div>
+        </div>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習2：<code>req.params</code> と <code>req.query</code> を同時に使う検索ルートを書く</span>
+            <span class="pill pill-accent">手を動かす</span>
+          </div>
+          <p>
+            <code>GET /api/books/:id</code> を作り、数値チェック（400）・未発見チェック（404）・正常返却（200）を実装してみてください。さらに <code>curl -i http://localhost:3000/api/books/abc</code>（400）と <code>/api/books/999</code>（404）を実際に叩いて確認しましょう。
+          </p>
+          <div class="reveal-controls">
+            <button class="btn btn-primary" type="button" data-reveal-target="s1c2-ex2-ans" data-label-show="模範解答を見る" data-label-hide="解答を閉じる">模範解答を見る</button>
+          </div>
+          <div id="s1c2-ex2-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0;">
+              <div class="code-header"><span>模範解答</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">app.get("/api/books/:id", (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id &lt;= 0) {
+    return res.status(400).json({ error: "ID は正の整数で指定してください" });
+  }
+  const book = books.find((b) => b.id === id);
+  if (!book) {
+    return res.status(404).json({ error: "対象の本が見つかりません" });
+  }
+  res.status(200).json(book);
+});</code></pre>
+            </div>
+          </div>
+        </div>
+
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第1段階・第2章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch01-http-rest-node.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第1章：Node.js・HTTP・REST API</span>
+          </a>
+          <a class="nav-next" href="./ch03-express-crud.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第3章：REST CRUD API と JSON ファイル保存</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

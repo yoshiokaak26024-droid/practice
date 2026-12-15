@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>バックエンド開発 学習テキスト｜全5段階ロードマップ完全版</title>
+  <title>バックエンド開発 学習テキスト｜全5段階・32章 完全版</title>
   <link rel="stylesheet" href="./assets/style.css">
 </head>
 <body data-page="portal">
@@ -23,16 +23,16 @@
     <div class="container-wide">
       <section class="hero">
         <div class="chapter-meta">
-          <span class="pill pill-primary">全5段階・計24章 収録</span>
-          <span class="pill pill-accent">現在地：第2段階（SQL・DBの基礎）</span>
+          <span class="pill pill-primary">全5段階・計32章 徹底網羅</span>
+          <span class="pill pill-accent">8種のインタラクティブ教材＋全章ハンズオン演習つき</span>
         </div>
         <h1>バックエンド開発 実践テキスト（完全版）</h1>
         <p class="lead">
-          Node.js + Express の API 基礎から、SQL・データベース設計、DB連携・ログイン認証・Webセキュリティ、本番公開（Cloudflare Pages ＋ Render ＋ Neon）、TypeScript 化まで、ロードマップ全5段階を網羅した自作教材です。
+          Node.js + Express の API 基礎から、SQL・データベース設計、DB連携・ログイン認証・Webセキュリティ、本番公開（Cloudflare Pages ＋ Render ＋ Neon）、TypeScript 化まで、ロードマップ全5段階を均一な密度で網羅した本格教材です。
         </p>
         <div style="margin-top:18px;">
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
-            <strong id="overall-progress-label">全体進捗：0 / 24 章完了（0%）</strong>
+            <strong id="overall-progress-label">全体進捗：0 / 32 章完了（0%）</strong>
           </div>
           <div class="progress-track">
             <div id="overall-progress-fill" class="progress-fill"></div>
@@ -43,27 +43,27 @@
       <div class="callout callout-tip">
         <div class="callout-title">コピペ防止＆応用力重視の教材設計</div>
         <p>
-          全5段階を通して、あえて別ドメインの<strong>「街の図書館・貸出管理システム（<code>members</code>・<code>books</code>・<code>loans</code>）」</strong>を統一題材にしています。ここで本質と書き方を理解してから、自分の賞味期限管理アプリへ自力で応用して設計・実装できる構成です。
+          全5段階・32章を通して、あえて別ドメインの<strong>「街の図書館・貸出管理システム（<code>members</code>・<code>books</code>・<code>loans</code>）」</strong>を統一題材にしています。ここで本質・図解・ハンズオン演習をこなしてから、自分の賞味期限管理アプリへ自力で応用して設計・実装できる構成です。
         </p>
       </div>
 
       <!-- 段階切替タブ -->
       <h2 id="curriculum">段階別カリキュラム（タブで切替）</h2>
       <div class="sim-tabs">
-        <button class="sim-tab" type="button" data-portal-tab="stage1">第1段階：Express API（復習・4章）</button>
-        <button class="sim-tab active" type="button" data-portal-tab="stage2">第2段階：SQL・DB基礎（現在地・7章）</button>
-        <button class="sim-tab" type="button" data-portal-tab="stage3">第3段階：DB・認証・セキュリティ（5章）</button>
-        <button class="sim-tab" type="button" data-portal-tab="stage4">第4段階：デプロイ・公開（4章）</button>
-        <button class="sim-tab" type="button" data-portal-tab="stage5">第5段階：TypeScript化（4章）</button>
+        <button class="sim-tab" type="button" data-portal-tab="stage1">第1段階：Express API（6章）</button>
+        <button class="sim-tab active" type="button" data-portal-tab="stage2">第2段階：SQL・DB基礎（7章）</button>
+        <button class="sim-tab" type="button" data-portal-tab="stage3">第3段階：DB・認証・セキュリティ（7章）</button>
+        <button class="sim-tab" type="button" data-portal-tab="stage4">第4段階：デプロイ・公開（6章）</button>
+        <button class="sim-tab" type="button" data-portal-tab="stage5">第5段階：TypeScript化（6章）</button>
       </div>
 
-      <!-- STAGE 1 -->
+      <!-- STAGE 1 (6 chapters) -->
       <section data-portal-panel="stage1" style="display:none;">
         <div class="card" style="margin-bottom:18px;">
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
             <div>
               <span class="pill stage-badge-done" style="margin-right:8px;">完了・復習用</span>
-              <strong id="stage1-progress-label">第1段階 進捗：0 / 4 章完了（0%）</strong>
+              <strong id="stage1-progress-label">第1段階 進捗：0 / 6 章完了（0%）</strong>
             </div>
             <a class="btn btn-primary" href="./stage1/ch01-http-rest-node.html">第1段階を開く →</a>
           </div>
@@ -72,28 +72,38 @@
         <div class="grid-2">
           <a class="card card-link" href="./stage1/ch01-http-rest-node.html">
             <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-accent">第1章</span><span class="pill" data-portal-badge="s1-ch01">未完了</span></div>
-            <h3>Node.js・HTTP・REST API の仕組み</h3>
-            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;"><code>package.json</code> / <code>node_modules</code>、HTTP の4要素、REST API 設計、ステータスコードを整理します。</p>
+            <h3>Node.js・npm と HTTP / REST API</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">ESM/CJS・<code>package.json</code>・HTTP 4要素・REST 設計＋<strong>インタラクティブ HTTP シミュレーター</strong>。</p>
           </a>
-          <a class="card card-link" href="./stage1/ch02-express-api.html">
+          <a class="card card-link" href="./stage1/ch02-express-basics.html">
             <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-accent">第2章</span><span class="pill" data-portal-badge="s1-ch02">未完了</span></div>
-            <h3>Express で CRUD API を作る</h3>
-            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">ミドルウェア（<code>express.json()</code>）、<code>req.body / params / query</code>、サーバー側 ID 採番とエラー返却。</p>
+            <h3>Express 基礎とミドルウェアの仕組み</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">パイプライン図解、自作ミドルウェア、<code>req.params / query / body / headers</code>、早期 <code>return</code>。</p>
           </a>
-          <a class="card card-link" href="./stage1/ch03-cors-and-fetch.html">
+          <a class="card card-link" href="./stage1/ch03-express-crud.html">
             <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-accent">第3章</span><span class="pill" data-portal-badge="s1-ch03">未完了</span></div>
-            <h3>CORS と非同期通信（fetch / async・await）</h3>
-            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">オリジンの3要素、<code>OPTIONS</code> プリフライト、<code>fetch</code> の <code>res.ok</code> チェック必須の罠。</p>
+            <h3>REST CRUD API 完全実装と JSON ファイル保存</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">全 CRUD＋検索クエリ、<code>fs/promises</code>、共通エラーハンドラ、JSON 同時書込競合の図解。</p>
           </a>
-          <a class="card card-link" href="./stage1/ch04-review-and-debug.html">
+          <a class="card card-link" href="./stage1/ch04-async-fetch.html">
             <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-accent">第4章</span><span class="pill" data-portal-badge="s1-ch04">未完了</span></div>
-            <h3>DevTools デバッグ＆復習演習</h3>
-            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">Network タブの読み方、フロント/バック切り分けルール、よくあるトラブル表と <code>PATCH</code> 演習。</p>
+            <h3>非同期処理（async/await）と fetch API</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">Promise 3状態、<code>res.ok</code> チェック必須の罠、共通 <code>request()</code> ラッパー、React 連携。</p>
+          </a>
+          <a class="card card-link" href="./stage1/ch05-cors-architecture.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-accent">第5章</span><span class="pill" data-portal-badge="s1-ch05">未完了</span></div>
+            <h3>CORS の完全理解とフロント×バック連携設計</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">同一オリジンポリシー、<code>OPTIONS</code> プリフライト図解＋<strong>インタラクティブ CORS 判定器</strong>。</p>
+          </a>
+          <a class="card card-link" href="./stage1/ch06-debug-practice-cheat.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-accent">第6章（仕上げ）</span><span class="pill" data-portal-badge="s1-ch06">未完了</span></div>
+            <h3>DevTools デバッグ・総合演習8問＆チートシート</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">Network タブ切り分けフロー図、頻出エラー10選、総合ハンズオン演習8問。</p>
           </a>
         </div>
       </section>
 
-      <!-- STAGE 2 -->
+      <!-- STAGE 2 (7 chapters) -->
       <section data-portal-panel="stage2">
         <div class="card" style="margin-bottom:18px;">
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
@@ -129,7 +139,7 @@
           <a class="card card-link" href="./stage2/ch05-join.html">
             <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第5章</span><span class="pill" data-portal-badge="s2-ch05">未完了</span></div>
             <h3>複数テーブルの結合（INNER JOIN / LEFT JOIN）</h3>
-            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">インタラクティブ結合シミュレーターで結合方式を比較し、3テーブル結合まで書けるようにします。</p>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;"><strong>インタラクティブ結合シミュレーター</strong>で結合方式を比較し、3テーブル結合まで書けるようにします。</p>
           </a>
           <a class="card card-link" href="./stage2/ch06-table-design.html">
             <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第6章</span><span class="pill" data-portal-badge="s2-ch06">未完了</span></div>
@@ -144,11 +154,11 @@
         </div>
       </section>
 
-      <!-- STAGE 3 -->
+      <!-- STAGE 3 (7 chapters) -->
       <section data-portal-panel="stage3" style="display:none;">
         <div class="card" style="margin-bottom:18px;">
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-            <strong id="stage3-progress-label">第3段階 進捗：0 / 5 章完了（0%）</strong>
+            <strong id="stage3-progress-label">第3段階 進捗：0 / 7 章完了（0%）</strong>
             <a class="btn btn-primary" href="./stage3/ch01-express-db.html">第3段階を開く →</a>
           </div>
           <div class="progress-track"><div id="stage3-progress-fill" class="progress-fill"></div></div>
@@ -156,99 +166,129 @@
         <div class="grid-2">
           <a class="card card-link" href="./stage3/ch01-express-db.html">
             <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第1章</span><span class="pill" data-portal-badge="s3-ch01">未完了</span></div>
-            <h3>Express と DB 接続・環境変数（.env）管理</h3>
-            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;"><code>pg.Pool</code>、プレースホルダ CRUD、<code>.env / .gitignore / .env.example</code>、生 SQL vs Prisma。</p>
+            <h3>Express × DB接続・Pool・.env管理</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;"><code>pg.Pool</code> 図解、DBエラーコード分類、トランザクション、<code>.env</code> 運用、生 SQL vs Prisma。</p>
           </a>
-          <a class="card card-link" href="./stage3/ch02-password-and-auth.html">
+          <a class="card card-link" href="./stage3/ch02-password-hashing.html">
             <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第2章</span><span class="pill" data-portal-badge="s3-ch02">未完了</span></div>
-            <h3>パスワードのハッシュ化と認証の仕組み</h3>
-            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;"><code>bcrypt</code>・ソルト、登録＆ログイン API フロー、JWT 認証 vs セッション認証。</p>
+            <h3>パスワードハッシュ化と登録・ログイン設計</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;"><code>bcrypt</code> 構造分解・ソルト、アカウント列挙対策つき登録/ログイン API、認証方式比較。</p>
           </a>
-          <a class="card card-link" href="./stage3/ch03-jwt-cookie-middleware.html">
+          <a class="card card-link" href="./stage3/ch03-jwt-cookie-auth.html">
             <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第3章</span><span class="pill" data-portal-badge="s3-ch03">未完了</span></div>
-            <h3>認証ミドルウェアと認可（他人のデータを守る）</h3>
-            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">JWT 構造、<code>HttpOnly</code> Cookie、<code>requireAuth</code>、認証 vs 認可（IDOR 防御）。</p>
+            <h3>JWT・Cookie と認証ミドルウェア</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;"><strong>インタラクティブ JWT 改ざん検知シミュレーター</strong>、Cookie 5属性、<code>requireAuth</code>・<code>/me</code>・<code>/logout</code>。</p>
           </a>
-          <a class="card card-link" href="./stage3/ch04-web-security.html">
+          <a class="card card-link" href="./stage3/ch04-authorization-idor.html">
             <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第4章</span><span class="pill" data-portal-badge="s3-ch04">未完了</span></div>
-            <h3>Web セキュリティ基礎（SQLi / XSS / CSRF）</h3>
-            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">SQL インジェクション攻撃の仕組みと完全防御、XSS/CSRF 対策、サーバー側バリデーション。</p>
+            <h3>認可（アクセス制御）と IDOR 防御</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;"><strong>インタラクティブ IDOR シミュレーター</strong>、全 CRUD の所有者チェック鉄則、403 vs 404。</p>
           </a>
-          <a class="card card-link" href="./stage3/ch05-react-auth-and-practice.html" style="grid-column:1 / -1;">
-            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-accent">第5章（仕上げ）</span><span class="pill" data-portal-badge="s3-ch05">未完了</span></div>
-            <h3>React 認証連携＆セキュリティレビュー演習</h3>
-            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;"><code>credentials: "include"</code> と CORS 設定、React ログイン画面フロー、脆弱コード見抜き演習3問。</p>
+          <a class="card card-link" href="./stage3/ch05-web-security.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第5章</span><span class="pill" data-portal-badge="s3-ch05">未完了</span></div>
+            <h3>Web セキュリティ実践（SQLi / XSS / CSRF）</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;"><strong>インタラクティブ SQLi シミュレーター</strong>、XSS/CSRF 防御、日付検証・<code>helmet</code>・レート制限。</p>
+          </a>
+          <a class="card card-link" href="./stage3/ch06-react-auth-integration.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第6章</span><span class="pill" data-portal-badge="s3-ch06">未完了</span></div>
+            <h3>React 認証連携と AuthContext 状態管理</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;"><code>credentials: "include"</code>、<code>AuthContext</code>、3状態切替、<code>key={member.id}</code> で残留バグ防止。</p>
+          </a>
+          <a class="card card-link" href="./stage3/ch07-security-practice-cheat.html" style="grid-column:1 / -1;">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-accent">第7章（仕上げ）</span><span class="pill" data-portal-badge="s3-ch07">未完了</span></div>
+            <h3>総合演習（セキュリティレビュー6問＋実装4問）＆第3段階チートシート</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">脆弱コード見抜き6問＋実践API実装4問の計10問と、第3段階の実装チートシート・完了チェックリスト。</p>
           </a>
         </div>
       </section>
 
-      <!-- STAGE 4 -->
+      <!-- STAGE 4 (6 chapters) -->
       <section data-portal-panel="stage4" style="display:none;">
         <div class="card" style="margin-bottom:18px;">
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-            <strong id="stage4-progress-label">第4段階 進捗：0 / 4 章完了（0%）</strong>
-            <a class="btn btn-primary" href="./stage4/ch01-deploy-architecture.html">第4段階を開く →</a>
+            <strong id="stage4-progress-label">第4段階 進捗：0 / 6 章完了（0%）</strong>
+            <a class="btn btn-primary" href="./stage4/ch01-web-deploy-basics.html">第4段階を開く →</a>
           </div>
           <div class="progress-track"><div id="stage4-progress-fill" class="progress-fill"></div></div>
         </div>
         <div class="grid-2">
-          <a class="card card-link" href="./stage4/ch01-deploy-architecture.html">
+          <a class="card card-link" href="./stage4/ch01-web-deploy-basics.html">
             <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第1章</span><span class="pill" data-portal-badge="s4-ch01">未完了</span></div>
-            <h3>本番構成と dev / build の違い</h3>
-            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">Cloudflare Pages ＋ Render ＋ Neon の役割分担図、<code>dist/</code> ビルド、Render スリープ挙動。</p>
+            <h3>Web 公開の仕組みと本番構成</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">DNS/HTTPS/CDN、Cloudflare Pages ＋ Render ＋ Neon 連携図、<code>build</code> とスリープ挙動。</p>
           </a>
-          <a class="card card-link" href="./stage4/ch02-env-cors-https.html">
+          <a class="card card-link" href="./stage4/ch02-env-cors-cookie-prod.html">
             <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第2章</span><span class="pill" data-portal-badge="s4-ch02">未完了</span></div>
-            <h3>本番用の環境変数・CORS・HTTPS・Cookie 設定</h3>
-            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;"><code>VITE_API_URL</code> の注意点、<code>process.env.PORT</code>、<code>trust proxy</code>、クロスドメイン Cookie。</p>
+            <h3>本番対応コード仕上げ（環境変数・CORS・Cookie）</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;"><strong>インタラクティブ開発／本番設定ジェネレーター</strong>、<code>trust proxy</code>、Safari ITP 対策、<code>/api/health</code>。</p>
           </a>
-          <a class="card card-link" href="./stage4/ch03-deploy-steps.html">
+          <a class="card card-link" href="./stage4/ch03-cloud-db-neon.html">
             <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第3章</span><span class="pill" data-portal-badge="s4-ch03">未完了</span></div>
-            <h3>公開ハンズオン手順（Neon → Render → Cloudflare）</h3>
-            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">DB 作成・SSL 接続・Render デプロイ・Cloudflare Pages 公開・GitHub 自動デプロイ（CI/CD）。</p>
+            <h3>クラウド DB（Neon PostgreSQL）構築</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">接続文字列の分解、<code>schema.sql</code> 管理、SSL 設定、本番 DB 操作の安全ルール。</p>
           </a>
-          <a class="card card-link" href="./stage4/ch04-troubleshooting-and-cheat.html">
-            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-accent">第4章（まとめ）</span><span class="pill" data-portal-badge="s4-ch04">未完了</span></div>
-            <h3>公開時トラブルシューティング＆チェックリスト</h3>
-            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">CORS 末尾スラッシュ、Cookie 未送信、ポート検出失敗、SSL エラーなど公開時6大トラブル逆引き表。</p>
+          <a class="card card-link" href="./stage4/ch04-backend-render.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第4章</span><span class="pill" data-portal-badge="s4-ch04">未完了</span></div>
+            <h3>Express バックエンド公開（Render）</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">モノレポ設定、Node バージョン固定、Build/Runtime ログ読み分け、<code>curl</code> 疎通確認。</p>
+          </a>
+          <a class="card card-link" href="./stage4/ch05-frontend-cloudflare-cicd.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第5章</span><span class="pill" data-portal-badge="s4-ch05">未完了</span></div>
+            <h3>React フロント公開（Cloudflare Pages）＆CI/CD</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;"><code>VITE_API_URL</code>、URL 相互リンク図、<code>_redirects</code>、プレビューデプロイとブランチ運用。</p>
+          </a>
+          <a class="card card-link" href="./stage4/ch06-troubleshooting-practice-cheat.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-accent">第6章（仕上げ）</span><span class="pill" data-portal-badge="s4-ch06">未完了</span></div>
+            <h3>本番トラブル診断演習8問＆チートシート</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">公開時10大トラブル完全逆引き表と、実戦形式の障害診断演習8問・公開完了チェック。</p>
           </a>
         </div>
       </section>
 
-      <!-- STAGE 5 -->
+      <!-- STAGE 5 (6 chapters) -->
       <section data-portal-panel="stage5" style="display:none;">
         <div class="card" style="margin-bottom:18px;">
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-            <strong id="stage5-progress-label">第5段階 進捗：0 / 4 章完了（0%）</strong>
-            <a class="btn btn-primary" href="./stage5/ch01-ts-basics.html">第5段階を開く →</a>
+            <strong id="stage5-progress-label">第5段階 進捗：0 / 6 章完了（0%）</strong>
+            <a class="btn btn-primary" href="./stage5/ch01-ts-foundations.html">第5段階を開く →</a>
           </div>
           <div class="progress-track"><div id="stage5-progress-fill" class="progress-fill"></div></div>
         </div>
         <div class="grid-2">
-          <a class="card card-link" href="./stage5/ch01-ts-basics.html">
+          <a class="card card-link" href="./stage5/ch01-ts-foundations.html">
             <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第1章</span><span class="pill" data-portal-badge="s5-ch01">未完了</span></div>
-            <h3>TypeScript の基礎と型設計</h3>
-            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">基本型・<code>type</code>・ユニオン型・ジェネリクス <code>&lt;T&gt;</code>・<code>unknown</code>＋型ガード・<code>strict</code> 設定。</p>
+            <h3>TypeScript の基礎と静的型付け</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">基本型・ユニオン/リテラル型・<code>type</code> vs <code>interface</code>・<code>tsconfig.json</code> 重要オプション。</p>
           </a>
-          <a class="card card-link" href="./stage5/ch02-react-ts.html">
+          <a class="card card-link" href="./stage5/ch02-generics-narrowing.html">
             <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第2章</span><span class="pill" data-portal-badge="s5-ch02">未完了</span></div>
-            <h3>React × TypeScript（Props・State・イベント）</h3>
-            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">ドメイン型ファイル、API 関数の <code>Promise&lt;T&gt;</code>、<code>Props</code>、<code>useState&lt;T[]&gt;</code>、イベント型。</p>
+            <h3>ジェネリクス・型ガード・ユーティリティ型</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;"><code>&lt;T&gt;</code>、<strong>インタラクティブ型絞り込みビジュアライザー</strong>、<code>Omit / Pick / Partial / Record</code>。</p>
           </a>
-          <a class="card card-link" href="./stage5/ch03-express-ts.html">
+          <a class="card card-link" href="./stage5/ch03-react-ts.html">
             <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第3章</span><span class="pill" data-portal-badge="s5-ch03">未完了</span></div>
-            <h3>Node.js + Express × TypeScript</h3>
-            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;"><code>@types/*</code>・<code>tsx</code>・<code>tsc</code>、認証用 <code>Request</code> 型拡張（<code>express.d.ts</code>）、型付き DB クエリ。</p>
+            <h3>React × TypeScript 完全ガイド</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;"><code>vite-env.d.ts</code>、Props/<code>children</code>、<code>useState</code>/<code>useRef</code>、イベント型、型安全 <code>AuthContext</code>。</p>
           </a>
-          <a class="card card-link" href="./stage5/ch04-migration-and-cheat.html">
-            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-accent">第4章（完結）</span><span class="pill" data-portal-badge="s5-ch04">未完了</span></div>
-            <h3>スモールステップ移行ガイド＆チートシート</h3>
-            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">壊さず 1 ファイルずつ JS → TS 化する順序、Render 本番ビルド更新、頻出型エラー逆引き表。</p>
+          <a class="card card-link" href="./stage5/ch04-api-and-shared-types.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第4章</span><span class="pill" data-portal-badge="s5-ch04">未完了</span></div>
+            <h3>フロント API 層とフルスタック型設計</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;"><code>apiFetch&lt;T&gt;</code>＋<code>ApiError</code>、<code>snake_case</code>→<code>camelCase</code> マッパー、実行時検証の境界設計。</p>
+          </a>
+          <a class="card card-link" href="./stage5/ch05-express-ts.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-primary">第5章</span><span class="pill" data-portal-badge="s5-ch05">未完了</span></div>
+            <h3>Node.js + Express × TypeScript 完全ガイド</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;"><code>tsx</code>/<code>tsc</code>、<code>src/env.ts</code>、<code>express.d.ts</code> 型拡張、<code>pool.query&lt;Row&gt;</code>、<code>isPgError</code>。</p>
+          </a>
+          <a class="card card-link" href="./stage5/ch06-migration-practice-cheat.html">
+            <div style="display:flex; justify-content:space-between; margin-bottom:8px;"><span class="pill pill-accent">第6章（完結）</span><span class="pill" data-portal-badge="s5-ch06">未完了</span></div>
+            <h3>段階的移行ガイド・総合演習8問＆チートシート</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;"><strong>インタラクティブ JS→TS 差分ビューア</strong>、頻出エラー12選逆引き表、総合書き換え演習8問。</p>
           </a>
         </div>
       </section>
 
-      <!-- 第2段階 完了チェックリスト（現在地用） -->
+      <!-- 現在地（第2段階）チェックリスト -->
       <h2 id="checklist">現在地（第2段階）完了チェックリスト</h2>
       <ul class="checklist">
         <li>

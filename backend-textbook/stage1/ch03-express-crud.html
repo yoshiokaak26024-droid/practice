@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第1段階・第3章：REST CRUD API と JSON ファイル保存｜バックエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage1" data-chapter-id="s1-ch03">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 1</span>
+        <span>バックエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第1段階：Node.js + Express API</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-accent">第1段階</span>
+            <span class="pill">第3章 / 全6章</span>
+            <span class="pill">目安：35分</span>
+          </div>
+          <h1>第3章：REST CRUD API の完全実装と JSON ファイル保存</h1>
+          <p class="lead">
+            図書館 API の全エンドポイント（一覧・絞り込み・追加・更新・削除）とエラーハンドリングを一通り完成させます。さらに <code>fs/promises</code> を使った JSON ファイル保存の仕組みと「なぜ最終的に RDB が必要なのか」を体験的に理解します。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li>サーバー側 ID 採番・入力チェック・検索クエリ対応を含む CRUD API 一式を書ける</li>
+            <li><code>fs/promises</code> で JSON ファイルを非同期に読み書きできる</li>
+            <li>404 フォールバックと共通エラーハンドリングミドルウェア（4引数）を配置できる</li>
+            <li>JSON ファイル保存の限界（同時書き込み競合）を説明できる</li>
+          </ul>
+        </div>
+
+        <h2 id="full-crud">1. 図書館 CRUD API の完成コード（JSON ファイル永続化つき）</h2>
+        <p>
+          まずは実務でも通じるきれいな構造（データ読み書き関数をヘルパーに分離）で <code>books</code> API 全体を見てみましょう。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header"><span>JavaScript（server.js — 完全な CRUD + JSON 保存）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">import express from "express";
+import cors from "cors";
+import { readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+
+const app = express();
+const PORT = 3000;
+const DATA_PATH = path.resolve("./data.json");
+
+app.use(cors({ origin: "http://localhost:5173" }));
+app.use(express.json());
+
+// JSON ファイルを読み込むヘルパー（初回でファイルが無ければ空配列を返す）
+async function loadBooks() {
+  try {
+    const raw = await readFile(DATA_PATH, "utf-8");
+    return JSON.parse(raw);
+  } catch (err) {
+    if (err.code === "ENOENT") return [];
+    throw err;
+  }
+}
+
+// JSON ファイルへ書き出すヘルパー
+async function saveBooks(books) {
+  await writeFile(DATA_PATH, JSON.stringify(books, null, 2), "utf-8");
+}
+
+// 1. 一覧取得 ＋ クエリパラメータ絞り込み（GET /api/books?category=技術書&amp;q=SQL）
+app.get("/api/books", async (req, res, next) => {
+  try {
+    let books = await loadBooks();
+    const { category, q } = req.query;
+
+    if (category) {
+      books = books.filter((b) => b.category === category);
+    }
+    if (q) {
+      const keyword = String(q).toLowerCase();
+      books = books.filter((b) => b.title.toLowerCase().includes(keyword));
+    }
+
+    // 返却期限が近い順に並び替えて返す
+    books.sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+    res.json(books);
+  } catch (err) {
+    next(err); // 共通エラーハンドラへ委ねる
+  }
+});
+
+// 2. 新規登録（POST /api/books）※ID はサーバー側で最大値+1を採番
+app.post("/api/books", async (req, res, next) => {
+  try {
+    const { title, category = "一般", dueDate } = req.body;
+    if (typeof title !== "string" || !title.trim() || typeof dueDate !== "string" || !dueDate) {
+      return res.status(400).json({ error: "title と dueDate は必須です" });
+    }
+
+    const books = await loadBooks();
+    const maxId = books.reduce((max, b) => Math.max(max, b.id), 0);
+    const newBook = {
+      id: maxId + 1,
+      title: title.trim(),
+      category: String(category).trim() || "一般",
+      dueDate,
+    };
+
+    books.push(newBook);
+    await saveBooks(books);
+    res.status(201).json(newBook);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// 3. 部分更新（PATCH /api/books/:id）
+app.patch("/api/books/:id", async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) {
+      return res.status(400).json({ error: "ID が不正です" });
+    }
+
+    const books = await loadBooks();
+    const target = books.find((b) => b.id === id);
+    if (!target) {
+      return res.status(404).json({ error: "対象の本が見つかりません" });
+    }
+
+    if (typeof req.body.title === "string" && req.body.title.trim()) {
+      target.title = req.body.title.trim();
+    }
+    if (typeof req.body.dueDate === "string" && req.body.dueDate) {
+      target.dueDate = req.body.dueDate;
+    }
+
+    await saveBooks(books);
+    res.json(target);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// 4. 削除（DELETE /api/books/:id）
+app.delete("/api/books/:id", async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) {
+      return res.status(400).json({ error: "ID が不正です" });
+    }
+
+    const books = await loadBooks();
+    const index = books.findIndex((b) => b.id === id);
+    if (index === -1) {
+      return res.status(404).json({ error: "対象の本が見つかりません" });
+    }
+
+    const [removed] = books.splice(index, 1);
+    await saveBooks(books);
+    res.json({ message: "削除しました", removed });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// 5. 定義されていない URL への 404 フォールバック（全ルートの後に書く）
+app.use((req, res) => {
+  res.status(404).json({ error: `エンドポイント ${req.method} ${req.url} は存在しません` });
+});
+
+// 6. 共通エラーハンドラ（引数が必ず4つ：err, req, res, next！）
+app.use((err, req, res, next) => {
+  console.error("Unhandled error:", err);
+  res.status(500).json({ error: "サーバー内部でエラーが発生しました" });
+});
+
+app.listen(PORT, () => console.log(`Server running on http://localhost:${PORT}`));</code></pre>
+        </div>
+
+        <h2 id="error-middleware">2. 共通エラーハンドリング（なぜ引数が4つ必要？）</h2>
+        <p>
+          Express は<strong>「関数の引数が4つ <code>(err, req, res, next)</code> のミドルウェア」だけをエラー専用ハンドラ</strong>として認識します。<code>next</code> を使わなくても4つ目まで書いておかないと動きません。各ルートで予期せぬ例外を <code>next(err)</code> で流せば、すべての 500 エラーのログ出力とレスポンス形式を1か所で統一できます。
+        </p>
+
+        <h2 id="json-limits">3. なぜ JSON ファイル保存から RDB へ移行するのか？</h2>
+        <p>
+          <code>data.json</code> に保存すればサーバー再起動後もデータは残りますが、複数人が同時にアクセスすると次のような<strong>競合（レースコンディション）</strong>が起きます。
+        </p>
+
+        <div class="diagram-box">
+          <svg viewBox="0 0 760 185" width="100%" style="max-width:740px; height:auto;" aria-label="JSONファイル同時書き込みの競合図">
+            <text x="20" y="26" fill="#dc2626" font-size="13.5" font-weight="700">同時書き込み事故（Lost Update）の仕組み</text>
+            <rect x="20" y="42" width="210" height="44" rx="6" fill="#eff6ff" stroke="#2563eb"/>
+            <text x="125" y="68" text-anchor="middle" fill="#1e40af" font-size="12">① ユーザーA：data.json読込(2件)</text>
+            <rect x="130" y="96" width="210" height="44" rx="6" fill="#f0fdfa" stroke="#0d9488"/>
+            <text x="235" y="122" text-anchor="middle" fill="#0f766e" font-size="12">② ユーザーB：data.json読込(2件)</text>
+            <rect x="360" y="42" width="180" height="44" rx="6" fill="#eff6ff" stroke="#2563eb"/>
+            <text x="450" y="68" text-anchor="middle" fill="#1e40af" font-size="12">③ Aが3件目を書込(計3件)</text>
+            <rect x="490" y="96" width="250" height="44" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="2"/>
+            <text x="615" y="122" text-anchor="middle" fill="#b91c1c" font-size="12" font-weight="700">④ Bが古い2件+B分で上書き→Aのデータ消失!</text>
+            <text x="20" y="170" fill="#475569" font-size="12">→ 第2〜3段階で導入する RDB（PostgreSQL / MySQL）は、トランザクションとロックでこの事故を完全に防ぎます。</text>
+          </svg>
+        </div>
+
+        <h2 id="quiz">4. 理解度チェッククイズ</h2>
+
+        <div class="quiz-box" data-explain="ID をフロント側で作ると複数ユーザー間で重複したり改ざんされたりするため、必ずバックエンド（最終的に DB の主キー自動採番）が発番します。">
+          <div class="quiz-q">Q1. 新規データ登録（<code>POST</code>）で ID を採番すべき場所はどこ？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. React の入力フォーム側で <code>Math.random()</code> で作る</button>
+            <button class="quiz-opt" type="button" data-correct="true">B. バックエンド（Express またはデータベース）側で採番し、作成したデータを返す</button>
+            <button class="quiz-opt" type="button" data-correct="false">C. ユーザーがフォームに手入力する</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="Express では引数が4つ (err, req, res, next) の関数をエラー専用ミドルウェアとして認識します。3つしか書かないと通常のミドルウェアとみなされてしまいます。">
+          <div class="quiz-q">Q2. Express の共通エラーハンドリングミドルウェアを定義するときの正しい引数は？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>(err, res) =&gt; { ... }</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">B. <code>(req, res, err) =&gt; { ... }</code></button>
+            <button class="quiz-opt" type="button" data-correct="true">C. <code>(err, req, res, next) =&gt; { ... }</code></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <h2 id="hands-on">5. ハンズオン演習（2問）</h2>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習1：<code>curl</code> で POST → GET → PATCH → DELETE の一連をテストしよう</span>
+            <span class="pill pill-accent">API 動作確認</span>
+          </div>
+          <p>
+            手元の Express サーバーに対して、フロントエンド画面がなくても API 単体で動作確認できる <code>curl</code> コマンドを打ってみましょう（<code>-X</code> でメソッド、<code>-H</code> でヘッダー、<code>-d</code> でボディを指定します）。
+          </p>
+          <div class="code-block" style="margin:10px 0;">
+            <div class="code-header"><span>bash（API 単体テストコマンド）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code># 1. 新規追加（POST）
+curl -i -X POST http://localhost:3000/api/books \
+  -H "Content-Type: application/json" \
+  -d '{"title":"テスト本","category":"技術書","dueDate":"2026-12-25"}'
+
+# 2. 一覧取得（GET）
+curl -i "http://localhost:3000/api/books?category=%E6%8A%80%E8%A1%93%E6%9B%B8"
+
+# 3. 削除（DELETE）※IDは1の結果に合わせる
+curl -i -X DELETE http://localhost:3000/api/books/1</code></pre>
+          </div>
+          <div class="reveal-controls">
+            <button class="btn btn-primary" type="button" data-reveal-target="s1c3-ex1-ans" data-label-show="なぜ curl テストが役立つ？" data-label-hide="閉じる">なぜ curl テストが役立つ？</button>
+          </div>
+          <div id="s1c3-ex1-ans" class="reveal-panel">
+            ブラウザ（React）を挟まず直接 Express を叩けるため、「API 単体は正しく動いているか、それとも React 側の呼び出し方が悪いか」を一瞬で切り分けられます！
+          </div>
+        </div>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習2：「返却期限が今日より前の本だけ返す」クエリ対応を追加しよう</span>
+            <span class="pill pill-accent">実装演習</span>
+          </div>
+          <p>
+            <code>GET /api/books?overdue=true</code> が送られてきたときだけ、<code>dueDate</code> が今日（<code>new Date().toISOString().slice(0, 10)</code>）より小さい（<code>&lt;</code>）本だけに絞り込む処理を <code>GET /api/books</code> に追加してみてください。
+          </p>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s1c3-ex2-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを閉じる">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s1c3-ex2-ans" data-label-show="模範解答を見る" data-label-hide="解答を閉じる">模範解答を見る</button>
+          </div>
+          <div id="s1c3-ex2-hint" class="reveal-panel">
+            <code>req.query.overdue</code> も必ず文字列なので、<code>if (req.query.overdue === "true")</code> と比較するのがポイントです！
+          </div>
+          <div id="s1c3-ex2-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0;">
+              <div class="code-header"><span>追加コード例</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">if (req.query.overdue === "true") {
+  const today = new Date().toISOString().slice(0, 10); // "YYYY-MM-DD"
+  books = books.filter((b) => b.dueDate &lt; today);
+}</code></pre>
+            </div>
+          </div>
+        </div>
+
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第1段階・第3章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch02-express-basics.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第2章：Express 基礎とミドルウェア</span>
+          </a>
+          <a class="nav-next" href="./ch04-async-fetch.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第4章：非同期処理（async/await）と fetch</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

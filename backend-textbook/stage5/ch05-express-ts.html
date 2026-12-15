@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第5段階・第5章：Node.js + Express × TypeScript 完全ガイド｜バックエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage5" data-chapter-id="s5-ch05">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 5</span>
+        <span>バックエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第5段階：TypeScript で書き直し</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-primary">第5段階</span>
+            <span class="pill">第5章 / 全6章</span>
+            <span class="pill">目安：40分</span>
+          </div>
+          <h1>第5章：Node.js + Express × TypeScript 完全ガイド</h1>
+          <p class="lead">
+            バックエンドの TypeScript 化に必要な <code>@types/*</code>・<code>tsx</code>・<code>tsc</code> ビルド構成、環境変数の型安全化（<code>env.ts</code>）、認証ミドルウェア用の <code>Request</code> 型拡張（<code>express.d.ts</code>）、型付き DB クエリまで一気にマスターします。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li>バックエンド用 <code>tsconfig.json</code> と <code>dev (tsx watch)</code> / <code>build (tsc)</code> / <code>start (node dist/index.js)</code> を構築できる</li>
+            <li><code>env.ts</code> で <code>DATABASE_URL</code> や <code>JWT_SECRET</code> を <code>string</code> 型として確定させる設計ができる</li>
+            <li><code>src/types/express.d.ts</code>（宣言マージ）で <code>req.member</code> をエラーなく扱える</li>
+            <li><code>ErrorRequestHandler</code> や <code>pool.query&lt;Row&gt;()</code> を型安全に書ける</li>
+          </ul>
+        </div>
+
+        <h2 id="setup">1. パッケージ構成・<code>tsconfig.json</code>・<code>package.json</code></h2>
+        <div class="code-block">
+          <div class="code-header"><span>bash（backend/ で開発依存パッケージを導入）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code>npm install -D typescript tsx @types/node @types/express @types/cors @types/cookie-parser @types/pg @types/bcrypt @types/jsonwebtoken</code></pre>
+        </div>
+
+        <div class="grid-2">
+          <div class="code-block" style="margin:0;">
+            <div class="code-header"><span>backend/tsconfig.json（Node ESM 用）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code>{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "rootDir": "src",
+    "outDir": "dist",
+    "strict": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true
+  },
+  "include": ["src"]
+}</code></pre>
+          </div>
+          <div class="code-block" style="margin:0;">
+            <div class="code-header"><span>backend/package.json（scripts）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code>{
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js"
+  }
+}</code></pre>
+          </div>
+        </div>
+
+        <div class="callout callout-warn">
+          <div class="callout-title">NodeNext（ESM）の定番注意点：import に <code>.js</code> を付ける</div>
+          <p>
+            <code>"module": "NodeNext"</code> では、<code>src/db.ts</code> を読み込むときも <strong><code>import { pool } from "./db.js";</code></strong> のようにコンパイル後の拡張子 <code>.js</code> を書きます（最初は違和感がありますが、<code>tsc</code> がそのまま <code>dist/db.js</code> として解決するため公式推奨の書き方です）。
+          </p>
+        </div>
+
+        <h2 id="env-ts">2. 環境変数を型安全にする <code>src/env.ts</code></h2>
+        <p>
+          <code>process.env.JWT_SECRET</code> の型は常に <code>string | undefined</code> なので、毎回チェックを書くのは面倒です。<code>src/env.ts</code> で起動時に検証して確定 <code>string</code> として export しておくと、アプリ全体が劇的にスッキリします！
+        </p>
+
+        <div class="code-block">
+          <div class="code-header"><span>TypeScript（backend/src/env.ts）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-ts">import "dotenv/config";
+
+function requireEnv(name: string): string {
+  const value = process.env[name];
+  if (!value) {
+    throw new Error(`必須の環境変数 ${name} が未設定です`);
+  }
+  return value;
+}
+
+export const env = {
+  PORT: Number(process.env.PORT) || 3000,
+  IS_PROD: process.env.NODE_ENV === "production",
+  DATABASE_URL: requireEnv("DATABASE_URL"),
+  JWT_SECRET: requireEnv("JWT_SECRET"),
+  FRONTEND_URL: (process.env.FRONTEND_URL || "http://localhost:5173").replace(/\/+$/, ""),
+} as const;</code></pre>
+        </div>
+
+        <h2 id="express-dts">3. <code>Request</code> 型拡張（<code>express.d.ts</code>）と認証・ルート・エラーハンドラ</h2>
+        <div class="code-block">
+          <div class="code-header"><span>TypeScript（backend/src/types/express.d.ts）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-ts">export type AuthMember = {
+  id: number;
+  email: string;
+};
+
+declare global {
+  namespace Express {
+    interface Request {
+      member?: AuthMember;
+    }
+  }
+}</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-header"><span>TypeScript（requireAuth.ts ＆ 共通エラーハンドラ）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-ts">import type { Request, Response, NextFunction, ErrorRequestHandler } from "express";
+import jwt from "jsonwebtoken";
+import { env } from "../env.js";
+
+type TokenPayload = {
+  memberId: number;
+  email: string;
+};
+
+export function requireAuth(req: Request, res: Response, next: NextFunction): void {
+  const token: unknown = req.cookies?.token;
+  if (typeof token !== "string") {
+    res.status(401).json({ error: "ログインが必要です" });
+    return;
+  }
+  try {
+    const payload = jwt.verify(token, env.JWT_SECRET) as TokenPayload;
+    req.member = { id: payload.memberId, email: payload.email };
+    next();
+  } catch {
+    res.status(401).json({ error: "セッションが無効または期限切れです" });
+  }
+}
+
+// 4引数の共通エラーハンドラは ErrorRequestHandler 型を付けると完璧！
+export const errorHandler: ErrorRequestHandler = (err: unknown, req, res, _next) => {
+  console.error("Unhandled error:", err);
+  res.status(500).json({ error: "サーバー内部でエラーが発生しました" });
+};</code></pre>
+        </div>
+
+        <h2 id="quiz">4. 理解度チェッククイズ</h2>
+
+        <div class="quiz-box" data-explain="tsx は開発時に TS をそのまま高速実行・自動再起動（tsx watch）するツールで、本番では tsc で純粋な JS を dist/ へビルドして node dist/index.js で動かします。">
+          <div class="quiz-q">Q1. バックエンド TypeScript 開発での <code>tsx</code> と <code>tsc</code> の役割分担は？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="true">A. 開発時は <code>tsx watch</code> で即実行、本番デプロイ時は <code>tsc</code> で <code>dist/</code> へビルドして <code>node</code> で実行</button>
+            <button class="quiz-opt" type="button" data-correct="false">B. <code>tsx</code> は React 専用でバックエンドでは使えない</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="標準の Express.Request 型には member プロパティが存在しないため、src/types/express.d.ts の宣言マージ（interface Request { member?: AuthMember; }）で拡張します。">
+          <div class="quiz-q">Q2. <code>req.member = ...</code> を書いたときに <code>Property 'member' does not exist on type 'Request'</code> と出た。正しい解決法は？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>(req as any).member = ...</code> で毎回ごまかす</button>
+            <button class="quiz-opt" type="button" data-correct="true">B. <code>src/types/express.d.ts</code> で <code>Express.Request</code> インターフェースを宣言マージで拡張する</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="Render 側で TypeScript ビルドを実行させるため、Build Command を npm install && npm run build（tsc 実行）に更新し、Start Command を npm start（node dist/index.js）にします。">
+          <div class="quiz-q">Q3. バックエンドを TypeScript 化したあと、Render に再デプロイするとき変更が必要な Build Command は？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>npm install</code> のままで OK</button>
+            <button class="quiz-opt" type="button" data-correct="true">B. <code>npm install &amp;&amp; npm run build</code>（<code>tsc</code> で <code>dist/</code> を生成させる）</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <h2 id="hands-on">5. ハンズオン演習（2問）</h2>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習1：<code>POST /api/loans</code> ルートを <code>Request/Response</code> ＋ <code>pool.query&lt;Row&gt;</code> で TS 化しよう</span>
+            <span class="pill pill-accent">書き換え演習</span>
+          </div>
+          <p><code>req.member</code> の未認証ガード、<code>req.body</code> の <code>unknown</code> 検証、<code>pool.query&lt;InsertedLoanRow&gt;</code> を使った安全な <code>POST /api/loans</code> を TypeScript で書いてみてください。</p>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s5c5-ex1" data-label-show="模範解答を見る" data-label-hide="閉じる">模範解答を見る</button></div>
+          <div id="s5c5-ex1" class="reveal-panel">
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>模範解答</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-ts">type CreateLoanBody = { bookId?: unknown; dueDate?: unknown };
+type InsertedLoanRow = { id: number; book_id: number; due_date: string };
+
+loansRouter.post("/", async (req: Request, res: Response, next: NextFunction) => {
+  if (!req.member) {
+    res.status(401).json({ error: "未認証です" });
+    return;
+  }
+  const { bookId, dueDate } = req.body as CreateLoanBody;
+  if (typeof bookId !== "number" || !Number.isInteger(bookId) || typeof dueDate !== "string") {
+    res.status(400).json({ error: "入力が不正です" });
+    return;
+  }
+  try {
+    const result = await pool.query&lt;InsertedLoanRow&gt;(
+      `INSERT INTO loans (member_id, book_id, loaned_date, due_date)
+       VALUES ($1, $2, CURRENT_DATE, $3)
+       RETURNING id, book_id, due_date`,
+      [req.member.id, bookId, dueDate]
+    );
+    res.status(201).json(result.rows[0]);
+  } catch (err: unknown) {
+    next(err);
+  }
+});</code></pre></div>
+          </div>
+        </div>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習2：PostgreSQL のエラーコード判定用の型ガード関数 <code>isPgError</code> を書こう</span>
+            <span class="pill pill-accent">実務テク</span>
+          </div>
+          <p><code>catch (err: unknown)</code> の中で <code>err.code === "23505"</code> をそのまま書くと TypeScript エラーになります。<code>err</code> が <code>{ code: string }</code> を持つオブジェクトか判定するカスタム型ガード <code>isPgError(err: unknown): err is { code: string }</code> を書いてみてください。</p>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s5c5-ex2" data-label-show="解答例を見る" data-label-hide="閉じる">解答例を見る</button></div>
+          <div id="s5c5-ex2" class="reveal-panel">
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>カスタム型ガード isPgError</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-ts">export function isPgError(err: unknown): err is { code: string } {
+  return (
+    typeof err === "object" &amp;&amp;
+    err !== null &amp;&amp;
+    "code" in err &amp;&amp;
+    typeof (err as { code: unknown }).code === "string"
+  );
+}
+
+// 使い方：
+// catch (err: unknown) {
+//   if (isPgError(err) &amp;&amp; err.code === "23505") { ... }
+// }</code></pre></div>
+          </div>
+        </div>
+
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第5段階・第5章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch04-api-and-shared-types.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第4章：フロント API 層とフルスタック型設計</span>
+          </a>
+          <a class="nav-next" href="./ch06-migration-practice-cheat.html">
+            <span class="nav-dir">最終章へ →</span>
+            <span class="nav-title">第6章：段階的移行ガイド・総合演習8問＆チートシート</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

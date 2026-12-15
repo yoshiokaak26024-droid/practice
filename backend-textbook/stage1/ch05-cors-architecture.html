@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第1段階・第5章：CORS の完全理解と連携設計｜バックエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage1" data-chapter-id="s1-ch05">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 1</span>
+        <span>バックエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第1段階：Node.js + Express API</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-accent">第1段階</span>
+            <span class="pill">第5章 / 全6章</span>
+            <span class="pill">目安：30分</span>
+          </div>
+          <h1>第5章：CORS の完全理解とフロント×バック連携設計</h1>
+          <p class="lead">
+            「ローカル開発」でも「本番公開（第4段階）」でも必ず出てくる <strong>CORS</strong>。丸暗記ではなく「ブラウザが何を誰から守っているのか」を仕組みから理解すれば、CORS エラーはもう怖くありません。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li>同一オリジンポリシー（SOP）が防いでいる攻撃のイメージを説明できる</li>
+            <li>オリジンの3要素（プロトコル・ホスト・ポート）で同一／別オリジンを正確に判定できる</li>
+            <li>プリフライトリクエスト（<code>OPTIONS</code>）が飛ぶ仕組みと <code>cors()</code> 設定の意味を理解できる</li>
+          </ul>
+        </div>
+
+        <h2 id="sop-meaning">1. なぜブラウザは CORS エラーで邪魔をしてくるのか？</h2>
+        <p>
+          CORS は開発者を困らせるための機能ではなく、<strong>ユーザーを悪意あるサイトから守る安全装置（同一オリジンポリシー）</strong>です。
+        </p>
+        <p>
+          もしこの制限がなかったら、あなたが銀行サイトや図書館アプリにログインした状態で怪しいサイト（<code>https://evil.example</code>）を開いた瞬間、怪しいサイトの JavaScript が裏で <code>fetch("https://my-bank.example/api/transfer", { credentials: "include" })</code> を勝手に実行してレスポンスを読み取れてしまいます。それを止めるため、ブラウザは<strong>「別のオリジンからのレスポンスは、サーバー側が明示的に許可しない限り JavaScript に渡さない」</strong>ルールを敷いています。
+        </p>
+
+        <h2 id="origin-three">2. オリジン（Origin）の3要素チェック表</h2>
+        <p>基準となるフロントエンドが <strong><code>http://localhost:5173</code></strong> のとき、通信先が同一オリジンか別オリジンか見てみましょう。</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>通信先 URL</th><th>プロトコル</th><th>ホスト</th><th>ポート</th><th>同一オリジン？</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>http://localhost:5173/about</code></td><td>同じ (<code>http</code>)</td><td>同じ (<code>localhost</code>)</td><td>同じ (<code>5173</code>)</td><td><strong>同一</strong>（パスが違うだけ）</td></tr>
+              <tr><td><code>http://localhost:3000/api/books</code></td><td>同じ</td><td>同じ</td><td><strong>違う (3000)</strong></td><td><strong>別オリジン → CORS 必要！</strong></td></tr>
+              <tr><td><code>http://127.0.0.1:5173</code></td><td>同じ</td><td><strong>違う (文字列)</strong></td><td>同じ</td><td><strong>別オリジン → CORS 必要！</strong></td></tr>
+              <tr><td><code>https://localhost:5173</code></td><td><strong>違う (https)</strong></td><td>同じ</td><td>同じ</td><td><strong>別オリジン → CORS 必要！</strong></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="preflight">3. プリフライトリクエスト（<code>OPTIONS</code>）の流れ</h2>
+        <p>
+          <code>POST</code>（<code>Content-Type: application/json</code>）や <code>PATCH</code> / <code>DELETE</code> を別オリジンへ送るとき、ブラウザはいきなり本命の削除や登録を送らず、先に <strong><code>OPTIONS</code> メソッドで「この操作を送っていいですか？」と事前確認（プリフライト）</strong>を飛ばします。
+        </p>
+
+        <div class="diagram-box">
+          <svg viewBox="0 0 760 220" width="100%" style="max-width:740px; height:auto;" aria-label="CORSプリフライトのシーケンス図">
+            <rect x="20" y="15" width="170" height="36" rx="8" fill="#2563eb"/>
+            <text x="105" y="38" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">ブラウザ (:5173)</text>
+            <line x1="105" y1="51" x2="105" y2="210" stroke="#94a3b8" stroke-width="2" stroke-dasharray="4,3"/>
+
+            <rect x="570" y="15" width="170" height="36" rx="8" fill="#0d9488"/>
+            <text x="655" y="38" text-anchor="middle" fill="#fff" font-size="13" font-weight="700">Express (:3000)</text>
+            <line x1="655" y1="51" x2="655" y2="210" stroke="#94a3b8" stroke-width="2" stroke-dasharray="4,3"/>
+
+            <!-- Step 1 -->
+            <line x1="105" y1="80" x2="645" y2="80" stroke="#d97706" stroke-width="2"/>
+            <polygon points="652,80 640,74 640,86" fill="#d97706"/>
+            <text x="380" y="72" text-anchor="middle" fill="#b45309" font-size="12" font-weight="700">① プリフライト：OPTIONS /api/books/1（Origin: http://localhost:5173）</text>
+
+            <!-- Step 2 -->
+            <line x1="655" y1="115" x2="115" y2="115" stroke="#0d9488" stroke-width="2"/>
+            <polygon points="108,115 120,109 120,121" fill="#0d9488"/>
+            <text x="380" y="107" text-anchor="middle" fill="#0f766e" font-size="11.5" font-weight="700">② cors() が自動返答：204 + Access-Control-Allow-Origin: http://localhost:5173</text>
+
+            <!-- Step 3 -->
+            <line x1="105" y1="155" x2="645" y2="155" stroke="#2563eb" stroke-width="2.5"/>
+            <polygon points="652,155 640,149 640,161" fill="#2563eb"/>
+            <text x="380" y="147" text-anchor="middle" fill="#1d4ed8" font-size="12" font-weight="700">③ 本番リクエスト：DELETE /api/books/1</text>
+
+            <!-- Step 4 -->
+            <line x1="655" y1="190" x2="115" y2="190" stroke="#0d9488" stroke-width="2.5"/>
+            <polygon points="108,190 120,184 120,196" fill="#0d9488"/>
+            <text x="380" y="182" text-anchor="middle" fill="#0f766e" font-size="12" font-weight="700">④ 200 OK + JSON（ブラウザが JS にレスポンスを渡す！）</text>
+          </svg>
+        </div>
+
+        <h2 id="cors-sim">4. インタラクティブ CORS 判定シミュレーター</h2>
+        <p>よくある4つの設定パターンを切り替えて、「なぜ通る／なぜブロックされるのか」を確認してみましょう。</p>
+
+        <div class="sim-box">
+          <div class="sim-tabs">
+            <button class="sim-tab active" type="button" data-cors-case="ok-dev">✅ 正常（開発環境）</button>
+            <button class="sim-tab" type="button" data-cors-case="ng-slash">❌ 末尾スラッシュ罠</button>
+            <button class="sim-tab" type="button" data-cors-case="ng-cred-star">❌ credentials + "*" 罠</button>
+            <button class="sim-tab" type="button" data-cors-case="ok-prod">✅ 正常（本番 Cookie 付き）</button>
+          </div>
+          <div id="cors-verdict" style="padding:12px 14px; border-radius:8px; margin-bottom:14px; font-weight:700;"></div>
+          <div class="code-block" style="margin:0 0 12px;">
+            <div class="code-header"><span id="cors-case-title">設定例</span></div>
+            <pre><code id="cors-case-code"></code></pre>
+          </div>
+          <p id="cors-case-reason" style="margin:0; font-size:0.92rem;"></p>
+        </div>
+
+        <h2 id="quiz">5. 理解度チェッククイズ</h2>
+
+        <div class="quiz-box" data-explain="ポート番号が 5173 と 3000 で異なるため別オリジンと判定されます。Express 側で cors() により http://localhost:5173 を許可する必要があります。">
+          <div class="quiz-q">Q1. <code>http://localhost:5173</code> から <code>http://localhost:3000</code> への通信で CORS が発動する理由は？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. ホスト名が違うから</button>
+            <button class="quiz-opt" type="button" data-correct="true">B. ポート番号が異なり「別オリジン」になるから</button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>localhost</code> は HTTP 通信が禁止されているから</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="ブラウザのセキュリティ仕様上、credentials: true（Cookie を送る設定）と origin: '*'（全サイト許可）は絶対に併用できません。必ず具体的なフロント URL を指定します。">
+          <div class="quiz-q">Q2. Cookie 認証（<code>credentials: true</code>）を使うとき、Express の <code>cors()</code> 設定で禁止されている書き方は？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="true">A. <code>cors({ origin: "*", credentials: true })</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">B. <code>cors({ origin: "http://localhost:5173", credentials: true })</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>cors({ origin: process.env.FRONTEND_URL, credentials: true })</code></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <h2 id="hands-on">6. ハンズオン演習（2問）</h2>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習1：<code>curl</code> でプリフライト（<code>OPTIONS</code>）応答を直接確かめよう</span>
+            <span class="pill pill-accent">WSL 実験</span>
+          </div>
+          <p>
+            自分の Express サーバー（<code>cors()</code> 設定済み）を起動した状態で、WSL からブラウザのプリフライトと同じ <code>OPTIONS</code> リクエストを送って <code>Access-Control-Allow-Origin</code> ヘッダーが返るか目で確認してみましょう。
+          </p>
+          <div class="code-block" style="margin:10px 0;">
+            <div class="code-header"><span>bash（プリフライト模擬コマンド）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code>curl -i -X OPTIONS http://localhost:3000/api/books \
+  -H "Origin: http://localhost:5173" \
+  -H "Access-Control-Request-Method: POST" \
+  -H "Access-Control-Request-Headers: Content-Type"</code></pre>
+          </div>
+          <div class="reveal-controls">
+            <button class="btn btn-primary" type="button" data-reveal-target="s1c5-ex1-ans" data-label-show="期待されるレスポンスの見方" data-label-hide="閉じる">期待されるレスポンスの見方</button>
+          </div>
+          <div id="s1c5-ex1-ans" class="reveal-panel">
+            <code>HTTP/1.1 204 No Content</code> とともに <code>Access-Control-Allow-Origin: http://localhost:5173</code> や <code>Access-Control-Allow-Methods</code> が返れば、Express の CORS 設定は完璧です！ もし <code>Access-Control-Allow-Origin</code> が出ていなければ、<code>Origin</code> の URL が一致していない証拠です。
+          </div>
+        </div>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習2：複数オリジン（ローカル 5173 ＋ プレビュー 4173）を許可する CORS 設定を書く</span>
+            <span class="pill pill-accent">コード演習</span>
+          </div>
+          <p>
+            開発用（<code>http://localhost:5173</code>）と本番ビルド確認用（<code>http://localhost:4173</code>）の両方を許可し、Cookie 送信（<code>credentials: true</code>）にも対応した <code>app.use(cors(...))</code> を書いてみてください。
+          </p>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s1c5-ex2-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを閉じる">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s1c5-ex2-ans" data-label-show="模範解答を見る" data-label-hide="解答を閉じる">模範解答を見る</button>
+          </div>
+          <div id="s1c5-ex2-hint" class="reveal-panel">
+            <code>cors</code> パッケージの <code>origin</code> オプションには、文字列だけでなく<strong>配列 <code>["url1", "url2"]</code></strong> を渡すことができます！
+          </div>
+          <div id="s1c5-ex2-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0;">
+              <div class="code-header"><span>模範解答</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">const allowedOrigins = [
+  "http://localhost:5173",
+  "http://localhost:4173",
+];
+
+app.use(cors({
+  origin: allowedOrigins,
+  credentials: true,
+}));</code></pre>
+            </div>
+          </div>
+        </div>
+
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第1段階・第5章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch04-async-fetch.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第4章：非同期処理（async/await）と fetch</span>
+          </a>
+          <a class="nav-next" href="./ch06-debug-practice-cheat.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第6章：DevTools デバッグ・総合演習8問＆早見表</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+  <script>
+    (function () {
+      const data = {
+        "ok-dev": {
+          ok: true,
+          verdict: "✅ 通信成功！（ブラウザがレスポンスを React に渡します）",
+          title: "開発環境の基本設定",
+          code: 'Frontend: http://localhost:5173\nExpress:  app.use(cors({ origin: "http://localhost:5173" }));',
+          reason: "フロントの Origin と Express の許可リストが完全一致しているため、GET も POST/DELETE（OPTIONS プリフライト含む）もすべて通ります。"
+        },
+        "ng-slash": {
+          ok: false,
+          verdict: "❌ CORS エラーでブロック！（実務で超よくあるミス）",
+          title: "末尾にスラッシュ / が付いてしまった例",
+          code: 'Frontend: http://localhost:5173\nExpress:  app.use(cors({ origin: "http://localhost:5173/" })); // ← 末尾の / が余分！',
+          reason: "ブラウザが送る Origin ヘッダーには絶対に末尾スラッシュが付きません。完全一致比較のため、末尾の / が1文字あるだけで不一致になりブロックされます。"
+        },
+        "ng-cred-star": {
+          ok: false,
+          verdict: "❌ CORS エラーでブロック！（第3段階でよく踏む罠）",
+          title: "Cookie 送信とワイルドカード * の併用",
+          code: 'Frontend: fetch(url, { credentials: "include" })\nExpress:  app.use(cors({ origin: "*", credentials: true })); // ← 仕様違反！',
+          reason: "Cookie を伴う通信では、セキュリティ仕様により origin に '*' は使えません。必ず具体的なフロント URL を指定する必要があります。"
+        },
+        "ok-prod": {
+          ok: true,
+          verdict: "✅ 本番 HTTPS + Cookie 通信成功！",
+          title: "本番環境（Cloudflare Pages → Render）の正しい設定",
+          code: 'Frontend (Cloudflare): https://library.pages.dev  +  fetch(url, { credentials: "include" })\nExpress  (Render):     app.use(cors({ origin: process.env.FRONTEND_URL, credentials: true }));\n                       // FRONTEND_URL="https://library.pages.dev"（末尾 / なし）',
+          reason: "具体的な本番 URL を環境変数から渡し、フロント側も credentials: 'include' を指定しているため、安全にログイン Cookie を送受信できます。"
+        }
+      };
+
+      const tabs = document.querySelectorAll("[data-cors-case]");
+      const verdict = document.getElementById("cors-verdict");
+      const title = document.getElementById("cors-case-title");
+      const code = document.getElementById("cors-case-code");
+      const reason = document.getElementById("cors-case-reason");
+
+      function render(k) {
+        const d = data[k];
+        tabs.forEach((t) => t.classList.toggle("active", t.dataset.corsCase === k));
+        verdict.textContent = d.verdict;
+        verdict.style.background = d.ok ? "var(--accent-soft)" : "var(--danger-soft)";
+        verdict.style.color = d.ok ? "var(--accent)" : "var(--danger)";
+        verdict.style.border = d.ok ? "1px solid var(--accent-border)" : "1px solid var(--danger-border)";
+        title.textContent = d.title;
+        code.textContent = d.code;
+        reason.textContent = d.reason;
+      }
+      tabs.forEach((t) => t.addEventListener("click", () => render(t.dataset.corsCase)));
+      render("ok-dev");
+    })();
+  </script>
+</body>
+</html>

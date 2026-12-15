@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>第3段階・第1章：Express と DB 接続・.env｜バックエンド開発 学習テキスト</title>
+  <title>第3段階・第1章：Express × DB接続・Pool・.env管理｜バックエンド開発 学習テキスト</title>
   <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body data-stage="stage3" data-chapter-id="s3-ch01">
@@ -44,109 +44,160 @@
         <header class="chapter-header">
           <div class="chapter-meta">
             <span class="pill pill-primary">第3段階</span>
-            <span class="pill">第1章 / 全5章</span>
-            <span class="pill">目安：35分</span>
+            <span class="pill">第1章 / 全7章</span>
+            <span class="pill">目安：40分</span>
           </div>
-          <h1>第1章：Express と DB の接続・環境変数（.env）管理</h1>
+          <h1>第1章：Express × DB 接続・コネクションプール・.env 管理</h1>
           <p class="lead">
-            第1段階の Express と第2段階のデータベースをつなぎます。接続プール（Pool）・プレースホルダによる安全な SQL 実行・機密情報を守る <code>.env</code> 管理を習得しましょう。
+            いよいよ Express とデータベース（PostgreSQL / MySQL）を結合します。コネクションプールの仕組み、プレースホルダによる安全な全 CRUD、トランザクション、<code>.env</code> 秘密情報管理、生 SQL と ORM（Prisma）の比較まで完全網羅します。
           </p>
         </header>
 
         <div class="goals-box">
           <h3>この章の到達目標</h3>
           <ul>
-            <li>DB 接続ライブラリ（<code>pg</code> / <code>mysql2</code>）のコネクションプール（<code>Pool</code>）の仕組みを理解できる</li>
-            <li>プレースホルダ（<code>$1, $2</code> または <code>?</code>）を使って Express から CRUD SQL を安全に実行できる</li>
-            <li><code>.env</code>・<code>.gitignore</code>・<code>.env.example</code> の3点セットを正しく運用できる</li>
-            <li>生 SQL と ORM（Prisma）のメリット・使い分けを理解できる</li>
+            <li><code>.env</code>・<code>.gitignore</code>・<code>.env.example</code> の運用ルールと漏洩時対応を理解している</li>
+            <li>コネクションプール（<code>pg.Pool</code> / <code>mysql2.createPool</code>）を使う理由と接続設定を書ける</li>
+            <li>Express の全 CRUD（GET/POST/PATCH/DELETE）をプレースホルダ付き SQL と適切な DB エラーハンドリングで実装できる</li>
+            <li>トランザクション（<code>BEGIN / COMMIT / ROLLBACK</code>）と生 SQL vs Prisma の違いを説明できる</li>
           </ul>
         </div>
 
-        <h2 id="env-management">1. 秘密情報は必ず <code>.env</code> で管理する</h2>
+        <h2 id="env-management">1. 環境変数（<code>.env</code>）と秘密情報管理の鉄則</h2>
         <p>
-          DB のパスワードや認証用の秘密鍵を <code>index.js</code> に直接書いて GitHub に push すると、<strong>公開リポジトリなら数分で世界中から悪用</strong>されます。必ず環境変数ファイル <strong><code>.env</code></strong> に切り出し、<strong><code>.gitignore</code> に <code>.env</code> を追加</strong>します。
+          DB の接続情報（ユーザー名・パスワード）や JWT の署名用秘密鍵をソースコードに直接書いて GitHub に push すると、<strong>公開リポジトリなら数分以内に自動スキャンボットに盗まれます</strong>。秘密情報は必ず環境変数（<code>process.env</code>）経由で読み込みます。
         </p>
 
         <div class="grid-2">
           <div class="code-block" style="margin:0;">
-            <div class="code-header"><span>.env（Git管理外・自分のPCだけに置く）</span><button class="copy-btn" type="button">コピー</button></div>
+            <div class="code-header"><span>backend/.env（Git 管理外・PCごとに作成）</span><button class="copy-btn" type="button">コピー</button></div>
 <pre><code>PORT=3000
-DATABASE_URL=postgres://dev:secretpass@localhost:5432/library_practice
-JWT_SECRET=a9f8c2e1b4d7...（長いランダム文字列）
+NODE_ENV=development
+DATABASE_URL=postgresql://dev:mySecret@localhost:5432/library_practice
+JWT_SECRET=9f8e7d6c5b4a3210fedcba9876543210abcdef1234567890
 FRONTEND_URL=http://localhost:5173</code></pre>
           </div>
           <div class="code-block" style="margin:0;">
-            <div class="code-header"><span>.env.example（Git に上げる見本）</span><button class="copy-btn" type="button">コピー</button></div>
+            <div class="code-header"><span>backend/.env.example（Git に上げる見本）</span><button class="copy-btn" type="button">コピー</button></div>
 <pre><code>PORT=3000
-DATABASE_URL=postgres://USER:PASSWORD@localhost:5432/DB_NAME
-JWT_SECRET=replace-with-random-secret
+NODE_ENV=development
+DATABASE_URL=postgresql://USER:PASSWORD@localhost:5432/DB_NAME
+JWT_SECRET=generate-with-openssl-rand-hex-32
 FRONTEND_URL=http://localhost:5173</code></pre>
           </div>
         </div>
 
         <div class="callout callout-danger">
-          <div class="callout-title">最重要チェック：<code>.gitignore</code> に <code>.env</code> を最初に書く！</div>
-          <p>
-            <code>git add .</code> する前に、必ず <code>.gitignore</code> に <code>.env</code> と <code>node_modules/</code> が入っていることを確認してください。複数 PC 間で同期するときは、GitHub にある <code>.env.example</code> をコピーして各 PC で <code>.env</code> を作り、値だけ埋めるのが定番の運用です。
-          </p>
+          <div class="callout-title">必ず最初に確認：<code>.gitignore</code> と「うっかり push 時の対処」</div>
+          <ul>
+            <li>リポジトリの <code>.gitignore</code> に <code>.env</code> と <code>.env.*</code>（ただし <code>!.env.example</code> は除外）を最初に入れておく。</li>
+            <li>ランダムな <code>JWT_SECRET</code> は WSL で <code>openssl rand -hex 32</code> を実行して生成する（<code>"secret123"</code> のような短い文字列は絶対 NG）。</li>
+            <li><strong>もし誤って <code>.env</code> を GitHub に push してしまったら</strong>：ファイルを消して再 push するだけでは Git 履歴に永久に残ります。<strong>直ちに DB パスワードと <code>JWT_SECRET</code> を新しい値へ作り直す（ローテーションする）</strong>のが最優先です！</li>
+          </ul>
         </div>
 
-        <h2 id="connection-pool">2. コネクションプール（Pool）で DB に繋ぐ</h2>
+        <h2 id="pool">2. コネクションプール（Pool）の仕組み</h2>
         <p>
-          リクエストが来るたびに DB へ新しく接続して切断すると非常に遅くなります。そのため、あらかじめ接続をいくつか確保して使い回す <strong>コネクションプール（<code>Pool</code>）</strong> を <code>db.js</code> に切り出します。
+          DB への接続は「TCP 通信確立 → 認証 → SSL 暗号化」のコストがかかるため、リクエストのたびに接続・切断（単発 <code>Client</code>）すると遅くなります。実務ではあらかじめ数本の接続を待機させて使い回す <strong>コネクションプール（<code>Pool</code>）</strong> を使います。
         </p>
 
-        <div class="code-block">
-          <div class="code-header"><span>JavaScript（backend/db.js — PostgreSQL / pg の例）</span><button class="copy-btn" type="button">コピー</button></div>
-<pre><code class="lang-js">import "dotenv/config"; // .env を読み込んで process.env に入れる
+        <div class="diagram-box">
+          <svg viewBox="0 0 760 155" width="100%" style="max-width:740px; height:auto;" aria-label="コネクションプールの仕組み図">
+            <rect x="15" y="25" width="175" height="105" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+            <text x="102" y="52" text-anchor="middle" fill="#1e40af" font-size="13" font-weight="700">Express ルート群</text>
+            <text x="102" y="80" text-anchor="middle" fill="#475569" font-size="11.5">GET /api/books</text>
+            <text x="102" y="102" text-anchor="middle" fill="#475569" font-size="11.5">POST /api/loans</text>
+
+            <rect x="260" y="18" width="240" height="120" rx="10" fill="#f0fdfa" stroke="#0d9488" stroke-width="2"/>
+            <text x="380" y="42" text-anchor="middle" fill="#0f766e" font-size="13" font-weight="700">pg.Pool（接続の貸出窓口）</text>
+            <rect x="280" y="55" width="60" height="28" rx="5" fill="#ccfbf1" stroke="#0d9488"/>
+            <text x="310" y="73" text-anchor="middle" fill="#115e59" font-size="11">接続#1</text>
+            <rect x="350" y="55" width="60" height="28" rx="5" fill="#ccfbf1" stroke="#0d9488"/>
+            <text x="380" y="73" text-anchor="middle" fill="#115e59" font-size="11">接続#2</text>
+            <rect x="420" y="55" width="60" height="28" rx="5" fill="#ccfbf1" stroke="#0d9488"/>
+            <text x="450" y="73" text-anchor="middle" fill="#115e59" font-size="11">接続#3</text>
+            <text x="380" y="114" text-anchor="middle" fill="#475569" font-size="11">pool.query() が自動で借りて返却!</text>
+
+            <rect x="570" y="25" width="175" height="105" rx="8" fill="#eef2ff" stroke="#4f46e5" stroke-width="2"/>
+            <text x="657" y="68" text-anchor="middle" fill="#3730a3" font-size="13.5" font-weight="700">PostgreSQL</text>
+            <text x="657" y="94" text-anchor="middle" fill="#475569" font-size="11.5">(または MySQL)</text>
+
+            <line x1="190" y1="78" x2="255" y2="78" stroke="#0d9488" stroke-width="2"/>
+            <polygon points="260,78 249,72 249,84" fill="#0d9488"/>
+            <line x1="500" y1="78" x2="565" y2="78" stroke="#4f46e5" stroke-width="2"/>
+            <polygon points="570,78 559,72 559,84" fill="#4f46e5"/>
+          </svg>
+        </div>
+
+        <div class="grid-2">
+          <div class="code-block" style="margin:0;">
+            <div class="code-header"><span>PostgreSQL 版（pg）backend/db.js</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">import "dotenv/config";
 import pg from "pg";
 
 const { Pool } = pg;
 
 export const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
+  ssl: process.env.NODE_ENV === "production"
+    ? { rejectUnauthorized: false }
+    : false,
 });</code></pre>
+          </div>
+          <div class="code-block" style="margin:0;">
+            <div class="code-header"><span>MySQL 版（mysql2）参考比較</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">import "dotenv/config";
+import mysql from "mysql2/promise";
+
+export const pool = mysql.createPool({
+  uri: process.env.DATABASE_URL,
+  waitForConnections: true,
+  connectionLimit: 10,
+});
+// 呼び出し：const [rows] = await pool.execute("SELECT ... WHERE id = ?", [id]);</code></pre>
+          </div>
         </div>
 
-        <div class="callout callout-pg">
-          <div class="callout-title">MySQL（<code>mysql2</code>）との違いメモ</div>
-          <p>
-            PostgreSQL の <code>pg</code> は <code>$1, $2</code>、MySQL の <code>mysql2/promise</code> は <code>?</code> をプレースホルダに使う点が違うだけで、<code>pool.query(sql, [値1, 値2])</code> の書き方はそっくりです。
-          </p>
-        </div>
-
-        <h2 id="express-crud-db">3. Express のルートから DB を操作する（図書館 API）</h2>
+        <h2 id="crud-db">3. Express × PostgreSQL の全 CRUD 実装＆DB エラー処理</h2>
         <p>
-          配列 <code>books</code> の代わりに <code>await pool.query(...)</code> を呼び出すだけで、サーバーを再起動しても消えない本物のバックエンドになります。DB 処理は非同期なのでルート関数には必ず <strong><code>async</code></strong> と <strong><code>try / catch</code></strong> を付けます。
+          DB が制約違反エラー（<code>UNIQUE</code> 重複や <code>FOREIGN KEY</code> 違反）を返したとき、すべてを <code>500</code> にするのではなく <strong>DB エラーコード</strong>で判別して <code>400 / 409</code> を返すと親切な API になります。
         </p>
 
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>違反内容</th><th>PostgreSQL (<code>err.code</code>)</th><th>MySQL (<code>err.code</code>)</th><th>返す HTTP ステータス</th></tr></thead>
+            <tbody>
+              <tr><td><code>UNIQUE</code> 制約違反（メール重複等）</td><td><code>"23505"</code></td><td><code>"ER_DUP_ENTRY"</code></td><td><code>409 Conflict</code></td></tr>
+              <tr><td><code>FOREIGN KEY</code> 制約違反（親IDなし等）</td><td><code>"23503"</code></td><td><code>"ER_NO_REFERENCED_ROW_2"</code></td><td><code>400 Bad Request</code></td></tr>
+              <tr><td><code>NOT NULL</code> 制約違反</td><td><code>"23502"</code></td><td><code>"ER_BAD_NULL_ERROR"</code></td><td><code>400 Bad Request</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+
         <div class="code-block">
-          <div class="code-header"><span>JavaScript（PostgreSQL 版 図書館 API の例）</span><button class="copy-btn" type="button">コピー</button></div>
-<pre><code class="lang-js">import express from "express";
-import { pool } from "./db.js";
+          <div class="code-header"><span>JavaScript（routes/books.js — プレースホルダ＋DBエラー分類つき完全CRUD）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">import { Router } from "express";
+import { pool } from "../db.js";
 
-const app = express();
-app.use(express.json());
+export const booksRouter = Router();
 
-// 一覧取得（GET）
-app.get("/api/books", async (req, res) => {
+// 一覧取得（GET /api/books）
+booksRouter.get("/", async (req, res, next) => {
   try {
     const result = await pool.query(
       "SELECT id, title, author, category, published_year FROM books ORDER BY id ASC"
     );
     res.json(result.rows);
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "データの取得に失敗しました" });
+    next(err);
   }
 });
 
-// 新規追加（POST）※プレースホルダ $1〜$4 を使って安全に値を渡す！
-app.post("/api/books", async (req, res) => {
+// 新規登録（POST /api/books）※RETURNING で採番された id ごと 1 クエリで取得！
+booksRouter.post("/", async (req, res, next) => {
   const { title, author, category, publishedYear } = req.body;
-  if (!title || !author || !category) {
-    return res.status(400).json({ error: "必須項目が不足しています" });
+  if (!title?.trim() || !author?.trim() || !category?.trim()) {
+    return res.status(400).json({ error: "title, author, category は必須です" });
   }
 
   try {
@@ -158,102 +209,144 @@ app.post("/api/books", async (req, res) => {
     );
     res.status(201).json(result.rows[0]);
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "登録に失敗しました" });
+    if (err.code === "23505") return res.status(409).json({ error: "すでに登録されています" });
+    next(err);
   }
 });
 
-// 削除（DELETE）
-app.delete("/api/books/:id", async (req, res) => {
+// 更新（PATCH /api/books/:id）
+booksRouter.patch("/:id", async (req, res, next) => {
   const id = Number(req.params.id);
-  if (Number.isNaN(id)) {
-    return res.status(400).json({ error: "ID が不正です" });
+  const { title, category } = req.body;
+  if (!Number.isInteger(id) || !title?.trim()) {
+    return res.status(400).json({ error: "正しい id と title が必要です" });
   }
 
   try {
     const result = await pool.query(
-      "DELETE FROM books WHERE id = $1 RETURNING id",
-      [id]
+      `UPDATE books
+       SET title = $1, category = COALESCE($2, category)
+       WHERE id = $3
+       RETURNING id, title, author, category, published_year`,
+      [title.trim(), category?.trim() ?? null, id]
     );
+    if (result.rowCount === 0) {
+      return res.status(404).json({ error: "対象の本が見つかりません" });
+    }
+    res.json(result.rows[0]);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// 削除（DELETE /api/books/:id）
+booksRouter.delete("/:id", async (req, res, next) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) {
+    return res.status(400).json({ error: "ID が不正です" });
+  }
+
+  try {
+    const result = await pool.query("DELETE FROM books WHERE id = $1 RETURNING id", [id]);
     if (result.rowCount === 0) {
       return res.status(404).json({ error: "対象の本が見つかりません" });
     }
     res.json({ message: "削除しました", id });
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "削除に失敗しました" });
+    if (err.code === "23503") {
+      return res.status(409).json({ error: "貸出履歴が残っているため削除できません" });
+    }
+    next(err);
   }
 });</code></pre>
         </div>
 
-        <h2 id="raw-sql-vs-prisma">4. 生 SQL（pg）vs ORM（Prisma）の選び方</h2>
+        <h2 id="transaction">4. トランザクション（全部成功か、全部取り消しか）</h2>
+        <p>
+          たとえば「① 貸出テーブルに新規レコードを <code>INSERT</code> し、② 書籍テーブルの在庫数 <code>stock</code> を <code>-1</code> する」という2つの SQL を続けて実行するとき、①だけ成功して②でエラーが起きるとデータが不整合になります。これを「両方成功したら確定（<code>COMMIT</code>）、途中で失敗したら全部なかったことに戻す（<code>ROLLBACK</code>）」仕組みが<strong>トランザクション</strong>です。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header"><span>JavaScript（pg でのトランザクション定型パターン）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">const client = await pool.connect(); // トランザクション中は同じ1本の接続を占有する
+try {
+  await client.query("BEGIN");
+  await client.query("INSERT INTO loans (member_id, book_id, loaned_date, due_date) VALUES ($1, $2, CURRENT_DATE, $3)", [memberId, bookId, dueDate]);
+  await client.query("UPDATE books SET available = false WHERE id = $1", [bookId]);
+  await client.query("COMMIT"); // 両方成功したら確定！
+} catch (err) {
+  await client.query("ROLLBACK"); // 失敗したら全部元に戻す！
+  throw err;
+} finally {
+  client.release(); // 必ずプールへ接続を返却する（忘れると接続枯渇する！）
+}</code></pre>
+        </div>
+
+        <h2 id="sql-vs-prisma">5. 生 SQL（pg）vs ORM（Prisma）比較</h2>
         <div class="table-wrap">
           <table>
-            <thead>
-              <tr>
-                <th>方式</th>
-                <th>メリット</th>
-                <th>デメリット</th>
-              </tr>
-            </thead>
+            <thead><tr><th>観点</th><th>生 SQL（<code>pg</code>）</th><th>ORM（Prisma）</th></tr></thead>
             <tbody>
-              <tr>
-                <td><strong>生 SQL（<code>pg</code> / <code>mysql2</code>）</strong></td>
-                <td>第2段階で学んだ SQL がそのまま活きる。裏側の仕組みとプレースホルダが完全に理解できる。</td>
-                <td>テーブル変更（マイグレーション）や型付けを自分で管理する手間がある。</td>
-              </tr>
-              <tr>
-                <td><strong>ORM（Prisma 等）</strong></td>
-                <td><code>prisma.book.findMany()</code> のように JS/TS で直感的に書け、第5段階の TypeScript と相性抜群。マイグレーションも自動管理。</td>
-                <td>裏でどんな SQL が発行されているかブラックボックスになりやすい。</td>
-              </tr>
+              <tr><td>学習効果</td><td>第2段階で学んだ SQL がそのまま動き、プレースホルダの仕組みが手に取るように分かる</td><td>SQL を意識せず書けるが、裏側のクエリが見えにくい</td></tr>
+              <tr><td>書き方例</td><td><code>pool.query("SELECT * FROM books WHERE id = $1", [id])</code></td><td><code>prisma.book.findUnique({ where: { id } })</code></td></tr>
+              <tr><td>TypeScript 相性</td><td>ジェネリクスで手動型付け（第5段階で学習）</td><td><code>schema.prisma</code> から型を完全自動生成（超強力）</td></tr>
+              <tr><td>おすすめ方針</td><td colspan="2">まず第3段階では<strong>生 SQL（<code>pg</code>）で仕組みを体感</strong>し、興味が出たら別プロジェクトや発展段階で Prisma に挑戦するのが最も力がつきます。</td></tr>
             </tbody>
           </table>
         </div>
-        <p>
-          学習としては、まず <code>pg</code>（生 SQL）で「自分の書いた SQL が Express から動く」体験を一度しておくと、後から Prisma を使う場合も仕組みが手に取るように分かります。
-        </p>
 
-        <h2 id="quiz">5. 理解度チェッククイズ</h2>
-        <div class="quiz-box" data-explain=".env にはパスワードや秘密鍵が入るため絶対に Git に上げず（.gitignore に記載）、キー名だけ残した .env.example を Git で共有するのが正解です。">
-          <div class="quiz-q">Q1. 複数 PC で開発するとき、DB パスワード等の環境変数の正しい Git 管理方法は？</div>
+        <h2 id="quiz">6. 理解度チェッククイズ</h2>
+
+        <div class="quiz-box" data-explain=".env は .gitignore に記載して Git 管理外にし、ダミー値入りの .env.example だけを共有します。">
+          <div class="quiz-q">Q1. 複数 PC で <code>DATABASE_URL</code> や <code>JWT_SECRET</code> を管理する正しい方法は？</div>
           <div class="quiz-options">
-            <button class="quiz-opt" type="button" data-correct="false">A. <code>.env</code> をそのまま GitHub に push して別 PC で pull する</button>
-            <button class="quiz-opt" type="button" data-correct="true">B. <code>.env</code> は <code>.gitignore</code> に入れ、ダミー値だけの <code>.env.example</code> を GitHub で共有する</button>
-            <button class="quiz-opt" type="button" data-correct="false">C. <code>db.js</code> に直接パスワードを書く</button>
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>.env</code> をそのまま GitHub に push する</button>
+            <button class="quiz-opt" type="button" data-correct="true">B. <code>.env</code> は <code>.gitignore</code> に入れ、キー一覧だけの <code>.env.example</code> を Git で共有する</button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>db.js</code> の中に直接書く</button>
           </div>
           <div class="quiz-feedback"></div>
         </div>
 
-        <h2 id="hands-on">6. ハンズオン演習：<code>GET /api/books/:id</code> を DB 接続版で書こう</h2>
+        <div class="quiz-box" data-explain="pool.connect() で借りた接続は、成功しても失敗しても finally ブロックで必ず client.release() して返却しないと、最大接続数を使い切ってサーバーが応答不能になります。">
+          <div class="quiz-q">Q2. トランザクション用に <code>const client = await pool.connect();</code> を呼んだあと、<code>finally</code> で必ず呼ぶべきメソッドは？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>pool.end()</code></button>
+            <button class="quiz-opt" type="button" data-correct="true">B. <code>client.release()</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>client.commit()</code></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="PostgreSQL では UNIQUE 制約違反がエラーコード 23505 で返ります。これを 409 Conflict に変換して返すとフロント側で『すでに登録済みです』と案内しやすくなります。">
+          <div class="quiz-q">Q3. PostgreSQL で <code>UNIQUE</code> 制約違反（メールアドレス重複など）が起きたときの <code>err.code</code> は？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="true">A. <code>"23505"</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">B. <code>"404"</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>"EADDRINUSE"</code></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <h2 id="hands-on">7. ハンズオン演習（2問）</h2>
+
         <div class="exercise-box">
           <div class="exercise-header">
-            <span class="exercise-title">演習：プレースホルダ <code>$1</code> と <code>try / catch</code> で1件取得 API を実装する</span>
-            <span class="pill pill-accent">手を動かす</span>
+            <span class="exercise-title">演習1：<code>GET /api/books/:id</code> を <code>pg.Pool</code> ＋プレースホルダで実装しよう</span>
+            <span class="pill pill-accent">実装演習</span>
           </div>
-          <p>
-            第3節の Express コードに、<strong><code>GET /api/books/:id</code></strong>（指定 ID の本を DB から1件取得）を追加してみてください。さらに、自分の練習フォルダに <code>.env</code>・<code>.env.example</code>・<code>.gitignore</code> を作り、<code>git status</code> で <code>.env</code> が追跡対象に出ないことを確認しましょう。
-          </p>
-          <ul>
-            <li>ID が数値でなければ <code>400</code>、DB に該当行がなければ（<code>result.rowCount === 0</code>）<code>404</code> を返す</li>
-            <li>必ずプレースホルダ <code>$1</code> を使い、<code>try / catch</code> で DB エラー時は <code>500</code> を返す</li>
-          </ul>
+          <p><code>booksRouter.get("/:id", ...)</code> を書き、ID の整数チェック（400）、プレースホルダ <code>$1</code> での取得、0件時の 404、DB エラー時の <code>next(err)</code> をすべて実装してください。</p>
           <div class="reveal-controls">
-            <button class="btn" type="button" data-reveal-target="s3c1-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを閉じる">ヒントを見る</button>
-            <button class="btn btn-primary" type="button" data-reveal-target="s3c1-ans" data-label-show="模範解答を見る" data-label-hide="解答を閉じる">模範解答を見る</button>
+            <button class="btn" type="button" data-reveal-target="s3c1-ex1-h" data-label-show="ヒント" data-label-hide="閉じる">ヒント</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s3c1-ex1-a" data-label-show="模範解答" data-label-hide="閉じる">模範解答</button>
           </div>
-          <div id="s3c1-hint" class="reveal-panel">
-            SQL は <code>SELECT id, title, author, category, published_year FROM books WHERE id = $1</code>、パラメータ配列は <code>[id]</code> を渡します。ヒット時は <code>result.rows[0]</code> を返します。
-          </div>
-          <div id="s3c1-ans" class="reveal-panel">
-            <div class="code-block" style="margin:0;">
-              <div class="code-header"><span>模範解答</span><button class="copy-btn" type="button">コピー</button></div>
-<pre><code class="lang-js">app.get("/api/books/:id", async (req, res) => {
+          <div id="s3c1-ex1-h" class="reveal-panel"><code>result.rowCount === 0</code> で存在しない場合を判定し、存在すれば <code>res.json(result.rows[0])</code> を返します。</div>
+          <div id="s3c1-ex1-a" class="reveal-panel">
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>模範解答</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">booksRouter.get("/:id", async (req, res, next) => {
   const id = Number(req.params.id);
-  if (Number.isNaN(id)) {
-    return res.status(400).json({ error: "ID は数値で指定してください" });
+  if (!Number.isInteger(id) || id &lt;= 0) {
+    return res.status(400).json({ error: "ID は正の整数で指定してください" });
   }
-
   try {
     const result = await pool.query(
       "SELECT id, title, author, category, published_year FROM books WHERE id = $1",
@@ -264,12 +357,26 @@ app.delete("/api/books/:id", async (req, res) => {
     }
     res.json(result.rows[0]);
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "データ取得に失敗しました" });
+    next(err);
   }
-});</code></pre>
-            </div>
+});</code></pre></div>
           </div>
+        </div>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習2：WSL で安全な <code>JWT_SECRET</code> 生成と <code>.gitignore</code> 検証をしよう</span>
+            <span class="pill pill-accent">WSL 実機確認</span>
+          </div>
+          <p>WSL のターミナルで以下を実行し、ランダムな64文字の秘密鍵が生成されることと、<code>git check-ignore -v .env</code> で <code>.env</code> が確実に Git 除外されることを確認しましょう。</p>
+          <div class="code-block" style="margin:10px 0;"><div class="code-header"><span>bash（WSL）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code># ランダムな256ビット秘密鍵を生成（.env の JWT_SECRET に貼る）
+openssl rand -hex 32
+
+# .env が .gitignore で除外されているかチェックする便利コマンド
+git check-ignore -v .env</code></pre></div>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s3c1-ex2-a" data-label-show="確認結果の見方" data-label-hide="閉じる">確認結果の見方</button></div>
+          <div id="s3c1-ex2-a" class="reveal-panel"><code>git check-ignore -v .env</code> が <code>.gitignore:3:.env	.env</code> のようにルール行を表示すれば安全です。何も出力されない場合は <code>.gitignore</code> に <code>.env</code> が入っていない危険な状態なので、すぐ追記してください！</div>
         </div>
 
         <section class="chapter-complete-bar">
@@ -285,9 +392,9 @@ app.delete("/api/books/:id", async (req, res) => {
             <span class="nav-dir">← 戻る</span>
             <span class="nav-title">学習ポータル（第3段階）</span>
           </a>
-          <a class="nav-next" href="./ch02-password-and-auth.html">
+          <a class="nav-next" href="./ch02-password-hashing.html">
             <span class="nav-dir">次の章へ →</span>
-            <span class="nav-title">第2章：パスワードハッシュと認証</span>
+            <span class="nav-title">第2章：パスワードハッシュ化と登録・ログイン設計</span>
           </a>
         </nav>
       </div>

@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第5段階・第1章：TypeScript の基礎と静的型付け｜バックエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage5" data-chapter-id="s5-ch01">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 5</span>
+        <span>バックエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第5段階：TypeScript で書き直し</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-primary">第5段階</span>
+            <span class="pill">第1章 / 全6章</span>
+            <span class="pill">目安：35分</span>
+          </div>
+          <h1>第1章：TypeScript の基礎と静的型付けのメリット</h1>
+          <p class="lead">
+            動作するフルスタックアプリが手元にある今こそ TypeScript を学ぶ最高のタイミングです。「なぜ型を付けるとバグが激減するのか？」から基本の型・<code>type</code> / <code>interface</code>・<code>tsconfig.json</code> まで丁寧に固めます。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li>静的型チェックによって「実行する前に防げるバグ」の具体例を説明できる</li>
+            <li>基本型・配列・オブジェクト型・オプショナル（<code>?</code>）・リテラル型・ユニオン型を書ける</li>
+            <li><code>type</code> と <code>interface</code> の違いと、型推論に任せるべき箇所／明示すべき箇所を判断できる</li>
+            <li><code>tsconfig.json</code> の主要オプション（特に <code>strict: true</code>）の意味を理解している</li>
+          </ul>
+        </div>
+
+        <h2 id="why-ts">1. TypeScript は何を守ってくれるのか？</h2>
+        <p>
+          JavaScript は「実際にブラウザやサーバーで動かしてみるまでエラーに気づかない（動的型付け）」言語です。TypeScript は JavaScript に<strong>型の設計図</strong>を添えることで、<strong>エディタ上で書いている最中・ビルド時にバグを即座に赤線で教えてくれます</strong>。
+        </p>
+
+        <div class="grid-2">
+          <div class="card">
+            <h4>JS で本番後に気づくありがちなバグ</h4>
+            <ul style="font-size:0.88rem; margin-bottom:0;">
+              <li><code>loan.dueDate</code> をうっかり <code>loan.duedate</code> とスペルミス → 画面が空欄に</li>
+              <li><code>returnedAt</code> が <code>null</code> のとき <code>returnedAt.slice(0, 7)</code> → 画面が真っ白にクラッシュ</li>
+              <li><code>deleteLoan(id)</code> に文字列や <code>undefined</code> を渡してしまう</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h4>TypeScript なら書く瞬間に全部ストップ！</h4>
+            <ul style="font-size:0.88rem; margin-bottom:0;">
+              <li><code>Property 'duedate' does not exist. Did you mean 'dueDate'?</code> と即指摘</li>
+              <li><code>'returnedAt' is possibly 'null'</code> と <code>null</code> チェック漏れを事前警告</li>
+              <li>エディタの自動補完（IntelliSense）が全プロパティに効いて爆速になる！</li>
+            </ul>
+          </div>
+        </div>
+
+        <h2 id="basic-syntax">2. 基本の型・オブジェクト・ユニオン型・リテラル型</h2>
+        <div class="code-block">
+          <div class="code-header"><span>TypeScript（図書館モデルで学ぶ基本の型）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-ts">// 1. プリミティブ型と配列型
+const title: string = "SQL実践トレーニング";
+const publishedYear: number = 2024;
+const isReturned: boolean = false;
+const categories: string[] = ["技術書", "小説", "科学"];
+
+// 2. リテラル型 ＋ ユニオン型（決まった候補以外の文字列をコンパイル時に禁止！）
+type MemberPlan = "standard" | "premium";
+const plan: MemberPlan = "premium";
+// const ngPlan: MemberPlan = "gold"; // ❌ エラー！スペルミスも防げる
+
+// 3. オブジェクト型（type エイリアス）
+export type Book = {
+  readonly id: number;     // readonly：後から勝手に書き換え不可
+  title: string;
+  author: string;
+  category: string;
+  publishedYear: number | null; // 未登録なら null を許容
+  memo?: string;           // "?" は省略可能（string | undefined）
+};
+
+// 4. 関数の引数と戻り値の型（戻り値なしは void）
+function formatBookLabel(book: Book): string {
+  const yearLabel = book.publishedYear !== null ? `${book.publishedYear}年` : "出版年不明";
+  return `${book.title}（${book.author} / ${yearLabel}）`;
+}
+
+function logMessage(msg: string): void {
+  console.log(msg);
+}</code></pre>
+        </div>
+
+        <h2 id="type-vs-interface">3. <code>type</code> と <code>interface</code> の使い分け &amp; 型推論のコツ</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>比較</th><th><code>type</code>（型エイリアス）</th><th><code>interface</code></th></tr></thead>
+            <tbody>
+              <tr><td>オブジェクト型</td><td>書ける</td><td>書ける</td></tr>
+              <tr><td>ユニオン型（<code>"a" | "b"</code>）</td><td><strong>書ける</strong></td><td>書けない</td></tr>
+              <tr><td>宣言マージ（既存型の拡張）</td><td>できない</td><td><strong>できる</strong>（Express の <code>Request</code> 拡張で必須！）</td></tr>
+              <tr><td>実務のおすすめ</td><td colspan="2">普段のデータ型・Props・ユニオン型は <strong><code>type</code> に統一</strong>し、ライブラリの型拡張（<code>express.d.ts</code> 等）だけ <code>interface</code> を使うのが最もスッキリします。</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout callout-tip">
+          <div class="callout-title">型推論に任せる所 vs 明示する所</div>
+          <ul>
+            <li><strong>推論に任せて OK</strong>：<code>const count = 0;</code> や <code>const name = "佐藤";</code>（右辺から明らかなローカル変数）</li>
+            <li><strong>必ず明示する</strong>：関数の引数、エクスポートする関数の戻り値、空配列の <code>useState&lt;Book[]&gt;([])</code>、オブジェクトのドメイン型</li>
+          </ul>
+        </div>
+
+        <h2 id="tsconfig">4. <code>tsconfig.json</code> の重要オプション早見表</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>オプション</th><th>推奨値</th><th>役割</th></tr></thead>
+            <tbody>
+              <tr><td><code>"strict"</code></td><td><code>true</code></td><td>厳格チェック一括 ON（<code>strictNullChecks</code>・暗黙 <code>any</code> 禁止など。絶対 ON！）</td></tr>
+              <tr><td><code>"noEmit"</code></td><td>フロント <code>true</code> / バック <code>false</code></td><td>Vite（フロント）は Vite 自身がビルドするため TS は型チェック専念。Express は JS 出力するため <code>false</code></td></tr>
+              <tr><td><code>"rootDir"</code> / <code>"outDir"</code></td><td><code>"src"</code> / <code>"dist"</code></td><td>バックエンドで <code>src/*.ts</code> をコンパイルして <code>dist/*.js</code> へ出力</td></tr>
+              <tr><td><code>"skipLibCheck"</code></td><td><code>true</code></td><td><code>node_modules</code> 内の型定義チェックを省いてビルドを高速化</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="quiz">5. 理解度チェッククイズ</h2>
+
+        <div class="quiz-box" data-explain="リテラル型のユニオン 'standard' | 'premium' にすることで、'premum' のようなタイプミスをコンパイル時に即座に検出できます。">
+          <div class="quiz-q">Q1. 会員プランが <code>"standard"</code> か <code>"premium"</code> の2種類しかないとき、最もバグを防げる型定義は？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>type MemberPlan = string;</code></button>
+            <button class="quiz-opt" type="button" data-correct="true">B. <code>type MemberPlan = "standard" | "premium";</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>type MemberPlan = any;</code></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="strict: true は strictNullChecks（null/undefined 参照防止）や noImplicitAny（暗黙の any 禁止）をまとめて有効にする最も重要な設定です。">
+          <div class="quiz-q">Q2. <code>tsconfig.json</code> で <code>null</code> 参照ミスや暗黙の <code>any</code> を防ぐために必ず <code>true</code> にすべきオプションは？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="true">A. <code>"strict": true</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">B. <code>"allowJs": true</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>"removeComments": true</code></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="TypeScript はエディタやビルド時にチェックしたあと JavaScript に変換され、型の情報は実行時にはすべて消えます（ランタイムのコストはゼロ）。">
+          <div class="quiz-q">Q3. TypeScript で書いた <code>type Book = { ... }</code> の情報は、ビルド後の JavaScript 実行時にどうなる？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. ブラウザ実行中も自動で外部 API の JSON を毎回検証してくれる</button>
+            <button class="quiz-opt" type="button" data-correct="true">B. ビルド時に型チェックされたあと消去され、純粋な JavaScript として実行される</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <h2 id="hands-on">6. ハンズオン演習（2問）</h2>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習1：図書館の「貸出（<code>Loan</code>）」と「会員（<code>Member</code>）」の型を設計しよう</span>
+            <span class="pill pill-accent">型設計</span>
+          </div>
+          <p>次の条件を満たす <code>Member</code> 型と <code>Loan</code> 型を <code>type</code> で書いてみてください：① <code>Member</code> は <code>id</code>（readonly 数値）, <code>name</code>, <code>email</code>, <code>plan</code>（<code>"standard" | "premium"</code>）を持つ。② <code>Loan</code> は <code>id</code>, <code>memberId</code>, <code>bookTitle</code>, <code>dueDate</code>（文字列）, <code>returnedAt</code>（文字列または <code>null</code>）, 省略可能な <code>note</code>（文字列）を持つ。</p>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s5c1-ex1" data-label-show="模範解答を見る" data-label-hide="閉じる">模範解答を見る</button></div>
+          <div id="s5c1-ex1" class="reveal-panel">
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>模範解答</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-ts">export type MemberPlan = "standard" | "premium";
+
+export type Member = {
+  readonly id: number;
+  name: string;
+  email: string;
+  plan: MemberPlan;
+};
+
+export type Loan = {
+  readonly id: number;
+  memberId: number;
+  bookTitle: string;
+  dueDate: string;
+  returnedAt: string | null;
+  note?: string;
+};</code></pre></div>
+          </div>
+        </div>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習2：JS の延滞チェック関数に型を付けよう</span>
+            <span class="pill pill-accent">書き換え</span>
+          </div>
+          <p>演習1の <code>Loan</code> 型を使い、<code>loans</code> 配列と今日の日付 <code>today</code> から「未返却かつ延滞中の <code>Loan[]</code> だけを返す」関数 <code>filterOverdueLoans</code> を TypeScript で書いてみてください。</p>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s5c1-ex2" data-label-show="模範解答を見る" data-label-hide="閉じる">模範解答を見る</button></div>
+          <div id="s5c1-ex2" class="reveal-panel">
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>模範解答</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-ts">export function filterOverdueLoans(loans: Loan[], today: string): Loan[] {
+  return loans.filter((loan) => loan.returnedAt === null &amp;&amp; loan.dueDate &lt; today);
+}</code></pre></div>
+          </div>
+        </div>
+
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第5段階・第1章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="../index.html#stage5">
+            <span class="nav-dir">← 戻る</span>
+            <span class="nav-title">学習ポータル（第5段階）</span>
+          </a>
+          <a class="nav-next" href="./ch02-generics-narrowing.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第2章：ジェネリクス・型ガード・ユーティリティ型</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

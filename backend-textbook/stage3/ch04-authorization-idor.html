@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第3段階・第4章：認可（アクセス制御）と IDOR 防御｜バックエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage3" data-chapter-id="s3-ch04">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 3</span>
+        <span>バックエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第3段階：DB連携・認証・セキュリティ</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-primary">第3段階</span>
+            <span class="pill">第4章 / 全7章</span>
+            <span class="pill">目安：35分</span>
+          </div>
+          <h1>第4章：認可（アクセス制御）とマルチユーザー設計</h1>
+          <p class="lead">
+            OWASP Top 10 で堂々の危険度1位「アクセス制御の不備（IDOR）」。<strong>ログインチェック（認証）だけでは他人のデータは守れません</strong>。すべての CRUD に「所有者チェック（認可）」を組み込む鉄則をマスターします。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li>「認証（Authentication）」と「認可（Authorization）」の違いを具体例つきで説明できる</li>
+            <li>IDOR 脆弱性（他人の ID を直接叩く攻撃）の危険性と防御コードを理解している</li>
+            <li>全 CRUD（一覧・1件・追加・更新・削除）で <code>req.member.id</code> を使った安全な SQL を書ける</li>
+            <li>権限外アクセス時に <code>403 Forbidden</code> と <code>404 Not Found</code> を使い分ける考え方を知っている</li>
+          </ul>
+        </div>
+
+        <h2 id="authn-authz">1. 認証（Authentication）と認可（Authorization）の違い</h2>
+        <div class="grid-2">
+          <div class="card">
+            <h4>認証（AuthN）＝「あなたは誰？」</h4>
+            <p style="font-size:0.9rem; margin-bottom:0;">
+              マンションのエントランスで鍵を使って入ること。<br>
+              Web では「JWT 検証によって、この人は<strong>会員 id=2（鈴木さん）</strong>であると確認する」段階（<code>requireAuth</code>）。
+            </p>
+          </div>
+          <div class="card">
+            <h4>認可（AuthZ）＝「その部屋に入っていい？」</h4>
+            <p style="font-size:0.9rem; margin-bottom:0;">
+              202号室の住人が、勝手に101号室のドアを開けられないようにすること。<br>
+              Web では「貸出 <code>id=1</code> の持ち主が本当に <strong><code>member_id = 2</code> か確認する</strong>」段階。
+            </p>
+          </div>
+        </div>
+
+        <h2 id="idor-sim">2. インタラクティブ IDOR 攻撃＆防御シミュレーター</h2>
+        <p>
+          データベースに「会員1（佐藤さん）の貸出 <code>id=1</code>」が入っているとき、<strong>会員2（鈴木さん）が <code>DELETE /api/loans/1</code> を直接叩いたら</strong>、NG コードと OK コードで何が起きるか比べてみましょう！
+        </p>
+
+        <div class="sim-box">
+          <div class="sim-tabs">
+            <button class="sim-tab active" type="button" data-idor="ng-attack">🚨 会員2 → 貸出#1削除（NGコード）</button>
+            <button class="sim-tab" type="button" data-idor="ok-block">🛡️ 会員2 → 貸出#1削除（OKコード）</button>
+            <button class="sim-tab" type="button" data-idor="ok-self">✅ 会員1 → 貸出#1削除（OKコード）</button>
+          </div>
+          <div id="idor-banner" style="padding:12px 14px; border-radius:8px; margin-bottom:14px; font-weight:700;"></div>
+          <div class="code-block" style="margin:0 0 12px;">
+            <div class="code-header"><span id="idor-title">実行される SQL</span></div>
+            <pre><code id="idor-sql"></code></pre>
+          </div>
+          <p id="idor-explain" style="margin:0; font-size:0.92rem;"></p>
+        </div>
+
+        <h2 id="all-crud-authz">3. 全 CRUD に適用する「所有者チェック鉄則パターン」</h2>
+        <p>
+          削除だけでなく、<strong>一覧取得・登録・更新・削除の4つすべて</strong>で必ず <strong><code>req.member.id</code>（JWT 由来）</strong> を使います。フロントから送られてくる <code>req.body.memberId</code> は攻撃者が偽装できるため一切信用しません！
+        </p>
+
+        <div class="code-block">
+          <div class="code-header"><span>JavaScript（routes/loans.js — マルチユーザー完全認可 CRUD）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">import { Router } from "express";
+import { pool } from "../db.js";
+import { requireAuth } from "../middleware/requireAuth.js";
+
+export const loansRouter = Router();
+
+// このルーター配下はすべてログイン必須にする（一括適用！）
+loansRouter.use(requireAuth);
+
+// 1. 一覧取得（GET）：必ず WHERE l.member_id = $1 で自分の分だけ！
+loansRouter.get("/", async (req, res, next) => {
+  try {
+    const result = await pool.query(
+      `SELECT l.id, l.book_id, b.title AS book_title, l.due_date, l.returned_at
+       FROM loans l
+       INNER JOIN books b ON l.book_id = b.id
+       WHERE l.member_id = $1
+       ORDER BY l.due_date ASC`,
+      [req.member.id]
+    );
+    res.json(result.rows);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// 2. 新規登録（POST）：member_id は req.body から取らず、必ず req.member.id を入れる！
+loansRouter.post("/", async (req, res, next) => {
+  const { bookId, dueDate } = req.body;
+  if (!Number.isInteger(bookId) || !dueDate) {
+    return res.status(400).json({ error: "bookId と dueDate は必須です" });
+  }
+  try {
+    const result = await pool.query(
+      `INSERT INTO loans (member_id, book_id, loaned_date, due_date)
+       VALUES ($1, $2, CURRENT_DATE, $3)
+       RETURNING id, book_id, loaned_date, due_date, returned_at`,
+      [req.member.id, bookId, dueDate] // ← $1 は JWT 由来の自分の ID！
+    );
+    res.status(201).json(result.rows[0]);
+  } catch (err) {
+    if (err.code === "23503") return res.status(400).json({ error: "存在しない bookId です" });
+    next(err);
+  }
+});
+
+// 3. 更新（PATCH）：WHERE id = $1 AND member_id = $2
+loansRouter.patch("/:id", async (req, res, next) => {
+  const loanId = Number(req.params.id);
+  const { dueDate } = req.body;
+  if (!Number.isInteger(loanId) || !dueDate) {
+    return res.status(400).json({ error: "正しい id と dueDate が必要です" });
+  }
+  try {
+    const result = await pool.query(
+      `UPDATE loans SET due_date = $1
+       WHERE id = $2 AND member_id = $3
+       RETURNING id, book_id, due_date, returned_at`,
+      [dueDate, loanId, req.member.id]
+    );
+    if (result.rowCount === 0) {
+      return res.status(404).json({ error: "対象が見つかりません" });
+    }
+    res.json(result.rows[0]);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// 4. 削除（DELETE）：WHERE id = $1 AND member_id = $2
+loansRouter.delete("/:id", async (req, res, next) => {
+  const loanId = Number(req.params.id);
+  if (!Number.isInteger(loanId)) {
+    return res.status(400).json({ error: "ID が不正です" });
+  }
+  try {
+    const result = await pool.query(
+      "DELETE FROM loans WHERE id = $1 AND member_id = $2 RETURNING id",
+      [loanId, req.member.id]
+    );
+    if (result.rowCount === 0) {
+      return res.status(404).json({ error: "対象が見つかりません" });
+    }
+    res.json({ message: "削除しました", id: loanId });
+  } catch (err) {
+    next(err);
+  }
+});</code></pre>
+        </div>
+
+        <h2 id="403-vs-404">4. 実務の知恵：他人のリソースに 403 と 404 のどちらを返すか？</h2>
+        <div class="callout callout-info">
+          <div class="callout-title">あえて <code>404 Not Found</code> を返すのがセキュリティ上さらに安全</div>
+          <p>
+            もし他人の ID に <code>403 Forbidden</code>、本当に存在しない ID に <code>404 Not Found</code> を返すと、「ID=15 は誰かのデータとして実在するな」と存在推測ができてしまいます。<code>WHERE id = $1 AND member_id = $2</code> で 0 件だったときに一律 <strong><code>404 Not Found</code></strong> を返せば、実装もシンプルで存在漏洩も防げます（GitHub の非公開リポジトリでも採用されている手法です！）。
+          </p>
+        </div>
+
+        <h2 id="quiz">5. 理解度チェッククイズ</h2>
+
+        <div class="quiz-box" data-explain="requireAuth はログイン済みか（認証）を確認するだけで、そのデータが本人のものか（認可）までは見ません。SQL 側で AND member_id = $2 を必ず付けます。">
+          <div class="quiz-q">Q1. <code>DELETE /api/loans/:id</code> に <code>requireAuth</code> ミドルウェアを付けたので、<code>DELETE FROM loans WHERE id = $1</code> だけでも安全か？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. 安全。ログイン済みユーザーしか呼べないから</button>
+            <button class="quiz-opt" type="button" data-correct="true">B. 危険。ログイン済みの他人（ユーザーB）が URL の <code>:id</code> を変えてユーザーAのデータを消せてしまう（IDOR）</button>
+            <button class="quiz-opt" type="button" data-correct="false">C. 安全。React の画面には他人の削除ボタンが表示されないから</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="フロントから送られる req.body は DevTools や curl で自由に改ざんできます。所有者 ID は必ず検証済み JWT から取り出した req.member.id を使います。">
+          <div class="quiz-q">Q2. <code>POST /api/loans</code> で新規登録するとき、<code>member_id</code> はどこから取得すべき？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>req.body.memberId</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">B. <code>req.query.memberId</code></button>
+            <button class="quiz-opt" type="button" data-correct="true">C. <code>req.member.id</code>（認証ミドルウェアで JWT 検証済みの値）</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="ルーター先頭で loansRouter.use(requireAuth) を書くと、そのルーター配下のすべてのルートに自動で認証チェックが適用され、付け忘れ事故を防げます。">
+          <div class="quiz-q">Q3. <code>loansRouter</code> 配下のすべてのエンドポイントに <code>requireAuth</code> の付け忘れを防ぐ一番良い書き方は？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="true">A. ルーターの先頭で <code>loansRouter.use(requireAuth);</code> を書く</button>
+            <button class="quiz-opt" type="button" data-correct="false">B. <code>app.use(requireAuth)</code> をログイン API より上に書く（ログインできなくなる！）</button>
+            <button class="quiz-opt" type="button" data-correct="false">C. 画面側でボタンを非表示にする</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <h2 id="hands-on">6. ハンズオン演習（2問）</h2>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習1：自分の貸出だけ返却できる <code>PATCH /api/loans/:id/return</code> を書こう</span>
+            <span class="pill pill-accent">実装演習</span>
+          </div>
+          <p>ログイン中の会員自身の、かつ<strong>未返却（<code>returned_at IS NULL</code>）</strong>の貸出レコードだけを <code>returned_at = CURRENT_DATE</code> に更新するルートを書いてください。</p>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s3c4-ex1-h" data-label-show="ヒント" data-label-hide="閉じる">ヒント</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s3c4-ex1-a" data-label-show="模範解答" data-label-hide="閉じる">模範解答</button>
+          </div>
+          <div id="s3c4-ex1-h" class="reveal-panel"><code>WHERE id = $1 AND member_id = $2 AND returned_at IS NULL</code> を使い、<code>$2</code> に <code>req.member.id</code> を渡します。</div>
+          <div id="s3c4-ex1-a" class="reveal-panel">
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>模範解答</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">loansRouter.patch("/:id/return", async (req, res, next) => {
+  const loanId = Number(req.params.id);
+  if (!Number.isInteger(loanId)) {
+    return res.status(400).json({ error: "ID が不正です" });
+  }
+  try {
+    const result = await pool.query(
+      `UPDATE loans
+       SET returned_at = CURRENT_DATE
+       WHERE id = $1 AND member_id = $2 AND returned_at IS NULL
+       RETURNING id, book_id, due_date, returned_at`,
+      [loanId, req.member.id]
+    );
+    if (result.rowCount === 0) {
+      return res.status(404).json({ error: "未返却の対象貸出が見つかりません" });
+    }
+    res.json(result.rows[0]);
+  } catch (err) {
+    next(err);
+  }
+});</code></pre></div>
+          </div>
+        </div>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習2：<code>curl</code> で IDOR 防御テストを実践する手順を確認しよう</span>
+            <span class="pill pill-accent">テスト実習</span>
+          </div>
+          <p>
+            自分のアプリで第3段階を実装したとき、<strong>「ユーザーAで登録したデータ ID を、ユーザーBのログイン Cookie（<code>-b cookieB.txt</code>）を使って <code>DELETE</code> で叩き、確実に <code>404</code> で弾かれること」</strong>を手元でテストできます。その <code>curl</code> 手順を確認しましょう。
+          </p>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s3c4-ex2-a" data-label-show="テスト用 curl コマンド例を見る" data-label-hide="閉じる">テスト用 curl コマンド例を見る</button></div>
+          <div id="s3c4-ex2-a" class="reveal-panel">
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>bash（ユーザーBのCookieでユーザーAのデータ削除を試みるテスト）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code># 1. ユーザーBでログインし、受け取った Cookie を cookieB.txt に保存（-c）
+curl -i -c cookieB.txt -X POST http://localhost:3000/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"suzuki@example.com","password":"password123"}'
+
+# 2. ユーザーBの Cookie（-b）を使って、ユーザーAの貸出(id=1)の削除を試みる
+curl -i -b cookieB.txt -X DELETE http://localhost:3000/api/loans/1
+# → HTTP/1.1 404 Not Found が返り、DB の id=1 が無傷なら認可テスト合格！</code></pre></div>
+          </div>
+        </div>
+
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第3段階・第4章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch03-jwt-cookie-auth.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第3章：JWT・Cookie と認証ミドルウェア</span>
+          </a>
+          <a class="nav-next" href="./ch05-web-security.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第5章：Web セキュリティ実践（SQLi / XSS / CSRF）</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+  <script>
+    (function () {
+      const cases = {
+        "ng-attack": {
+          ok: false,
+          banner: "🚨 事故発生！会員2（鈴木）が会員1（佐藤）の貸出 #1 を削除できてしまった！",
+          title: "❌ NG コードの SQL（所有者チェックなし）",
+          sql: "ログイン中: req.member.id = 2 (鈴木 花子)\nリクエスト: DELETE /api/loans/1\n\n実行 SQL:\n  DELETE FROM loans WHERE id = 1;\n\n結果: 1行削除 (200 OK) ← 他人のデータが消滅!!",
+          explain: "requireAuth だけでは『ログインしているか』しか見ないため、id だけで DELETE すると他人のデータまで消えてしまいます。"
+        },
+        "ok-block": {
+          ok: true,
+          banner: "🛡️ 防御成功！0件削除となり 404 Not Found でブロック（佐藤さんのデータは安全）",
+          title: "✅ OK コードの SQL（AND member_id = req.member.id）",
+          sql: "ログイン中: req.member.id = 2 (鈴木 花子)\nリクエスト: DELETE /api/loans/1\n\n実行 SQL:\n  DELETE FROM loans WHERE id = 1 AND member_id = 2;\n\n結果: 0行削除 (rowCount === 0) → 404 Not Found 返却！",
+          explain: "id=1 の持ち主は member_id=1 なので条件に一致せず 0件削除。ID の実在すら教えずに安全にブロックできます。"
+        },
+        "ok-self": {
+          ok: true,
+          banner: "✅ 正常削除！本人（会員1：佐藤）なので 1行削除され 200 OK",
+          title: "✅ OK コードの SQL（本人による正当な削除）",
+          sql: "ログイン中: req.member.id = 1 (佐藤 健太)\nリクエスト: DELETE /api/loans/1\n\n実行 SQL:\n  DELETE FROM loans WHERE id = 1 AND member_id = 1;\n\n結果: 1行削除 (rowCount === 1) → 200 OK 返却！",
+          explain: "本人だけが自分のレコードを削除できます。同じパターンを GET / PATCH / DELETE すべてに徹底します。"
+        }
+      };
+
+      const tabs = document.querySelectorAll("[data-idor]");
+      const banner = document.getElementById("idor-banner");
+      const title = document.getElementById("idor-title");
+      const sql = document.getElementById("idor-sql");
+      const explain = document.getElementById("idor-explain");
+
+      function render(k) {
+        const c = cases[k];
+        tabs.forEach((t) => t.classList.toggle("active", t.dataset.idor === k));
+        banner.textContent = c.banner;
+        banner.style.background = c.ok ? "var(--accent-soft)" : "var(--danger-soft)";
+        banner.style.color = c.ok ? "var(--accent)" : "var(--danger)";
+        banner.style.border = c.ok ? "1px solid var(--accent-border)" : "1px solid var(--danger-border)";
+        title.textContent = c.title;
+        sql.textContent = c.sql;
+        explain.textContent = c.explain;
+      }
+      tabs.forEach((t) => t.addEventListener("click", () => render(t.dataset.idor)));
+      render("ng-attack");
+    })();
+  </script>
+</body>
+</html>

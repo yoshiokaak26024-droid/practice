@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第4段階・第4章：Express バックエンド公開（Render）｜バックエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage4" data-chapter-id="s4-ch04">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 4</span>
+        <span>バックエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第4段階：デプロイして公開</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-primary">第4段階</span>
+            <span class="pill">第4章 / 全6章</span>
+            <span class="pill">目安：30分</span>
+          </div>
+          <h1>第4章：Express バックエンド公開（Render + GitHub 自動デプロイ）</h1>
+          <p class="lead">
+            公開作業の Step 2 はバックエンドです。モノレポ構成での Render Web Service 設定、Node.js バージョン固定、ビルドログとランタイムログの読み分け、公開直後の <code>curl</code> 疎通確認まで手順を完全整理します。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li>Render の Web Service 作成時に設定する 5 項目（Branch / Root Directory / Build / Start / Env）を迷わず入力できる</li>
+            <li><code>package.json</code> の <code>"engines"</code> や <code>"start"</code> スクリプトで本番環境との差分トラブルを防げる</li>
+            <li>Render のログから「ビルド失敗」と「起動後クラッシュ」を切り分けられる</li>
+          </ul>
+        </div>
+
+        <h2 id="render-prep">1. デプロイ前に <code>backend/package.json</code> を整える</h2>
+        <div class="code-block">
+          <div class="code-header"><span>backend/package.json（本番デプロイ推奨設定）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code>{
+  "name": "library-backend",
+  "version": "1.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "dev": "node --watch index.js",
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "bcrypt": "^5.1.1",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.0",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.13.0"
+  }
+}</code></pre>
+        </div>
+
+        <div class="callout callout-tip">
+          <div class="callout-title">なぜ <code>"engines"</code> と <code>"start"</code> を書いておくのか？</div>
+          <ul>
+            <li><code>"engines": { "node": "&gt;=20.0.0" }</code> があると、Render が古い Node.js で起動して構文エラーになる事故を防げます。</li>
+            <li>Start Command を <code>npm start</code> に統一しておくと、第5段階で TypeScript 化したあとも <code>package.json</code> の <code>"start": "node dist/index.js"</code> を直すだけで済みます！</li>
+          </ul>
+        </div>
+
+        <h2 id="render-settings">2. Render Web Service 設定一覧</h2>
+        <ol>
+          <li>Render ダッシュボード → <strong>New + → Web Service</strong> → 対象 GitHub リポジトリを選択。</li>
+          <li>以下の設定を入力する（プランは <strong>Free</strong> を選択）：
+            <div class="table-wrap" style="margin-top:8px;">
+              <table>
+                <thead><tr><th>項目</th><th>設定値</th><th>備考</th></tr></thead>
+                <tbody>
+                  <tr><td>Branch</td><td><code>main</code></td><td><code>main</code> に push されると自動デプロイ</td></tr>
+                  <tr><td>Root Directory</td><td><code>backend</code></td><td>モノレポ内の Express フォルダ名</td></tr>
+                  <tr><td>Runtime</td><td><code>Node</code></td><td>自動検出される</td></tr>
+                  <tr><td>Build Command</td><td><code>npm install</code></td><td>※第5段階(TS化)では <code>npm install &amp;&amp; npm run build</code></td></tr>
+                  <tr><td>Start Command</td><td><code>npm start</code></td><td><code>node index.js</code> を実行</td></tr>
+                  <tr><td>Health Check Path</td><td><code>/api/health</code></td><td>起動成功を Render が自動監視してくれる</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </li>
+          <li><strong>Environment Variables</strong> に4つ登録する：
+            <ul>
+              <li><code>NODE_ENV</code> = <code>production</code></li>
+              <li><code>DATABASE_URL</code> = Neon の接続文字列</li>
+              <li><code>JWT_SECRET</code> = <code>openssl rand -hex 32</code> で新しく作った本番用秘密鍵</li>
+              <li><code>FRONTEND_URL</code> = 仮で <code>http://localhost:5173</code>（※次章で Cloudflare URL が出たら即書き換える！）</li>
+            </ul>
+          </li>
+        </ol>
+
+        <h2 id="log-reading">3. Render ログの読み方（2フェーズで切り分ける）</h2>
+        <div class="grid-2">
+          <div class="card">
+            <h4>① Build Logs（ビルド段階のエラー）</h4>
+            <p style="font-size:0.88rem; margin-bottom:0;">
+              <code>npm install</code> 中に失敗している。原因の多くは <strong>Root Directory の指定忘れ</strong>（ルートに <code>package.json</code> がない）、または <code>bcrypt</code> のネイティブビルド失敗（その場合は純 JS 版の <code>bcryptjs</code> に変えると100%通る！）。
+            </p>
+          </div>
+          <div class="card">
+            <h4>② Deploy / Runtime Logs（起動後のエラー）</h4>
+            <p style="font-size:0.88rem; margin-bottom:0;">
+              ビルド成功後に <code>node index.js</code> が落ちている。環境変数（<code>DATABASE_URL</code> / <code>JWT_SECRET</code>）のスペルミス、<code>PORT</code> 固定、DB への SSL 接続エラーなどがここに赤い文字で出る。
+            </p>
+          </div>
+        </div>
+
+        <h2 id="quiz">4. 理解度チェッククイズ</h2>
+
+        <div class="quiz-box" data-explain="モノレポではリポジトリ直下に backend の package.json がないため、Root Directory に backend を指定しないと npm install が失敗します。">
+          <div class="quiz-q">Q1. フロント（<code>my-react-app/</code>）とバック（<code>backend/</code>）が同じリポジトリにあるとき、Render で必ず指定すべき項目は？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="true">A. Root Directory に <code>backend</code> を指定する</button>
+            <button class="quiz-opt" type="button" data-correct="false">B. Build Command に <code>npm run dev</code> を指定する</button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>.env</code> ファイルを GitHub に push する</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="ローカル開発と本番の JWT_SECRET を同じにすると、ローカルの .env が漏れただけで本番ユーザーの認証トークンまで偽造可能になってしまいます。必ず本番専用に新しく生成します。">
+          <div class="quiz-q">Q2. Render に登録する本番用の <code>JWT_SECRET</code> について正しい考え方は？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. ローカルの <code>.env</code> とまったく同じ値を使い回すべき</button>
+            <button class="quiz-opt" type="button" data-correct="true">B. ローカルとは別の強力なランダム文字列を新しく生成して設定すべき</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <h2 id="hands-on">5. ハンズオン演習（2問）</h2>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習1：公開直後のバックエンドを <code>curl</code> で単体疎通テストしよう</span>
+            <span class="pill pill-accent">公開確認</span>
+          </div>
+          <p>Render が <code>Live</code>（緑色）になったら、フロントエンドを繋ぐ前に必ず WSL から本番 API 単体をテストします。次の2つが正常に返るか確認するコマンドを覚えましょう。</p>
+          <div class="code-block" style="margin:10px 0;"><div class="code-header"><span>bash（URL は自分の Render URL に置き換える）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code># 1. ヘルスチェック（Express 起動 ＋ Neon DB 接続を一発確認！）
+curl -i https://library-api.onrender.com/api/health
+
+# 2. 未ログインで保護APIを叩き、401 が返ることを確認
+curl -i https://library-api.onrender.com/api/auth/me</code></pre></div>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s4c4-ex1" data-label-show="合格サインを見る" data-label-hide="閉じる">合格サインを見る</button></div>
+          <div id="s4c4-ex1" class="reveal-panel">①が <code>200 OK</code> かつ <code>"db":"connected"</code>、②が <code>401 Unauthorized</code> になれば、<strong>Render ＋ Neon ＋ 認証ミドルウェアの3つが本番上で完璧に動いている証拠</strong>です！</div>
+        </div>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習2：<code>npm ci</code> と <code>npm install</code> の違いを調べてみよう</span>
+            <span class="pill pill-accent">知識定着</span>
+          </div>
+          <p>Render の Build Command で <code>npm install</code> の代わりに <code>npm ci</code> を使う現場が多いのはなぜでしょうか？ 理由を考えてから解説を開いてください。</p>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s4c4-ex2" data-label-show="解説を見る" data-label-hide="閉じる">解説を見る</button></div>
+          <div id="s4c4-ex2" class="reveal-panel"><code>npm ci</code>（Clean Install）は <code>package-lock.json</code> に記録された通りの厳密なバージョンだけをインストールするため、<strong>「ローカルと本番でライブラリのマイナーバージョンが微妙にズレて壊れる」事故を防げ、しかも高速</strong>です（前提として <code>package-lock.json</code> を Git にコミットしておく必要があります）。</div>
+        </div>
+
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第4段階・第4章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch03-cloud-db-neon.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第3章：クラウド DB（Neon PostgreSQL）構築</span>
+          </a>
+          <a class="nav-next" href="./ch05-frontend-cloudflare-cicd.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第5章：React フロント公開（Cloudflare Pages）＆CI/CD</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

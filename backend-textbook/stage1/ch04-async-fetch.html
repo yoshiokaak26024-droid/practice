@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第1段階・第4章：非同期処理（async/await）と fetch｜バックエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage1" data-chapter-id="s1-ch04">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 1</span>
+        <span>バックエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第1段階：Node.js + Express API</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-accent">第1段階</span>
+            <span class="pill">第4章 / 全6章</span>
+            <span class="pill">目安：35分</span>
+          </div>
+          <h1>第4章：非同期処理（Promise / async・await）と fetch API</h1>
+          <p class="lead">
+            フロントエンド（<code>fetch</code>）でもバックエンド（DB クエリ・<code>bcrypt</code>）でも毎日使う <strong>非同期処理</strong> の仕組みを基礎から整理し、React と API を安全に繋ぐモジュール設計を身につけます。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li>なぜネットワーク通信や DB 操作に非同期処理（Promise / <code>async・await</code>）が必要かを説明できる</li>
+            <li><code>await</code> の書き忘れや <code>try / catch / finally</code> の正しい動きを理解できる</li>
+            <li><code>fetch()</code> の <code>res.ok</code> チェック必須の罠と、<code>Content-Type</code>・<code>JSON.stringify</code> の役割を説明できる</li>
+            <li>React コンポーネントから API 通信モジュール（<code>bookApi.js</code>）を分離して呼ぶ設計を書ける</li>
+          </ul>
+        </div>
+
+        <h2 id="why-async">1. なぜ非同期処理が必要なのか？</h2>
+        <p>
+          JavaScript は基本的に1つの作業列（<strong>シングルスレッド</strong>）で動きます。もし「サーバーから返事が来るまで2秒間ずっと何もせず停止する（同期処理）」仕組みだったら、その2秒間はスクロールもボタンクリックも一切反応しない「フリーズした画面」になってしまいます。
+        </p>
+        <p>
+          そこで「<strong>通信をお願いした瞬間に『あとで結果が入る引換券（Promise）』だけ先に受け取り、返事が来たら続きの処理を再開する</strong>」のが<strong>非同期処理</strong>です。
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Promise の3状態</th><th>意味</th><th><code>async / await</code> での挙動</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>Pending（待機中）</strong></td><td>サーバーからの返事を待っている最中</td><td><code>await</code> の行で一時停止（画面自体は操作可能）</td></tr>
+              <tr><td><strong>Fulfilled（成功）</strong></td><td>結果（Response や JSON）が届いた</td><td><code>await</code> が中身の値を返して次の行へ進む</td></tr>
+              <tr><td><strong>Rejected（失敗）</strong></td><td>ネットワーク切断やエラーが起きた</td><td>例外が投げられ、<code>catch (err)</code> ブロックへ飛ぶ</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="async-await-rules">2. <code>async / await</code> の3つの鉄則</h2>
+        <ol>
+          <li><code>await</code> は <strong><code>async</code> が付いた関数の中</strong>でしか使えない。</li>
+          <li><code>async</code> 関数の戻り値は、何を <code>return</code> しても必ず <strong>Promise で包まれる</strong>（呼ぶ側も <code>await</code> が必要！）。</li>
+          <li>失敗時にアプリが止まらないよう、<strong><code>try { ... } catch (err) { ... } finally { ... }</code></strong> で囲む（<code>finally</code> は成功・失敗どちらでも実行されるため、ローディング終了 <code>setLoading(false)</code> に最適！）。</li>
+        </ol>
+
+        <div class="callout callout-warn">
+          <div class="callout-title">よくあるうっかりミス：<code>await</code> の付け忘れ</div>
+          <p>
+            <code>const data = res.json();</code>（<code>await</code> なし）と書くと、<code>data</code> に入るのは配列ではなく <strong><code>Promise { &lt;pending&gt; }</code></strong> という引換券オブジェクトです。画面側で <code>data.map is not a function</code> とエラーが出たら、ほぼ確実に <code>await</code> 忘れです！
+          </p>
+        </div>
+
+        <h2 id="fetch-complete">3. <code>fetch()</code> の完全ガイドと最重要の罠</h2>
+        <div class="callout callout-danger">
+          <div class="callout-title">最重要の罠：<code>fetch()</code> は 400 / 404 / 500 でも <code>catch</code> に入らない！</div>
+          <p>
+            <code>fetch()</code> が <code>catch</code>（Reject）になるのは「サーバーが落ちている」「オフライン」「CORS でブロックされた」など<strong>通信そのものが成立しなかったときだけ</strong>です。<br>
+            サーバーが <code>400 Bad Request</code> や <code>500 Internal Server Error</code> を返した場合、HTTP 通信自体は成立しているため <code>try</code> を普通に通り抜けます。<strong>必ず <code>if (!res.ok)</code> を確認して自分で <code>throw</code> する</strong>癖をつけてください！
+          </p>
+        </div>
+
+        <h3>API 通信モジュール（<code>src/api/bookApi.js</code>）のベストプラクティス</h3>
+        <p>
+          共通の <code>request()</code> 関数を1つ作っておくと、<code>Content-Type</code>・<code>res.ok</code> チェック・エラーメッセージ抽出を毎回コピペせずに済みます。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header"><span>JavaScript（src/api/bookApi.js — 共通ヘルパー付き完全版）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">const API_BASE = "http://localhost:3000/api/books";
+
+// 共通リクエスト関数（res.ok チェックと JSON 変換を一元化）
+async function request(url, options = {}) {
+  const res = await fetch(url, {
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+    ...options,
+  });
+
+  if (!res.ok) {
+    // サーバーが返したエラー JSON を読み取る（JSON でない場合は空オブジェクト）
+    const errBody = await res.json().catch(() => ({}));
+    throw new Error(errBody.error || `HTTPエラーが発生しました (${res.status})`);
+  }
+
+  // 204 No Content のときは res.json() を呼ぶと失敗するため null を返す
+  if (res.status === 204) return null;
+  return res.json();
+}
+
+export const fetchBooks = () => request(API_BASE);
+
+export const createBook = (title, dueDate) =>
+  request(API_BASE, {
+    method: "POST",
+    body: JSON.stringify({ title, dueDate }),
+  });
+
+export const updateBook = (id, patch) =>
+  request(`${API_BASE}/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(patch),
+  });
+
+export const deleteBook = (id) =>
+  request(`${API_BASE}/${id}`, {
+    method: "DELETE",
+  });</code></pre>
+        </div>
+
+        <h2 id="react-integration">4. React（<code>useEffect</code>）からの安全な呼び出しパターン</h2>
+        <p>
+          React の <code>useEffect</code> のコールバック自体を <code>useEffect(async () =&gt; ...)</code> にするとエラー（警告）になります。必ず <strong><code>useEffect</code> の中に <code>async function load()</code> を定義して呼ぶ</strong>のが定番パターンです。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header"><span>React JSX（App.jsx での一覧読み込み＋追加・削除）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">import { useEffect, useState } from "react";
+import { fetchBooks, createBook, deleteBook } from "./api/bookApi";
+
+export function BookApp() {
+  const [books, setBooks] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    async function load() {
+      try {
+        const data = await fetchBooks();
+        setBooks(data);
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setLoading(false); // 成功でも失敗でも読み込み完了にする
+      }
+    }
+    load();
+  }, []);
+
+  const handleAdd = async (title, dueDate) => {
+    setError("");
+    try {
+      // サーバーが採番した id を含むオブジェクトを受け取って state に追加！
+      const created = await createBook(title, dueDate);
+      setBooks((prev) => [...prev, created]);
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const handleDelete = async (id) => {
+    setError("");
+    try {
+      await deleteBook(id);
+      setBooks((prev) => prev.filter((b) => b.id !== id));
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  if (loading) return &lt;p&gt;読み込み中...&lt;/p&gt;;
+  return (/* 一覧とフォームを描画 */ null);
+}</code></pre>
+        </div>
+
+        <h2 id="quiz">5. 理解度チェッククイズ</h2>
+
+        <div class="quiz-box" data-explain="fetch は 400/404/500 でも通信自体は成立しているため例外を投げません。必ず if (!res.ok) で確認します。">
+          <div class="quiz-q">Q1. サーバーが <code>500 Internal Server Error</code> を返したとき、<code>try { const res = await fetch(...); } catch (e) {}</code> はどう動く？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. 自動的に <code>catch (e)</code> に入る</button>
+            <button class="quiz-opt" type="button" data-correct="true">B. <code>catch</code> には入らず、<code>res.ok === false</code> のまま次の行へ進む</button>
+            <button class="quiz-opt" type="button" data-correct="false">C. 自動的に <code>null</code> が返る</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="res.json() は Promise を返す非同期メソッドなので、await を忘れると Promise オブジェクトそのものに対して .map() を呼んでエラーになります。">
+          <div class="quiz-q">Q2. <code>const books = res.json(); books.map(...)</code> で <code>books.map is not a function</code> が出た原因は？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="true">A. <code>await res.json()</code> の <code>await</code> を忘れている</button>
+            <button class="quiz-opt" type="button" data-correct="false">B. 配列に <code>.map()</code> メソッドが存在しないから</button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>JSON.stringify()</code> を使っていないから</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="useEffect のコールバックはクリーンアップ関数または undefined を返す決まりがあるため、直接 async を付けると Promise を返してしまい警告が出ます。中に async 関数を定義して呼びます。">
+          <div class="quiz-q">Q3. React の <code>useEffect</code> 内で <code>await</code> を使うときの正しい書き方は？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>useEffect(async () =&gt; { await fetchBooks(); }, []);</code></button>
+            <button class="quiz-opt" type="button" data-correct="true">B. <code>useEffect(() =&gt; { async function load() { await fetchBooks(); } load(); }, []);</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>useEffect</code> の中では <code>fetch</code> を呼べない</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <h2 id="hands-on">6. ハンズオン演習（2問）</h2>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習1：バグ4つ入りの <code>createBook</code> 関数をすべて直そう</span>
+            <span class="pill pill-accent">デバッグ演習</span>
+          </div>
+          <p>次のコードには <strong>4つのバグ</strong> があります。すべて見つけて正しいコードに書き直してください。</p>
+          <div class="code-block" style="margin:10px 0;">
+            <div class="code-header"><span>バグ4つ入りコード</span></div>
+<pre><code class="lang-js">export function createBook(title, dueDate) {
+  const res = await fetch("http://localhost:3000/api/books", {
+    method: "POST",
+    body: { title, dueDate },
+  });
+  return res.json();
+}</code></pre>
+          </div>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s1c4-ex1-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを閉じる">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s1c4-ex1-ans" data-label-show="模範解答を見る" data-label-hide="解答を閉じる">模範解答を見る</button>
+          </div>
+          <div id="s1c4-ex1-hint" class="reveal-panel">
+            ① 関数に <code>async</code> がない、② <code>headers: { "Content-Type": "application/json" }</code> がない、③ <code>JSON.stringify()</code> がない、④ <code>if (!res.ok)</code> チェックがない。
+          </div>
+          <div id="s1c4-ex1-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0;">
+              <div class="code-header"><span>修正版</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">export async function createBook(title, dueDate) {
+  const res = await fetch("http://localhost:3000/api/books", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title, dueDate }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || `登録に失敗しました (${res.status})`);
+  }
+  return res.json();
+}</code></pre>
+            </div>
+          </div>
+        </div>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習2：<code>Promise.all</code> で2つの API を並列取得してみよう</span>
+            <span class="pill pill-accent">ステップアップ</span>
+          </div>
+          <p>
+            「書籍一覧（<code>/api/books</code>）」と「貸出一覧（<code>/api/loans</code>）」の2つを順番に <code>await</code> すると待ち時間が足し算になります。<code>Promise.all</code> を使って<strong>同時に2つ取得する</strong>コードを書いてみましょう。
+          </p>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s1c4-ex2-hint" data-label-show="ヒントを見る" data-label-hide="ヒントを閉じる">ヒントを見る</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s1c4-ex2-ans" data-label-show="模範解答を見る" data-label-hide="解答を閉じる">模範解答を見る</button>
+          </div>
+          <div id="s1c4-ex2-hint" class="reveal-panel">
+            <code>const [books, loans] = await Promise.all([fetchBooks(), fetchLoans()]);</code> のように配列の分割代入で受け取ります。
+          </div>
+          <div id="s1c4-ex2-ans" class="reveal-panel">
+            <div class="code-block" style="margin:0;">
+              <div class="code-header"><span>模範解答</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">async function loadDashboard() {
+  const [books, loans] = await Promise.all([
+    fetchBooks(),
+    fetchLoans(),
+  ]);
+  return { books, loans };
+}</code></pre>
+            </div>
+          </div>
+        </div>
+
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第1段階・第4章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch03-express-crud.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第3章：REST CRUD API と JSON ファイル保存</span>
+          </a>
+          <a class="nav-next" href="./ch05-cors-architecture.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第5章：CORS の完全理解と連携設計</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

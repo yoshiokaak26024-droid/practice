@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第5段階・第2章：ジェネリクス・型ガード・ユーティリティ型｜バックエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage5" data-chapter-id="s5-ch02">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 5</span>
+        <span>バックエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第5段階：TypeScript で書き直し</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-primary">第5段階</span>
+            <span class="pill">第2章 / 全6章</span>
+            <span class="pill">目安：35分</span>
+          </div>
+          <h1>第2章：ジェネリクス・型ガード・ユーティリティ型</h1>
+          <p class="lead">
+            「<code>&lt;T&gt;</code> って何？」「<code>unknown</code> や <code>| null</code> をどう扱えばエラーが消える？」——初心者が TypeScript でつまずく2大テーマを、インタラクティブ図解と実用例で一気に突破します。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li>ジェネリクス（<code>&lt;T&gt;</code>）を「型を引数として受け取る仕組み」として読み書きできる</li>
+            <li><code>any</code> を使わず、<code>unknown</code> ＋型ガード（<code>typeof</code> / <code>instanceof</code> / <code>if</code> 絞り込み）で型を絞り込める</li>
+            <li>実務頻出のユーティリティ型（<code>Partial</code> / <code>Pick</code> / <code>Omit</code> / <code>Record</code>）を使いこなせる</li>
+          </ul>
+        </div>
+
+        <h2 id="generics">1. ジェネリクス（<code>&lt;T&gt;</code>）＝「型の引数」</h2>
+        <p>
+          関数に「値の引数」があるように、型や関数に<strong>「中身の型をあとから差し込める空欄（<code>&lt;T&gt;</code>）」</strong>を作る仕組みがジェネリクスです。すでに React や JS で <code>Array&lt;string&gt;</code>・<code>Promise&lt;Loan[]&gt;</code>・<code>useState&lt;Book[]&gt;([])</code> として見かけています。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header"><span>TypeScript（ジェネリクス関数と共通 API レスポンス型）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-ts">// 1. 共通レスポンス型：中身の data の型を T で差し替え可能にする
+type ApiResponse&lt;T&gt; = {
+  ok: true;
+  data: T;
+} | {
+  ok: false;
+  error: string;
+};
+
+// 2. 汎用 fetch ヘルパー：呼ぶ側が &lt;T&gt; を指定すると戻り値が Promise&lt;T&gt; になる！
+export async function fetchJson&lt;T&gt;(url: string, init?: RequestInit): Promise&lt;T&gt; {
+  const res = await fetch(url, init);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()) as T;
+}
+
+// 使うときは Book[] でも Member でも 1つの関数で型安全に使い回せる！
+// const books = await fetchJson&lt;Book[]&gt;("/api/books");   // books は Book[] 型
+// const me    = await fetchJson&lt;Member&gt;("/api/auth/me"); // me は Member 型</code></pre>
+        </div>
+
+        <h2 id="narrowing-sim">2. インタラクティブ 型絞り込み（Type Narrowing）ビジュアライザー</h2>
+        <p>
+          TypeScript はコードの <code>if</code> 分岐を解析して、<strong>「この行ではもう <code>null</code> の可能性はゼロだな！」と自動で型を狭めて（絞り込んで）くれます</strong>。3つの定番パターンを切り替えて見てみましょう。
+        </p>
+
+        <div class="sim-box">
+          <div class="sim-tabs">
+            <button class="sim-tab active" type="button" data-narrow="null-guard">① null チェック（Member | null）</button>
+            <button class="sim-tab" type="button" data-narrow="unknown-err">② catch (err: unknown)</button>
+            <button class="sim-tab" type="button" data-narrow="discriminated">③ 判別可能ユニオン（ok: true/false）</button>
+          </div>
+          <p id="narrow-desc" style="font-weight:600; margin-bottom:12px;"></p>
+          <div class="code-block" style="margin:0 0 12px;">
+            <div class="code-header"><span id="narrow-title">型絞り込みの流れ</span></div>
+            <pre><code id="narrow-code"></code></pre>
+          </div>
+          <p id="narrow-tip" style="margin:0; font-size:0.88rem; color:var(--text-muted);"></p>
+        </div>
+
+        <h2 id="utility-types">3. 実務で毎日使うユーティリティ型 4選</h2>
+        <p>
+          すでにある <code>Book</code> 型から「新規作成フォーム用の型（<code>id</code> 抜き）」や「一部更新用の型（全項目オプショナル）」をコピペせず自動生成できます！
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>ユーティリティ型</th><th>意味</th><th>図書館アプリでの使いどころ</th></tr></thead>
+            <tbody>
+              <tr><td><code>Omit&lt;T, K&gt;</code></td><td>指定プロパティを除いた型</td><td><code>type CreateBookInput = Omit&lt;Book, "id"&gt;;</code>（登録時は <code>id</code> なし）</td></tr>
+              <tr><td><code>Pick&lt;T, K&gt;</code></td><td>指定プロパティだけ抜き出した型</td><td><code>type BookSummary = Pick&lt;Book, "id" | "title"&gt;;</code></td></tr>
+              <tr><td><code>Partial&lt;T&gt;</code></td><td>全プロパティを <code>?</code>（省略可能）にする</td><td><code>type UpdateBookInput = Partial&lt;CreateBookInput&gt;;</code>（PATCH 更新用）</td></tr>
+              <tr><td><code>Record&lt;K, V&gt;</code></td><td>キー型 K → 値型 V の辞書オブジェクト</td><td><code>Record&lt;string, number&gt;</code>（カテゴリ別件数マップ）</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="quiz">4. 理解度チェッククイズ</h2>
+
+        <div class="quiz-box" data-explain="any は型チェックを完全に無効化してしまいますが、unknown は『型ガード（typeof / instanceof 等）で安全確認してからでないと操作できない』安全な不明型です。">
+          <div class="quiz-q">Q1. <code>any</code> の代わりに <code>unknown</code> を使うべき理由は？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="true">A. <code>unknown</code> は型チェックを無効化せず、<code>if (err instanceof Error)</code> などの安全確認を強制してくれるから</button>
+            <button class="quiz-opt" type="button" data-correct="false">B. <code>unknown</code> は自動的にどんな型にも変換されるから</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="Omit<Book, 'id'> は既存の Book 型から id だけを取り除いた新しい型を自動で作ります。Book に項目を足したときも自動で追従するため保守性抜群です。">
+          <div class="quiz-q">Q2. <code>Book</code> 型から <code>id</code> だけを除いた「新規登録入力用の型」を作るのに最適なユーティリティ型は？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>Partial&lt;Book&gt;</code></button>
+            <button class="quiz-opt" type="button" data-correct="true">B. <code>Omit&lt;Book, "id"&gt;</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>Record&lt;"id", Book&gt;</code></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="async 関数は必ず Promise を返すため、Loan[] を返す非同期関数の戻り値型は Promise<Loan[]> になります。">
+          <div class="quiz-q">Q3. <code>async function fetchLoans()</code> が <code>Loan[]</code> を返すときの正しい戻り値型注釈は？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>Loan[]</code></button>
+            <button class="quiz-opt" type="button" data-correct="true">B. <code>Promise&lt;Loan[]&gt;</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>Promise&lt;Loan&gt;</code></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <h2 id="hands-on">5. ハンズオン演習（2問）</h2>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習1：ユーティリティ型で「登録用・更新用・公開プロフィール用」の3つの型を作ろう</span>
+            <span class="pill pill-accent">型パズル</span>
+          </div>
+          <p>次の <code>MemberRow</code> 型から、コピペせずに <code>Omit</code>・<code>Pick</code>・<code>Partial</code> を使って ① <code>PublicMember</code>（<code>passwordHash</code> を除外）、② <code>UpdateMemberInput</code>（<code>name</code> と <code>plan</code> だけ任意更新可）の2つの型を定義してみてください。</p>
+          <div class="code-block" style="margin:10px 0;"><div class="code-header"><span>元の型</span></div>
+<pre><code class="lang-ts">type MemberRow = {
+  id: number;
+  name: string;
+  email: string;
+  plan: "standard" | "premium";
+  passwordHash: string;
+};</code></pre></div>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s5c2-ex1" data-label-show="解答を見る" data-label-hide="閉じる">解答を見る</button></div>
+          <div id="s5c2-ex1" class="reveal-panel">
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>模範解答</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-ts">type PublicMember = Omit&lt;MemberRow, "passwordHash"&gt;;
+type UpdateMemberInput = Partial&lt;Pick&lt;MemberRow, "name" | "plan"&gt;&gt;;</code></pre></div>
+          </div>
+        </div>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習2：配列の最初の要素を安全に取り出すジェネリクス関数 <code>firstOrNull&lt;T&gt;</code> を書く</span>
+            <span class="pill pill-accent">ジェネリクス実装</span>
+          </div>
+          <p>どんな型の配列 <code>T[]</code> でも受け取り、空配列なら <code>null</code>、そうでなければ先頭要素 <code>T</code> を返す関数 <code>firstOrNull&lt;T&gt;(items: T[]): T | null</code> を書いてみてください。</p>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s5c2-ex2" data-label-show="解答を見る" data-label-hide="閉じる">解答を見る</button></div>
+          <div id="s5c2-ex2" class="reveal-panel">
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>模範解答</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-ts">function firstOrNull&lt;T&gt;(items: T[]): T | null {
+  return items.length &gt; 0 ? items[0] : null;
+}
+
+const firstBook = firstOrNull(books); // 自動的に Book | null 型と推論される！</code></pre></div>
+          </div>
+        </div>
+
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第5段階・第2章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch01-ts-foundations.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第1章：TypeScript の基礎と静的型付け</span>
+          </a>
+          <a class="nav-next" href="./ch03-react-ts.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第3章：React × TypeScript 完全ガイド</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+  <script>
+    (function () {
+      const cases = {
+        "null-guard": {
+          desc: "早期 return で null を除外すると、その下では Member 型が確定します！",
+          title: "Member | null の絞り込み",
+          code: 'function showName(member: Member | null): string {\n  // ここでは member の型は「Member | null」\n  // member.name と書くと ❌ Object is possibly null\n\n  if (!member) {\n    return "ゲスト"; // ここで null の道は終了！\n  }\n\n  // ここでは自動的に「Member」型へ絞り込まれる！\n  return member.name; // ✅ エラーゼロ・補完バッチリ\n}',
+          tip: "React でログイン前 null / ログイン後 Member を扱うとき、Express で req.member を扱うときに毎日使う最強パターンです。"
+        },
+        "unknown-err": {
+          desc: "catch (err) の正体は unknown。instanceof Error で安全に message を取り出します。",
+          title: "unknown 型の安全な絞り込み",
+          code: 'function getErrorMessage(err: unknown): string {\n  // ここでは err の型は「unknown」→ err.message は ❌ エラー\n\n  if (err instanceof Error) {\n    // ここでは「Error」型に確定！\n    return err.message; // ✅ 安全にアクセス可能\n  }\n  if (typeof err === "string") {\n    // ここでは「string」型に確定！\n    return err;\n  }\n  return "不明なエラーが発生しました";\n}',
+          tip: "「とりあえず any にする」誘惑に負けず、この5行のヘルパーを作っておくとアプリ全体が綺麗になります。"
+        },
+        discriminated: {
+          desc: "共通タグ（ok: true / false）で分岐すると、成功時 data と失敗時 error を完全に安全に扱えます。",
+          title: "判別可能ユニオン（Discriminated Union）",
+          code: 'type Result&lt;T&gt; = { ok: true; data: T } | { ok: false; error: string };\n\nfunction handle(res: Result&lt;Book[]&gt;) {\n  if (res.ok) {\n    // ok === true なので res.data (Book[]) が確定！（res.error はアクセス不可）\n    console.log(res.data.length);\n  } else {\n    // ok === false なので res.error (string) が確定！\n    console.error(res.error);\n  }\n}',
+          tip: "API 通信やフォーム検証の戻り値設計で、現場の TypeScript エンジニアが最も愛用する設計パターンです。"
+        }
+      };
+
+      const tabs = document.querySelectorAll("[data-narrow]");
+      const desc = document.getElementById("narrow-desc");
+      const title = document.getElementById("narrow-title");
+      const code = document.getElementById("narrow-code");
+      const tip = document.getElementById("narrow-tip");
+
+      function render(k) {
+        const c = cases[k];
+        tabs.forEach((t) => t.classList.toggle("active", t.dataset.narrow === k));
+        desc.textContent = c.desc;
+        title.textContent = c.title;
+        code.textContent = c.code.replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+        tip.textContent = c.tip;
+      }
+      tabs.forEach((t) => t.addEventListener("click", () => render(t.dataset.narrow)));
+      render("null-guard");
+    })();
+  </script>
+</body>
+</html>

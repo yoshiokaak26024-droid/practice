@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第3段階・第3章：JWT・Cookie と認証ミドルウェア｜バックエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage3" data-chapter-id="s3-ch03">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 3</span>
+        <span>バックエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第3段階：DB連携・認証・セキュリティ</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-primary">第3段階</span>
+            <span class="pill">第3章 / 全7章</span>
+            <span class="pill">目安：40分</span>
+          </div>
+          <h1>第3章：JWT と Cookie の仕組み・認証ミドルウェア実装</h1>
+          <p class="lead">
+            「ログインした後にリロードしてもログインが維持される仕組み」の正体である <strong>JWT</strong> と <strong><code>HttpOnly</code> Cookie</strong> を分解し、インタラクティブシミュレーターで改ざん検知の仕組みを体験します。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li>JWT の3部構成（Header・Payload・Signature）と「Payload は誰でも読めるが改ざんは絶対にバレる」仕組みを説明できる</li>
+            <li>Cookie の主要属性（<code>httpOnly</code> / <code>secure</code> / <code>sameSite</code> / <code>maxAge</code>）の役割を理解している</li>
+            <li><code>requireAuth</code> ミドルウェア・<code>GET /api/auth/me</code>・<code>POST /api/auth/logout</code> を実装できる</li>
+          </ul>
+        </div>
+
+        <h2 id="jwt-anatomy">1. JWT（JSON Web Token）の3パート構造</h2>
+        <p>
+          JWT はドット（<code>.</code>）で区切られた3つの文字列 <code>Header.Payload.Signature</code> から成る「偽造不可能なデジタル通行証」です。
+        </p>
+
+        <div class="grid-3">
+          <div class="card">
+            <h4 style="color:#dc2626;">① Header（ヘッダー）</h4>
+            <p style="font-size:0.86rem; margin-bottom:0;">署名アルゴリズム（<code>HS256</code>）とトークン種別（<code>JWT</code>）を Base64URL 変換したもの。</p>
+          </div>
+          <div class="card">
+            <h4 style="color:#7c3aed;">② Payload（中身）</h4>
+            <p style="font-size:0.86rem; margin-bottom:0;"><code>{ memberId: 1, exp: ... }</code> のデータ。<strong>暗号化ではない</strong>ので誰でも読める！パスワード等は絶対に入れない。</p>
+          </div>
+          <div class="card">
+            <h4 style="color:#0d9488;">③ Signature（署名）</h4>
+            <p style="font-size:0.86rem; margin-bottom:0;">Header + Payload + <strong>サーバーだけが知る <code>JWT_SECRET</code></strong> で計算した印鑑。1文字でも改ざんされると検証失敗！</p>
+          </div>
+        </div>
+
+        <h2 id="jwt-sim">2. インタラクティブ JWT 改ざん検知シミュレーター</h2>
+        <p>
+          攻撃者がブラウザに届いた JWT の Payload を勝手に書き換えて「自分は会員 id=1 ではなく <strong>管理者 id=99</strong> だ！」と成りすまそうとしたらどうなるか、実際にボタンを押して体験してみましょう。
+        </p>
+
+        <div class="sim-box">
+          <div class="sim-tabs">
+            <button class="sim-tab active" type="button" data-jwt-mode="valid">✅ 正規の JWT（memberId: 2）</button>
+            <button class="sim-tab" type="button" data-jwt-mode="tampered">🚨 Payload を memberId: 1 に改ざん！</button>
+            <button class="sim-tab" type="button" data-jwt-mode="expired">⏰ 有効期限切れ（exp 超過）</button>
+          </div>
+          <div id="jwt-verdict" style="padding:12px 14px; border-radius:8px; margin-bottom:14px; font-weight:700;"></div>
+          <div class="grid-2" style="margin-top:0;">
+            <div class="code-block" style="margin:0;">
+              <div class="code-header"><span>デコードされた Payload（誰でも読める）</span></div>
+              <pre><code id="jwt-payload"></code></pre>
+            </div>
+            <div class="code-block" style="margin:0;">
+              <div class="code-header"><span>サーバー側 jwt.verify() の署名比較</span></div>
+              <pre><code id="jwt-verify"></code></pre>
+            </div>
+          </div>
+        </div>
+
+        <h2 id="cookie-attrs">3. Cookie の5大属性と <code>clearCookie</code> の落とし穴</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>属性</th><th>推奨値</th><th>役割</th></tr></thead>
+            <tbody>
+              <tr><td><code>httpOnly</code></td><td><code>true</code></td><td>JS（<code>document.cookie</code>）から読めなくし、XSS によるトークン盗難を防ぐ</td></tr>
+              <tr><td><code>secure</code></td><td>開発 <code>false</code> / 本番 <code>true</code></td><td>HTTPS 通信でのみ Cookie を送信（盗聴防止）</td></tr>
+              <tr><td><code>sameSite</code></td><td>開発 <code>"lax"</code> / 本番別ドメイン <code>"none"</code></td><td>別サイトからの意図しない自動送信（CSRF）を制限する</td></tr>
+              <tr><td><code>maxAge</code></td><td>例：<code>7 * 24 * 60 * 60 * 1000</code></td><td>Cookie の有効期限（ミリ秒）。JWT の <code>expiresIn</code> と揃える</td></tr>
+              <tr><td><code>path</code></td><td><code>"/"</code>（デフォルト）</td><td>Cookie を送信する URL パス範囲</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout callout-warn">
+          <div class="callout-title">ハマりやすい罠：<code>res.clearCookie()</code> は設定時と同じオプションを渡す！</div>
+          <p>
+            ログイン時に <code>{ httpOnly: true, secure: true, sameSite: "none" }</code> で発行した Cookie を、ログアウト時に <code>res.clearCookie("token")</code>（オプションなし）で消そうとすると、<strong>ブラウザによっては Cookie が消えずログアウトできない</strong>ことがあります。必ず設定用オブジェクトを共通定数にして両方へ渡しましょう。
+          </p>
+        </div>
+
+        <h2 id="middleware-impl">4. 認証ミドルウェア・<code>/me</code>・<code>/logout</code> の完全実装</h2>
+        <div class="code-block">
+          <div class="code-header"><span>JavaScript（middleware/requireAuth.js）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">import jwt from "jsonwebtoken";
+
+export function requireAuth(req, res, next) {
+  const token = req.cookies?.token;
+  if (!token) {
+    return res.status(401).json({ error: "ログインが必要です" });
+  }
+
+  try {
+    const payload = jwt.verify(token, process.env.JWT_SECRET);
+    // 検証済みのユーザー情報を req に詰めて後続ルートへ引き継ぐ
+    req.member = { id: payload.memberId, email: payload.email };
+    next();
+  } catch (err) {
+    return res.status(401).json({ error: "セッションが無効または期限切れです" });
+  }
+}</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-header"><span>JavaScript（GET /api/auth/me ＆ POST /api/auth/logout）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">const isProd = process.env.NODE_ENV === "production";
+export const COOKIE_OPTIONS = {
+  httpOnly: true,
+  secure: isProd,
+  sameSite: isProd ? "none" : "lax",
+  path: "/",
+};
+
+// ログイン中ユーザー情報の取得（React 起動時に毎回呼ぶ）
+authRouter.get("/me", requireAuth, async (req, res, next) => {
+  try {
+    const result = await pool.query(
+      "SELECT id, name, email, plan FROM members WHERE id = $1",
+      [req.member.id]
+    );
+    if (result.rowCount === 0) {
+      return res.status(401).json({ error: "アカウントが見つかりません" });
+    }
+    res.json({ member: result.rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ログアウト（設定時と同じ COOKIE_OPTIONS を渡して確実に消去！）
+authRouter.post("/logout", (req, res) => {
+  res.clearCookie("token", COOKIE_OPTIONS);
+  res.json({ message: "ログアウトしました" });
+});</code></pre>
+        </div>
+
+        <h2 id="quiz">5. 理解度チェッククイズ</h2>
+
+        <div class="quiz-box" data-explain="JWT の Payload は Base64URL エンコードされているだけで誰でも復元して読めます。秘密情報やパスワードは絶対に入れてはいけません。">
+          <div class="quiz-q">Q1. JWT の Payload に関する正しい説明はどれ？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. 暗号化されているので、パスワードを入れても誰にも読まれない</button>
+            <button class="quiz-opt" type="button" data-correct="true">B. 誰でも中身を読めるが、書き換えると Signature 検証で必ず検知される</button>
+            <button class="quiz-opt" type="button" data-correct="false">C. サーバー側の DB に保存されるため通信には含まれない</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="httpOnly: true を設定するとブラウザの JavaScript（document.cookie）から Cookie を読み取れなくなるため、XSS 攻撃でトークンを盗まれる被害を防げます。">
+          <div class="quiz-q">Q2. Cookie に <code>httpOnly: true</code> を設定する最大の目的は？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. HTTPS ではなく HTTP でも高速通信するため</button>
+            <button class="quiz-opt" type="button" data-correct="true">B. JavaScript（<code>document.cookie</code>）からトークンを盗まれるのを防ぐため</button>
+            <button class="quiz-opt" type="button" data-correct="false">C. Cookie の有効期限を無期限にするため</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="Express 標準には Cookie をパースする機能がないため、app.use(cookieParser()) をルートより前に登録しないと req.cookies が undefined になります。">
+          <div class="quiz-q">Q3. <code>requireAuth</code> の中で <code>req.cookies</code> が <code>undefined</code> になった。忘れているミドルウェアは？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>app.use(express.json())</code></button>
+            <button class="quiz-opt" type="button" data-correct="true">B. <code>app.use(cookieParser())</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>app.use(cors())</code></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <h2 id="hands-on">6. ハンズオン演習（2問）</h2>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習1：WSL の Node.js で JWT 発行 → 検証 → 改ざん失敗を実体験しよう</span>
+            <span class="pill pill-accent">WSL 実験</span>
+          </div>
+          <p><code>npm install jsonwebtoken</code> を入れて、正規トークンの検証成功と、1文字だけ書き換えたトークンの検証失敗（<code>JsonWebTokenError: invalid signature</code>）を自分の目で見てみましょう。</p>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s3c3-ex1" data-label-show="実験スクリプトを見る" data-label-hide="閉じる">実験スクリプトを見る</button></div>
+          <div id="s3c3-ex1" class="reveal-panel">
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>jwt-lab.mjs（node jwt-lab.mjs で実行）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">import jwt from "jsonwebtoken";
+
+const SECRET = "test-secret-key-change-me";
+const token = jwt.sign({ memberId: 2, email: "suzuki@example.com" }, SECRET, { expiresIn: "1h" });
+console.log("発行JWT:", token);
+
+// 1. 正常検証
+console.log("検証成功:", jwt.verify(token, SECRET));
+
+// 2. Payload 部分を1文字だけ改ざんして検証してみる
+const parts = token.split(".");
+const tampered = `${parts[0]}.${parts[1].slice(0, -1)}X.${parts[2]}`;
+try {
+  jwt.verify(tampered, SECRET);
+} catch (err) {
+  console.log("改ざん検知！エラー:", err.name, "-", err.message);
+}</code></pre></div>
+          </div>
+        </div>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習2：<code>Authorization: Bearer</code> ヘッダーにも対応した <code>requireAuth</code> に拡張しよう</span>
+            <span class="pill pill-accent">発展実装</span>
+          </div>
+          <p>Cookie だけでなく、もし <code>req.headers.authorization</code> が <code>"Bearer xxx"</code> 形式で来ていたらそちらのトークンも読み取れるように <code>requireAuth</code> の先頭3行を書き換えてみてください（第4段階の Safari ITP 対策でも役立ちます！）。</p>
+          <div class="reveal-controls">
+            <button class="btn" type="button" data-reveal-target="s3c3-ex2-h" data-label-show="ヒント" data-label-hide="閉じる">ヒント</button>
+            <button class="btn btn-primary" type="button" data-reveal-target="s3c3-ex2-a" data-label-show="解答例" data-label-hide="閉じる">解答例</button>
+          </div>
+          <div id="s3c3-ex2-h" class="reveal-panel"><code>const authHeader = req.headers.authorization;</code> が <code>"Bearer "</code> で始まっていたら <code>authHeader.slice(7)</code> でトークン文字列を取り出します。</div>
+          <div id="s3c3-ex2-a" class="reveal-panel">
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>Cookie + Bearer 両対応</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">const authHeader = req.headers.authorization;
+const bearerToken = authHeader?.startsWith("Bearer ") ? authHeader.slice(7) : null;
+const token = req.cookies?.token || bearerToken;</code></pre></div>
+          </div>
+        </div>
+
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第3段階・第3章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch02-password-hashing.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第2章：パスワードハッシュ化と登録・ログイン設計</span>
+          </a>
+          <a class="nav-next" href="./ch04-authorization-idor.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第4章：認可（アクセス制御）と IDOR 防御</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+  <script>
+    (function () {
+      const modes = {
+        valid: {
+          ok: true,
+          verdict: "✅ 署名一致＆有効期限内！ → req.member = { id: 2 } として認証通過",
+          payload: '{\n  "memberId": 2,\n  "email": "suzuki@example.com",\n  "iat": 1796900000,\n  "exp": 1797504800  // 有効期限内\n}',
+          verify: '届いた Signature:     "a8F3k9...zQ2"\nサーバー再計算値:      "a8F3k9...zQ2"\n\n結果: 完全一致 → next() でルート本体へ進む！'
+        },
+        tampered: {
+          ok: false,
+          verdict: "❌ 改ざん検知（401 Unauthorized）！ → JsonWebTokenError: invalid signature",
+          payload: '{\n  "memberId": 1,  // ← 攻撃者が 2 を 1 に書き換えた！\n  "email": "suzuki@example.com",\n  "iat": 1796900000,\n  "exp": 1797504800\n}',
+          verify: '届いた Signature:     "a8F3k9...zQ2"（元の署名）\nサーバー再計算値:      "9xP1mV...7Lw"（JWT_SECRETで計算）\n\n結果: 不一致！攻撃者は JWT_SECRET を知らないため\n正しい署名を作れず即ブロック！'
+        },
+        expired: {
+          ok: false,
+          verdict: "❌ 有効期限切れ（401 Unauthorized）！ → TokenExpiredError: jwt expired",
+          payload: '{\n  "memberId": 2,\n  "email": "suzuki@example.com",\n  "iat": 1796000000,\n  "exp": 1796604800  // 現在時刻より過去！\n}',
+          verify: '届いた Signature:     "b2K8w1...pR9"（署名は正当）\n有効期限チェック:      現在時刻 > exp\n\n結果: 期限切れのため拒否 → 再ログインを促す'
+        }
+      };
+
+      const tabs = document.querySelectorAll("[data-jwt-mode]");
+      const verdict = document.getElementById("jwt-verdict");
+      const payload = document.getElementById("jwt-payload");
+      const verify = document.getElementById("jwt-verify");
+
+      function render(k) {
+        const m = modes[k];
+        tabs.forEach((t) => t.classList.toggle("active", t.dataset.jwtMode === k));
+        verdict.textContent = m.verdict;
+        verdict.style.background = m.ok ? "var(--accent-soft)" : "var(--danger-soft)";
+        verdict.style.color = m.ok ? "var(--accent)" : "var(--danger)";
+        verdict.style.border = m.ok ? "1px solid var(--accent-border)" : "1px solid var(--danger-border)";
+        payload.textContent = m.payload;
+        verify.textContent = m.verify;
+      }
+      tabs.forEach((t) => t.addEventListener("click", () => render(t.dataset.jwtMode)));
+      render("valid");
+    })();
+  </script>
+</body>
+</html>

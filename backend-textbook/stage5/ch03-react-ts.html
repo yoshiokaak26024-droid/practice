@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第5段階・第3章：React × TypeScript 完全ガイド｜バックエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage5" data-chapter-id="s5-ch03">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 5</span>
+        <span>バックエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第5段階：TypeScript で書き直し</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-primary">第5段階</span>
+            <span class="pill">第3章 / 全6章</span>
+            <span class="pill">目安：40分</span>
+          </div>
+          <h1>第3章：React × TypeScript 完全ガイド（Props / Hooks / イベント / Context）</h1>
+          <p class="lead">
+            Vite + React プロジェクトへ TypeScript を導入し、<code>Props</code>・<code>useState</code>・<code>useRef</code>・イベント型・<code>AuthContext</code>・<code>vite-env.d.ts</code> まで実務で必要な React の型付けを完全網羅します。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li>既存 Vite + React プロジェクトに <code>typescript</code>・<code>@types/react</code>・<code>tsconfig.json</code>・<code>vite-env.d.ts</code> を導入できる</li>
+            <li>コンポーネントの <code>Props</code>（必須・任意・<code>children</code>・コールバック関数）に正確な型を付けられる</li>
+            <li><code>useState&lt;T&gt;</code>・<code>useRef&lt;HTMLInputElement&gt;(null)</code>・<code>createContext</code> を型安全に書ける</li>
+            <li><code>FormEvent</code> / <code>ChangeEvent</code> などのイベント型を迷わず書ける</li>
+          </ul>
+        </div>
+
+        <h2 id="vite-setup">1. Vite + React への TS 導入と <code>vite-env.d.ts</code></h2>
+        <div class="code-block">
+          <div class="code-header"><span>bash（フロントエンドフォルダで実行）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code>npm install -D typescript @types/react @types/react-dom</code></pre>
+        </div>
+
+        <div class="grid-2">
+          <div class="code-block" style="margin:0;">
+            <div class="code-header"><span>tsconfig.json（Vite + React 推奨設定）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code>{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true
+  },
+  "include": ["src"]
+}</code></pre>
+          </div>
+          <div class="code-block" style="margin:0;">
+            <div class="code-header"><span>src/vite-env.d.ts（環境変数の型補完！）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-ts">/// &lt;reference types="vite/client" /&gt;
+
+interface ImportMetaEnv {
+  readonly VITE_API_URL?: string;
+}
+
+interface ImportMeta {
+  readonly env: ImportMetaEnv;
+}</code></pre>
+          </div>
+        </div>
+
+        <h2 id="props-hooks">2. Props・<code>children</code>・イベント・<code>useRef</code> の完全実例</h2>
+        <div class="code-block">
+          <div class="code-header"><span>TypeScript + JSX（src/components/LoanForm.tsx）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-ts">import { useRef, useState, type FormEvent, type ChangeEvent, type ReactNode } from "react";
+
+// ① children を受け取るレイアウトコンポーネントの Props
+type CardProps = {
+  title: string;
+  children: ReactNode;
+};
+
+export function Card({ title, children }: CardProps) {
+  return &lt;section&gt;&lt;h2&gt;{title}&lt;/h2&gt;{children}&lt;/section&gt;;
+}
+
+// ② フォームコンポーネントの Props（非同期コールバック）
+type LoanFormProps = {
+  onAdd: (bookTitle: string, dueDate: string) =&gt; Promise&lt;void&gt;;
+  initialDueDate?: string; // 省略可能 Props
+};
+
+export function LoanForm({ onAdd, initialDueDate = "" }: LoanFormProps) {
+  const [title, setTitle] = useState("");
+  const [dueDate, setDueDate] = useState(initialDueDate);
+  const [error, setError] = useState&lt;string | null&gt;(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  // ③ DOM 参照の useRef は &lt;HTMLInputElement&gt;(null) で型付け！
+  const titleInputRef = useRef&lt;HTMLInputElement&gt;(null);
+
+  // ④ フォーム送信イベント型
+  const handleSubmit = async (e: FormEvent&lt;HTMLFormElement&gt;) =&gt; {
+    e.preventDefault();
+    setError(null);
+    setSubmitting(true);
+    try {
+      await onAdd(title, dueDate);
+      setTitle("");
+      titleInputRef.current?.focus(); // ?. で null 安全にフォーカス移動！
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "登録に失敗しました");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // ⑤ 入力イベント型（input 要素なら HTMLInputElement、select なら HTMLSelectElement）
+  const handleTitleChange = (e: ChangeEvent&lt;HTMLInputElement&gt;) =&gt; {
+    setTitle(e.target.value);
+  };
+
+  return (
+    &lt;form onSubmit={handleSubmit}&gt;
+      &lt;input ref={titleInputRef} type="text" value={title} onChange={handleTitleChange} /&gt;
+      &lt;input type="date" value={dueDate} onChange={(e) =&gt; setDueDate(e.target.value)} /&gt;
+      {error &amp;&amp; &lt;p role="alert"&gt;{error}&lt;/p&gt;}
+      &lt;button type="submit" disabled={submitting}&gt;登録&lt;/button&gt;
+    &lt;/form&gt;
+  );
+}</code></pre>
+        </div>
+
+        <h2 id="typed-context">3. 型安全な <code>AuthContext.tsx</code>（カスタムフックで <code>null</code> を消す！）</h2>
+        <p>
+          <code>createContext&lt;AuthContextValue | null&gt;(null)</code> にしたあと、<code>useAuth()</code> の中で <code>if (!ctx) throw new Error(...)</code> を書いておくと、使う側の全コンポーネントで毎回 <code>null</code> チェックを書かずに済みます！
+        </p>
+
+        <div class="code-block">
+          <div class="code-header"><span>TypeScript + JSX（src/context/AuthContext.tsx）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-ts">import { createContext, useContext, useState, type ReactNode } from "react";
+import type { Member } from "../types/member";
+
+type AuthContextValue = {
+  member: Member | null;
+  authLoading: boolean;
+  login: (email: string, password: string) =&gt; Promise&lt;void&gt;;
+  logout: () =&gt; Promise&lt;void&gt;;
+};
+
+const AuthContext = createContext&lt;AuthContextValue | null&gt;(null);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [member, setMember] = useState&lt;Member | null&gt;(null);
+  const [authLoading] = useState(false);
+
+  const login = async (email: string, password: string) =&gt; { /* API呼び出し */ };
+  const logout = async () =&gt; { setMember(null); };
+
+  return (
+    &lt;AuthContext.Provider value={{ member, authLoading, login, logout }}&gt;
+      {children}
+    &lt;/AuthContext.Provider&gt;
+  );
+}
+
+// 使う側は AuthContextValue（非 null！）としてすぐ使える
+export function useAuth(): AuthContextValue {
+  const ctx = useContext(AuthContext);
+  if (!ctx) {
+    throw new Error("useAuth は AuthProvider の内側で使ってください");
+  }
+  return ctx;
+}</code></pre>
+        </div>
+
+        <h2 id="quiz">4. 理解度チェッククイズ</h2>
+
+        <div class="quiz-box" data-explain="空配列 [] は要素の型が推論できず never[] になってしまうため、useState<Loan[]>([]) のようにジェネリクスで明示します。">
+          <div class="quiz-q">Q1. <code>Loan[]</code> を空配列で初期化する <code>useState</code> の正しい書き方は？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>const [loans, setLoans] = useState([]);</code></button>
+            <button class="quiz-opt" type="button" data-correct="true">B. <code>const [loans, setLoans] = useState&lt;Loan[]&gt;([]);</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>const [loans, setLoans] = useState&lt;Loan&gt;([]);</code></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="React の子要素（JSX・文字列・数値・配列・null 等すべて）を受け入れる公式の型は ReactNode です。">
+          <div class="quiz-q">Q2. <code>&lt;Modal&gt;&lt;p&gt;中身&lt;/p&gt;&lt;/Modal&gt;</code> のように子要素を受け取る <code>children</code> Props の型は？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="true">A. <code>ReactNode</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">B. <code>string</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>HTMLElement</code></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="フォームの onSubmit には FormEvent<HTMLFormElement>、input の onChange には ChangeEvent<HTMLInputElement> を使います。">
+          <div class="quiz-q">Q3. <code>&lt;form onSubmit={handleSubmit}&gt;</code> の引数 <code>e</code> の正しい型は？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>ChangeEvent&lt;HTMLInputElement&gt;</code></button>
+            <button class="quiz-opt" type="button" data-correct="true">B. <code>FormEvent&lt;HTMLFormElement&gt;</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>MouseEvent&lt;HTMLButtonElement&gt;</code></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <h2 id="hands-on">5. ハンズオン演習（2問）</h2>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習1：<code>LoanList.jsx</code> を <code>LoanList.tsx</code> へ完全変換しよう</span>
+            <span class="pill pill-accent">書き換え演習</span>
+          </div>
+          <p><code>loans: Loan[]</code> と <code>onDelete: (id: number) =&gt; Promise&lt;void&gt;</code> を受け取り、削除中 ID（<code>number | null</code>）を管理する <code>LoanList.tsx</code> を書いてみてください。</p>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s5c3-ex1" data-label-show="模範解答を見る" data-label-hide="閉じる">模範解答を見る</button></div>
+          <div id="s5c3-ex1" class="reveal-panel">
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>LoanList.tsx</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-ts">import { useState } from "react";
+import type { Loan } from "../types/loan";
+
+type LoanListProps = {
+  loans: Loan[];
+  onDelete: (id: number) =&gt; Promise&lt;void&gt;;
+};
+
+export function LoanList({ loans, onDelete }: LoanListProps) {
+  const [deletingId, setDeletingId] = useState&lt;number | null&gt;(null);
+
+  const handleDelete = async (id: number) =&gt; {
+    setDeletingId(id);
+    try {
+      await onDelete(id);
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  return (
+    &lt;ul&gt;
+      {loans.map((loan) =&gt; (
+        &lt;li key={loan.id}&gt;
+          {loan.bookTitle}（期限：{loan.dueDate}）
+          &lt;button disabled={deletingId === loan.id} onClick={() =&gt; handleDelete(loan.id)}&gt;
+            {deletingId === loan.id ? "削除中..." : "削除"}
+          &lt;/button&gt;
+        &lt;/li&gt;
+      ))}
+    &lt;/ul&gt;
+  );
+}</code></pre></div>
+          </div>
+        </div>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習2：カテゴリ絞り込み用 <code>&lt;select&gt;</code> のイベント型を書く</span>
+            <span class="pill pill-accent">イベント型</span>
+          </div>
+          <p><code>type CategoryFilter = "all" | "技術書" | "小説" | "科学";</code> に対して、<code>&lt;select&gt;</code> の <code>onChange</code> ハンドラの引数型を書いてみてください。</p>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s5c3-ex2" data-label-show="解答例を見る" data-label-hide="閉じる">解答例を見る</button></div>
+          <div id="s5c3-ex2" class="reveal-panel">
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>解答例</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-ts">const handleCategoryChange = (e: ChangeEvent&lt;HTMLSelectElement&gt;) =&gt; {
+  setFilter(e.target.value as CategoryFilter);
+};</code></pre></div>
+          </div>
+        </div>
+
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第5段階・第3章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch02-generics-narrowing.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第2章：ジェネリクス・型ガード・ユーティリティ型</span>
+          </a>
+          <a class="nav-next" href="./ch04-api-and-shared-types.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第4章：フロント API 層とフルスタック型設計</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

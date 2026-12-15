@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第3段階・第6章：React 側の認証連携と状態管理｜バックエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage3" data-chapter-id="s3-ch06">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 3</span>
+        <span>バックエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第3段階：DB連携・認証・セキュリティ</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-primary">第3段階</span>
+            <span class="pill">第6章 / 全7章</span>
+            <span class="pill">目安：35分</span>
+          </div>
+          <h1>第6章：React 側の認証連携・状態管理・画面切り替え</h1>
+          <p class="lead">
+            バックエンドの認証 API が完成したら、React 側からログイン・新規登録・ログアウト・リロード後の状態復元を気持ちよく繋ぎ込みます。実務でよく使われる <code>AuthContext</code> パターンと UX の工夫を学びましょう。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li>Cookie 認証で必須となる <code>credentials: "include"</code> と Express CORS の対応関係を理解している</li>
+            <li><code>authApi.js</code> と <code>AuthContext</code> を使ってログイン状態（<code>member</code> / <code>authLoading</code>）を一元管理できる</li>
+            <li>ログアウト・アカウント切替時に前ユーザーの画面 state を確実にリセットする設計ができる</li>
+          </ul>
+        </div>
+
+        <h2 id="auth-api">1. 認証 API モジュール（<code>src/api/authApi.js</code>）</h2>
+        <p>
+          すべての <code>fetch</code> に <strong><code>credentials: "include"</code></strong> を付け忘れないよう、共通の <code>apiFetch()</code> ラッパーに閉じ込めるのが最もミスが少ない設計です。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header"><span>JavaScript（src/api/authApi.js）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:3000";
+
+export async function apiFetch(path, options = {}) {
+  const res = await fetch(`${API_BASE}${path}`, {
+    credentials: "include", // ← HttpOnly Cookie の送受信に必須！
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+    ...options,
+  });
+
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    const err = new Error(body.error || `通信エラー (${res.status})`);
+    err.status = res.status; // 401 判定に使えるようにステータスを添える
+    throw err;
+  }
+  return res.status === 204 ? null : res.json();
+}
+
+export const registerMember = (name, email, password) =>
+  apiFetch("/api/auth/register", {
+    method: "POST",
+    body: JSON.stringify({ name, email, password }),
+  });
+
+export const loginMember = (email, password) =>
+  apiFetch("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email, password }),
+  });
+
+export const logoutMember = () =>
+  apiFetch("/api/auth/logout", { method: "POST" });
+
+export const fetchCurrentMember = () => apiFetch("/api/auth/me");</code></pre>
+        </div>
+
+        <h2 id="auth-context">2. <code>AuthContext</code> でログイン状態をアプリ全体に配る</h2>
+        <p>
+          ヘッダー（ユーザー名＆ログアウトボタン）やメイン画面（貸出一覧）など複数コンポーネントでログイン情報が必要になります。<strong>React Context</strong> にまとめると Props バケツリレーが消えてスッキリします。
+        </p>
+
+        <div class="code-block">
+          <div class="code-header"><span>React JSX（src/context/AuthContext.jsx）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">import { createContext, useContext, useEffect, useState } from "react";
+import { fetchCurrentMember, loginMember, logoutMember } from "../api/authApi";
+
+const AuthContext = createContext(null);
+
+export function AuthProvider({ children }) {
+  const [member, setMember] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true); // 起動時の /me 確認中フラグ
+
+  useEffect(() => {
+    async function restoreSession() {
+      try {
+        const data = await fetchCurrentMember();
+        setMember(data.member);
+      } catch {
+        setMember(null); // 401 = 未ログイン
+      } finally {
+        setAuthLoading(false);
+      }
+    }
+    restoreSession();
+  }, []);
+
+  const login = async (email, password) => {
+    const data = await loginMember(email, password);
+    setMember(data.member);
+  };
+
+  const logout = async () => {
+    await logoutMember();
+    setMember(null);
+  };
+
+  return (
+    &lt;AuthContext.Provider value={{ member, authLoading, login, logout }}&gt;
+      {children}
+    &lt;/AuthContext.Provider&gt;
+  );
+}
+
+export const useAuth = () => useContext(AuthContext);</code></pre>
+        </div>
+
+        <h2 id="screen-switch">3. 3状態の画面切り替えと「ログアウト時データ残留バグ」防止</h2>
+        <p>認証ありアプリでは、起動直後に次の<strong>3つの状態</strong>をきちんと描き分けることが大切です。</p>
+        <ol>
+          <li><strong><code>authLoading === true</code></strong>：まだ <code>/api/auth/me</code> の返答待ち。ここでログイン画面を一瞬出してしまう（チラつき）のを防ぐため「読み込み中...」を表示する。</li>
+          <li><strong><code>member === null</code></strong>：未ログイン → <code>&lt;AuthPage /&gt;</code>（ログイン／新規登録タブ切替）を表示。</li>
+          <li><strong><code>member !== null</code></strong>：ログイン済み → <code>&lt;LoanDashboard key={member.id} /&gt;</code> を表示！</li>
+        </ol>
+
+        <div class="callout callout-tip">
+          <div class="callout-title">プロの小ワザ：<code>key={member.id}</code> で前ユーザーのデータ残留を自動ゼロにする！</div>
+          <p>
+            ユーザー A がログアウトしてすぐユーザー B がログインしたとき、メイン画面に <code>&lt;LoanDashboard key={member.id} /&gt;</code> を付けておくと、ユーザー切替の瞬間にコンポーネントが丸ごと再マウントされ、<strong>ユーザー A の一覧や検索欄の中身が一瞬でも画面に残る事故を完全に防げます</strong>。
+          </p>
+        </div>
+
+        <h2 id="quiz">4. 理解度チェッククイズ</h2>
+
+        <div class="quiz-box" data-explain="fetch に credentials: 'include' がないと、別オリジン通信ではブラウザが HttpOnly Cookie を一切保存・送信してくれません。">
+          <div class="quiz-q">Q1. ログイン API は <code>200 OK</code> で <code>Set-Cookie</code> も返っているのに、直後の <code>GET /api/auth/me</code> で Cookie が送られず 401 になった。React 側で疑うべき設定は？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="true">A. <code>fetch</code> のオプションに <code>credentials: "include"</code> を書き忘れている</button>
+            <button class="quiz-opt" type="button" data-correct="false">B. <code>localStorage.setItem("token", ...)</code> を書いていない</button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>JSON.stringify()</code> を使っていない</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="authLoading（初期確認中）の間はローディング表示にしておかないと、ログイン済みユーザーがリロードするたびに一瞬だけログイン画面がチラついてしまいます。">
+          <div class="quiz-q">Q2. <code>AuthProvider</code> に <code>authLoading</code> state を用意する主な理由は？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>bcrypt</code> の計算をブラウザ側で行うため</button>
+            <button class="quiz-opt" type="button" data-correct="true">B. 起動時の <code>/api/auth/me</code> 確認が終わる前にログイン画面が一瞬チラつくのを防ぐため</button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>useEffect</code> を無限ループさせないため</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <h2 id="hands-on">5. ハンズオン演習（2問）</h2>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習1：二重送信防止＋エラー表示つきのログインフォームを書こう</span>
+            <span class="pill pill-accent">React 実装</span>
+          </div>
+          <p><code>useAuth()</code> の <code>login(email, password)</code> を呼び出し、送信中はボタンを <code>disabled</code>（文言「ログイン中...」）、失敗時は赤文字でエラーメッセージを出す <code>LoginForm.jsx</code> を書いてみてください。</p>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s3c6-ex1" data-label-show="解答例を見る" data-label-hide="閉じる">解答例を見る</button></div>
+          <div id="s3c6-ex1" class="reveal-panel">
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>LoginForm.jsx</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">import { useState } from "react";
+import { useAuth } from "../context/AuthContext";
+
+export function LoginForm() {
+  const { login } = useAuth();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError("");
+    setSubmitting(true);
+    try {
+      await login(email, password);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    &lt;form onSubmit={handleSubmit}&gt;
+      &lt;input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /&gt;
+      &lt;input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required /&gt;
+      {error &amp;&amp; &lt;p role="alert"&gt;{error}&lt;/p&gt;}
+      &lt;button type="submit" disabled={submitting}&gt;
+        {submitting ? "ログイン中..." : "ログイン"}
+      &lt;/button&gt;
+    &lt;/form&gt;
+  );
+}</code></pre></div>
+          </div>
+        </div>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習2：セッション期限切れ（401）を検知して自動でログイン画面へ戻す工夫</span>
+            <span class="pill pill-accent">設計思考</span>
+          </div>
+          <p>ログイン後しばらく放置して JWT が期限切れになり、削除ボタンを押したときに <code>401</code> が返ってきたとします。ユーザー体験を良くするために、<code>handleDelete</code> の <code>catch (err)</code> でどう振る舞うのが親切でしょうか？</p>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s3c6-ex2" data-label-show="解説とコード例" data-label-hide="閉じる">解説とコード例</button></div>
+          <div id="s3c6-ex2" class="reveal-panel">
+            <code>apiFetch</code> でエラーに付けた <code>err.status === 401</code> を見て、「セッションが切れました。再ログインしてください」と案内しつつ <code>setMember(null)</code>（または <code>logout()</code>）を呼ぶと、原因不明のエラー画面にならずスマートに再ログインへ誘導できます。
+          </div>
+        </div>
+
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第3段階・第6章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch05-web-security.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第5章：Web セキュリティ実践（SQLi / XSS / CSRF）</span>
+          </a>
+          <a class="nav-next" href="./ch07-security-practice-cheat.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第7章：総合演習10問＆第3段階チートシート</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

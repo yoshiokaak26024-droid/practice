@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第4段階・第3章：クラウド DB（Neon PostgreSQL）構築｜バックエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage4" data-chapter-id="s4-ch03">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 4</span>
+        <span>バックエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第4段階：デプロイして公開</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-primary">第4段階</span>
+            <span class="pill">第3章 / 全6章</span>
+            <span class="pill">目安：25分</span>
+          </div>
+          <h1>第3章：クラウド DB（Neon PostgreSQL）構築とスキーマ投入</h1>
+          <p class="lead">
+            公開作業の Step 1 は<strong>データベースの土台づくり</strong>です。無料枠が充実しているクラウド PostgreSQL「Neon」の作成、接続文字列の読み方、SSL 設定、本番スキーマ投入と安全な運用ルールを学びます。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li>Neon で PostgreSQL プロジェクトを作成し、Connection String（接続文字列）の各要素を読める</li>
+            <li>PostgreSQL 用 <code>schema.sql</code> を用意し、Neon の SQL Editor（または <code>psql</code>）でテーブルを作成できる</li>
+            <li>クラウド DB 必須の SSL 接続設定と、本番 DB 操作時の安全ルールを理解している</li>
+          </ul>
+        </div>
+
+        <h2 id="neon-setup">1. Neon プロジェクト作成と接続文字列の読み方</h2>
+        <ol>
+          <li>Neon（neon.tech）に GitHub アカウントでサインアップし、<strong>Create Project</strong> を押す。</li>
+          <li><strong>Region</strong> は日本から近い <code>AWS Asia Pacific (Singapore)</code> または <code>Tokyo</code> を選ぶ（レイテンシが下がる）。</li>
+          <li>作成後に表示される <strong>Connection String</strong> をコピーする。</li>
+        </ol>
+
+        <div class="diagram-box">
+          <div style="font-family:monospace; font-size:0.88rem; word-break:break-all; padding:12px; background:var(--surface-alt); border-radius:8px;">
+            postgresql://<span style="color:#2563eb;font-weight:700;">neondb_owner</span>:<span style="color:#dc2626;font-weight:700;">npg_xxxxPASSWORD</span>@<span style="color:#0d9488;font-weight:700;">ep-cool-forest-pooler.ap-southeast-1.aws.neon.tech</span>/<span style="color:#4f46e5;font-weight:700;">neondb</span>?<span style="color:#d97706;font-weight:700;">sslmode=require</span>
+          </div>
+          <div class="diagram-caption">
+            <span style="color:#2563eb;font-weight:700;">ユーザー名</span> :
+            <span style="color:#dc2626;font-weight:700;">パスワード（極秘！）</span> @
+            <span style="color:#0d9488;font-weight:700;">ホスト名（pooler付きが接続数効率◎）</span> /
+            <span style="color:#4f46e5;font-weight:700;">DB名</span> ?
+            <span style="color:#d97706;font-weight:700;">SSL暗号化必須</span>
+          </div>
+        </div>
+
+        <h2 id="schema-sql">2. <code>backend/schema.sql</code> でスキーマを Git 管理する</h2>
+        <p>
+          手作業で GUI からポチポチテーブルを作ると、ローカル環境と本番環境でカラム名や制約がズレる原因になります。<strong>PostgreSQL 用の <code>CREATE TABLE IF NOT EXISTS</code> を <code>backend/schema.sql</code> として保存して Git 管理</strong>し、Neon の <strong>SQL Editor</strong> にそのまま貼り付けて実行するのが王道です！
+        </p>
+
+        <div class="code-block">
+          <div class="code-header"><span>PostgreSQL 用 schema.sql の書き方例（図書館システム）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-sql">-- 本番環境で再実行しても壊れないように IF NOT EXISTS を付ける！
+CREATE TABLE IF NOT EXISTS members (
+  id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  name VARCHAR(100) NOT NULL,
+  email VARCHAR(255) NOT NULL UNIQUE,
+  password_hash VARCHAR(255) NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS books (
+  id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  title VARCHAR(200) NOT NULL,
+  author VARCHAR(100) NOT NULL,
+  category VARCHAR(50) NOT NULL,
+  published_year INT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS loans (
+  id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  member_id INT NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+  book_id INT NOT NULL REFERENCES books(id) ON DELETE RESTRICT,
+  loaned_date DATE NOT NULL,
+  due_date DATE NOT NULL,
+  returned_at DATE NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- よく検索・絞り込みに使う外部キーにインデックスを張ると検索が高速化！
+CREATE INDEX IF NOT EXISTS idx_loans_member_due ON loans (member_id, due_date);</code></pre>
+        </div>
+
+        <h2 id="prod-db-rules">3. 本番 DB を触るときの安全ルール</h2>
+        <div class="callout callout-danger">
+          <div class="callout-title">本番 DB 事故防止 3か条</div>
+          <ol>
+            <li><strong>本番用 <code>schema.sql</code> に <code>DROP TABLE</code> / <code>DROP DATABASE</code> を書かない</strong>（開発用リセットスクリプトとは必ず分ける）。</li>
+            <li><strong>開発用 DB と本番用 DB を分ける</strong>：Neon には無料で別ブランチ（<code>dev</code> ブランチ）を作れる機能があるので、実験は必ず開発ブランチかローカル DB で行う。</li>
+            <li><strong>パスワード漏洩時は即リセット</strong>：Neon コンソールの「Reset password」で即座に古い接続文字列を無効化し、Render の <code>DATABASE_URL</code> を更新する。</li>
+          </ol>
+        </div>
+
+        <h2 id="quiz">4. 理解度チェッククイズ</h2>
+
+        <div class="quiz-box" data-explain="本番 DB に対して DROP TABLE を流すと実際のユーザーデータが全消滅します。本番用 schema.sql には CREATE TABLE IF NOT EXISTS を使います。">
+          <div class="quiz-q">Q1. 本番用 <code>schema.sql</code> を書くときに避けるべき記述は？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="true">A. 先頭に <code>DROP TABLE IF EXISTS members;</code> を書いて毎回作り直す</button>
+            <button class="quiz-opt" type="button" data-correct="false">B. <code>CREATE TABLE IF NOT EXISTS members (...);</code> を使う</button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>CREATE INDEX IF NOT EXISTS ...</code> を付ける</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="PostgreSQL では AUTO_INCREMENT は使えず、GENERATED ALWAYS AS IDENTITY（または SERIAL）を使います。">
+          <div class="quiz-q">Q2. MySQL で学んだ <code>id INT AUTO_INCREMENT PRIMARY KEY</code> を Neon（PostgreSQL）向けに直すときの正しい書き方は？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>id INT AUTO_INCREMENT PRIMARY KEY</code> のまま通る</button>
+            <button class="quiz-opt" type="button" data-correct="true">B. <code>id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY</code>（または <code>SERIAL PRIMARY KEY</code>）</button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>id VARCHAR PRIMARY KEY</code></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <h2 id="hands-on">5. ハンズオン演習（2問）</h2>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習1：MySQL の DDL を Neon（PostgreSQL）用 <code>schema.sql</code> に変換しよう</span>
+            <span class="pill pill-accent">SQL 変換</span>
+          </div>
+          <p>次の MySQL 向け DDL を、Neon（PostgreSQL）でそのままエラーなく実行できる <code>CREATE TABLE IF NOT EXISTS</code> 文へ書き換えてみてください。</p>
+          <div class="code-block" style="margin:10px 0;"><div class="code-header"><span>変換元（MySQL）</span></div>
+<pre><code class="lang-sql">CREATE TABLE reservations (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  member_id INT NOT NULL,
+  book_id INT NOT NULL,
+  expires_date DATE NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (member_id) REFERENCES members(id) ON DELETE CASCADE
+);</code></pre></div>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s4c3-ex1" data-label-show="PostgreSQL 変換例を見る" data-label-hide="閉じる">PostgreSQL 変換例を見る</button></div>
+          <div id="s4c3-ex1" class="reveal-panel">
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>PostgreSQL 版</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-sql">CREATE TABLE IF NOT EXISTS reservations (
+  id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  member_id INT NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+  book_id INT NOT NULL REFERENCES books(id) ON DELETE RESTRICT,
+  expires_date DATE NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);</code></pre></div>
+          </div>
+        </div>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習2：DBeaver からクラウド PostgreSQL（Neon）へ繋ぐ接続チェック</span>
+            <span class="pill pill-accent">GUI 確認</span>
+          </div>
+          <p>実は第2段階で入れた <strong>DBeaver</strong> は、そのまま <strong>Neon（PostgreSQL）にも繋げます</strong>！接続設定の「ホスト」「データベース」「ユーザー」「パスワード」と「SSL タブ（SSL を使用にチェック）」に Neon の接続文字列の値を分解して入力する手順を確認しておきましょう。</p>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s4c3-ex2" data-label-show="DBeaver 入力対応表を見る" data-label-hide="閉じる">DBeaver 入力対応表を見る</button></div>
+          <div id="s4c3-ex2" class="reveal-panel">
+            <ul>
+              <li>接続タイプ：<strong>PostgreSQL</strong>（初回のみドライバー自動ダウンロード）</li>
+              <li>ホスト：<code>ep-xxxx.aws.neon.tech</code> ／ ポート：<code>5432</code> ／ データベース：<code>neondb</code></li>
+              <li>SSL タブ：「SSL を使用」にチェック、SSL モードを <strong><code>require</code></strong> に設定</li>
+            </ul>
+          </div>
+        </div>
+
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第4段階・第3章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch02-env-cors-cookie-prod.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第2章：本番対応コード仕上げ（環境変数・CORS・Cookie）</span>
+          </a>
+          <a class="nav-next" href="./ch04-backend-render.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第4章：Express バックエンド公開（Render）</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

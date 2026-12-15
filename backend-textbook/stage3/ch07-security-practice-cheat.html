@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第3段階・第7章：総合演習10問＆チートシート｜バックエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage3" data-chapter-id="s3-ch07">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 3</span>
+        <span>バックエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第3段階：DB連携・認証・セキュリティ</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-accent">第3段階・総仕上げ</span>
+            <span class="pill">第7章 / 全7章</span>
+            <span class="pill">目安：60分</span>
+          </div>
+          <h1>第7章：総合演習（レビュー6問＋実装4問）＆チートシート</h1>
+          <p class="lead">
+            バックエンド開発で最も大切な「危ないコードを瞬時に見抜く目」と「安全な認証＋DB API を自力で書く力」を、全10問の総合演習で総仕上げします。
+          </p>
+        </header>
+
+        <h2 id="review-drills">1. セキュリティコードレビュー演習（全6問）</h2>
+        <p>下の6つのコードには、それぞれ実務で実際に起きがちな重大なバグ・脆弱性が1つずつ入っています。すべて見抜けるか挑戦してください！</p>
+
+        <!-- Review 1 -->
+        <div class="exercise-box">
+          <div class="exercise-header"><span class="exercise-title">問題1：プロフィール取得 API の情報漏洩</span><span class="pill pill-warn">レビュー</span></div>
+          <div class="code-block" style="margin:8px 0;"><div class="code-header"><span>問題コード</span></div>
+<pre><code class="lang-js">app.get("/api/auth/me", requireAuth, async (req, res) => {
+  const result = await pool.query("SELECT * FROM members WHERE id = $1", [req.member.id]);
+  res.json(result.rows[0]);
+});</code></pre></div>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s3r1" data-label-show="解説と修正例" data-label-hide="閉じる">解説と修正例</button></div>
+          <div id="s3r1" class="reveal-panel"><strong>問題：</strong><code>SELECT *</code> により <code>password_hash</code> までレスポンスに含まれている。<br><strong>修正：</strong><code>SELECT id, name, email, created_at FROM members WHERE id = $1</code> と明示列だけ返す。</div>
+        </div>
+
+        <!-- Review 2 -->
+        <div class="exercise-box">
+          <div class="exercise-header"><span class="exercise-title">問題2：貸出削除 API の認可漏れ</span><span class="pill pill-warn">レビュー</span></div>
+          <div class="code-block" style="margin:8px 0;"><div class="code-header"><span>問題コード</span></div>
+<pre><code class="lang-js">app.delete("/api/loans/:id", requireAuth, async (req, res) => {
+  await pool.query("DELETE FROM loans WHERE id = $1", [Number(req.params.id)]);
+  res.json({ ok: true });
+});</code></pre></div>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s3r2" data-label-show="解説と修正例" data-label-hide="閉じる">解説と修正例</button></div>
+          <div id="s3r2" class="reveal-panel"><strong>問題：</strong>IDOR 脆弱性。会員 B が会員 A の貸出を削除できる。<br><strong>修正：</strong><code>WHERE id = $1 AND member_id = $2</code> に <code>req.member.id</code> を渡し、<code>rowCount === 0</code> なら <code>404</code> を返す。</div>
+        </div>
+
+        <!-- Review 3 -->
+        <div class="exercise-box">
+          <div class="exercise-header"><span class="exercise-title">問題3：フロント送信の所有者 ID を信用している登録 API</span><span class="pill pill-warn">レビュー</span></div>
+          <div class="code-block" style="margin:8px 0;"><div class="code-header"><span>問題コード</span></div>
+<pre><code class="lang-js">app.post("/api/loans", requireAuth, async (req, res) => {
+  const { memberId, bookId, dueDate } = req.body;
+  const result = await pool.query(
+    "INSERT INTO loans (member_id, book_id, loaned_date, due_date) VALUES ($1, $2, CURRENT_DATE, $3) RETURNING id",
+    [memberId, bookId, dueDate]
+  );
+  res.status(201).json(result.rows[0]);
+});</code></pre></div>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s3r3" data-label-show="解説と修正例" data-label-hide="閉じる">解説と修正例</button></div>
+          <div id="s3r3" class="reveal-panel"><strong>問題：</strong>攻撃者が <code>req.body.memberId</code> に他人の ID を入れて他人名義で本を借りられる！<br><strong>修正：</strong><code>req.body.memberId</code> は無視し、必ず検証済み JWT の <code>req.member.id</code> を <code>$1</code> に使う。</div>
+        </div>
+
+        <!-- Review 4 -->
+        <div class="exercise-box">
+          <div class="exercise-header"><span class="exercise-title">問題4：LIKE 検索の SQL インジェクション</span><span class="pill pill-warn">レビュー</span></div>
+          <div class="code-block" style="margin:8px 0;"><div class="code-header"><span>問題コード</span></div>
+<pre><code class="lang-js">app.get("/api/books", async (req, res) => {
+  const q = req.query.q || "";
+  const result = await pool.query(`SELECT id, title FROM books WHERE title ILIKE '%${q}%'`);
+  res.json(result.rows);
+});</code></pre></div>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s3r4" data-label-show="解説と修正例" data-label-hide="閉じる">解説と修正例</button></div>
+          <div id="s3r4" class="reveal-panel"><strong>問題：</strong>テンプレートリテラル埋め込みで SQL インジェクションが成立。<br><strong>修正：</strong><code>pool.query("SELECT id, title FROM books WHERE title ILIKE $1", [`%${q}%`])</code>。</div>
+        </div>
+
+        <!-- Review 5 -->
+        <div class="exercise-box">
+          <div class="exercise-header"><span class="exercise-title">問題5：Cookie 認証＋ワイルドカード CORS</span><span class="pill pill-warn">レビュー</span></div>
+          <div class="code-block" style="margin:8px 0;"><div class="code-header"><span>問題コード</span></div>
+<pre><code class="lang-js">app.use(cors({ origin: "*", credentials: true }));</code></pre></div>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s3r5" data-label-show="解説と修正例" data-label-hide="閉じる">解説と修正例</button></div>
+          <div id="s3r5" class="reveal-panel"><strong>問題：</strong>ブラウザ仕様違反で全通信が CORS ブロックされる。<br><strong>修正：</strong><code>origin: process.env.FRONTEND_URL</code> のように具体的なフロントエンド URL（末尾 <code>/</code> なし）を指定する。</div>
+        </div>
+
+        <!-- Review 6 -->
+        <div class="exercise-box">
+          <div class="exercise-header"><span class="exercise-title">問題6：ログイン失敗時のメッセージ出し分け</span><span class="pill pill-warn">レビュー</span></div>
+          <div class="code-block" style="margin:8px 0;"><div class="code-header"><span>問題コード</span></div>
+<pre><code class="lang-js">if (!member) return res.status(401).json({ error: "そのメールアドレスは未登録です" });
+if (!(await bcrypt.compare(password, member.password_hash))) {
+  return res.status(401).json({ error: "パスワードが違います" });
+}</code></pre></div>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s3r6" data-label-show="解説と修正例" data-label-hide="閉じる">解説と修正例</button></div>
+          <div id="s3r6" class="reveal-panel"><strong>問題：</strong>アカウント列挙攻撃により登録済みメールアドレスを外部から探られてしまう。<br><strong>修正：</strong>どちらも同じ <code>"メールアドレスまたはパスワードが正しくありません"</code> に統一する。</div>
+        </div>
+
+        <h2 id="impl-drills">2. 実装総合演習（全4問）</h2>
+
+        <!-- Impl 7 -->
+        <div class="exercise-box">
+          <div class="exercise-header"><span class="exercise-title">問題7：自分の延滞中リスト API（<code>GET /api/loans/overdue</code>）</span><span class="pill pill-accent">実装</span></div>
+          <p>ログイン中の会員自身の「未返却 かつ <code>due_date &lt; CURRENT_DATE</code>」の貸出を、書籍タイトルつき・期限が古い順で返すルートを書いてください。</p>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s3i7" data-label-show="模範解答" data-label-hide="閉じる">模範解答</button></div>
+          <div id="s3i7" class="reveal-panel">
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>模範解答</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">loansRouter.get("/overdue", async (req, res, next) => {
+  try {
+    const result = await pool.query(
+      `SELECT l.id, b.title AS book_title, l.due_date
+       FROM loans l
+       INNER JOIN books b ON l.book_id = b.id
+       WHERE l.member_id = $1
+         AND l.returned_at IS NULL
+         AND l.due_date &lt; CURRENT_DATE
+       ORDER BY l.due_date ASC`,
+      [req.member.id]
+    );
+    res.json(result.rows);
+  } catch (err) {
+    next(err);
+  }
+});</code></pre></div>
+          </div>
+        </div>
+
+        <!-- Impl 8 -->
+        <div class="exercise-box">
+          <div class="exercise-header"><span class="exercise-title">問題8：新規登録と同時に自動ログイン（Cookie 発行）させる</span><span class="pill pill-accent">実装</span></div>
+          <p><code>POST /api/auth/register</code> で会員登録に成功した直後、ユーザーがもう一度ログインし直さなくて済むように JWT 発行＋<code>res.cookie()</code> まで続けて行うコードを書いてみてください。</p>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s3i8" data-label-show="模範解答" data-label-hide="閉じる">模範解答</button></div>
+          <div id="s3i8" class="reveal-panel">
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>INSERT 成功直後にトークン発行ヘルパーを呼ぶ</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">function setAuthCookie(res, member) {
+  const token = jwt.sign(
+    { memberId: member.id, email: member.email },
+    process.env.JWT_SECRET,
+    { expiresIn: "7d" }
+  );
+  res.cookie("token", token, { ...COOKIE_OPTIONS, maxAge: 7 * 24 * 60 * 60 * 1000 });
+}
+
+// register 成功時：
+const newMember = result.rows[0];
+setAuthCookie(res, newMember);
+res.status(201).json({ member: newMember });</code></pre></div>
+          </div>
+        </div>
+
+        <!-- Impl 9 -->
+        <div class="exercise-box">
+          <div class="exercise-header"><span class="exercise-title">問題9：退会 API（<code>DELETE /api/auth/me</code>）と Cookie 削除</span><span class="pill pill-accent">実装</span></div>
+          <p>ログイン中の会員が自分のアカウントを削除するとき、DB から本人のレコードを消し、同時に <code>res.clearCookie("token", COOKIE_OPTIONS)</code> でセッションも終了させるルートを書いてください（外部キー制約で削除失敗した場合の <code>409</code> 対応も含める）。</p>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s3i9" data-label-show="模範解答" data-label-hide="閉じる">模範解答</button></div>
+          <div id="s3i9" class="reveal-panel">
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>模範解答</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">authRouter.delete("/me", requireAuth, async (req, res, next) => {
+  try {
+    await pool.query("DELETE FROM members WHERE id = $1", [req.member.id]);
+    res.clearCookie("token", COOKIE_OPTIONS);
+    res.json({ message: "アカウントを削除しました" });
+  } catch (err) {
+    if (err.code === "23503") {
+      return res.status(409).json({ error: "未処理の貸出履歴があるため退会できません" });
+    }
+    next(err);
+  }
+});</code></pre></div>
+          </div>
+        </div>
+
+        <!-- Impl 10 -->
+        <div class="exercise-box">
+          <div class="exercise-header"><span class="exercise-title">問題10：起動時の必須環境変数チェック（フェイルファスト）</span><span class="pill pill-accent">実務テク</span></div>
+          <p><code>DATABASE_URL</code> や <code>JWT_SECRET</code> を <code>.env</code> に設定し忘れたままサーバーが起動すると、ログイン時に初めて 500 エラーで気づく羽目になります。起動直後に未設定を検知して即終了するチェックコードを書いてみましょう。</p>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s3i10" data-label-show="模範解答" data-label-hide="閉じる">模範解答</button></div>
+          <div id="s3i10" class="reveal-panel">
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>index.js の先頭に入れる起動チェック</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">for (const key of ["DATABASE_URL", "JWT_SECRET"]) {
+  if (!process.env[key]) {
+    console.error(`必須の環境変数 ${key} が設定されていません`);
+    process.exit(1);
+  }
+}</code></pre></div>
+          </div>
+        </div>
+
+        <h2 id="cheatsheet">3. 第3段階 実装チートシート＆完了チェックリスト</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>項目</th><th>使用パッケージ / 鉄則</th></tr></thead>
+            <tbody>
+              <tr><td>DB 接続</td><td><code>pg</code>（<code>$1, $2</code>）または <code>mysql2</code>（<code>?</code>）＋ <code>Pool</code></td></tr>
+              <tr><td>環境変数</td><td><code>dotenv</code>（<code>import "dotenv/config"</code>）、<code>.env</code> は <code>.gitignore</code> 必須</td></tr>
+              <tr><td>パスワード</td><td><code>bcrypt.hash(pw, 10)</code> / <code>bcrypt.compare(pw, hash)</code>、レスポンスから <code>password_hash</code> 除外</td></tr>
+              <tr><td>JWT / Cookie</td><td><code>jsonwebtoken</code> ＋ <code>cookie-parser</code>、<code>httpOnly: true</code>、フロント <code>credentials: "include"</code></td></tr>
+              <tr><td>認可（最重要）</td><td>全 CRUD で <code>WHERE id = $1 AND user_id = $2</code>（<code>$2</code> は必ず検証済み JWT から取得）</td></tr>
+              <tr><td>セキュリティ補強</td><td><code>helmet</code> ＋ <code>express-rate-limit</code> ＋ サーバー側入力バリデーション</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <ul class="checklist">
+          <li><input type="checkbox" id="s3-g1" data-check-id="s3-goal-1"><label for="s3-g1">Express サーバーを再起動しても登録したデータが DB に永続化されている</label></li>
+          <li><input type="checkbox" id="s3-g2" data-check-id="s3-goal-2"><label for="s3-g2">DB 上のパスワードが <code>bcrypt</code> でハッシュ化されており元の文字列が見えない</label></li>
+          <li><input type="checkbox" id="s3-g3" data-check-id="s3-goal-3"><label for="s3-g3">ユーザー A のデータがユーザー B には見えず、<code>curl</code> で直接叩いても削除できない</label></li>
+          <li><input type="checkbox" id="s3-g4" data-check-id="s3-goal-4"><label for="s3-g4"><code>.env</code> が <code>.gitignore</code> に入り、Git 管理対象外になっている</label></li>
+        </ul>
+
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第3段階・第7章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch06-react-auth-integration.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第6章：React 側の認証連携と状態管理</span>
+          </a>
+          <a class="nav-next" href="../stage4/ch01-web-deploy-basics.html">
+            <span class="nav-dir">次の段階へ →</span>
+            <span class="nav-title">第4段階 第1章：Web 公開の仕組みと本番構成</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+</body>
+</html>

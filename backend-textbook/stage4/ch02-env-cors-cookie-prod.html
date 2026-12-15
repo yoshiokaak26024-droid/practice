@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>第4段階・第2章：本番対応コード仕上げ（環境変数・CORS・Cookie）｜バックエンド開発 学習テキスト</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-stage="stage4" data-chapter-id="s4-ch02">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" type="button">☰ 目次</button>
+      <a class="brand" href="../index.html">
+        <span class="brand-badge">STAGE 4</span>
+        <span>バックエンド開発 学習テキスト</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="theme-toggle" type="button">🌙 ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-section">
+        <div class="sidebar-title">ポータル・段階切替</div>
+        <ul class="nav-list" style="margin-bottom:8px;">
+          <li class="nav-item"><a class="nav-link" href="../index.html">← トップ・進捗に戻る</a></li>
+        </ul>
+        <div id="stage-switch" class="stage-switch"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">第4段階：デプロイして公開</div>
+        <ul id="stage-nav" class="nav-list"></ul>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-title">この章の見出し</div>
+        <ul id="page-toc" class="toc-list"></ul>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="container">
+        <header class="chapter-header">
+          <div class="chapter-meta">
+            <span class="pill pill-primary">第4段階</span>
+            <span class="pill">第2章 / 全6章</span>
+            <span class="pill">目安：35分</span>
+          </div>
+          <h1>第2章：本番対応コード仕上げ（環境変数・CORS・Cookie・Health）</h1>
+          <p class="lead">
+            「ローカルでは完璧だったのに、本番に上げた瞬間に動かなくなった！」を防ぐため、デプロイ前にコードへ仕込んでおくべき環境切替・クロスドメイン Cookie・Safari 対策・ヘルスチェックをすべて整理します。
+          </p>
+        </header>
+
+        <div class="goals-box">
+          <h3>この章の到達目標</h3>
+          <ul>
+            <li>フロント（<code>VITE_*</code>）とバック（<code>process.env</code>）の環境変数の違いと秘密情報ルールを説明できる</li>
+            <li>開発環境と本番環境で自動切り替えされる Express 設定（<code>PORT</code>・<code>trust proxy</code>・CORS・Cookie・SSL）を書ける</li>
+            <li>別ドメイン Cookie の条件と iOS Safari（ITP）対策の選択肢を理解している</li>
+            <li>DB 疎通まで検証するヘルスチェック API（<code>GET /api/health</code>）を実装できる</li>
+          </ul>
+        </div>
+
+        <h2 id="env-sim">1. インタラクティブ 環境設定ジェネレーター（開発 vs 本番）</h2>
+        <p>下のボタンで「ローカル開発」と「本番公開」を切り替えて、各設定項目がどう切り替わるか一目で確認しましょう。</p>
+
+        <div class="sim-box">
+          <div class="sim-tabs">
+            <button class="sim-tab active" type="button" data-env-mode="dev">💻 ローカル開発（development）</button>
+            <button class="sim-tab" type="button" data-env-mode="prod">🌐 本番公開（production）</button>
+          </div>
+          <div class="table-wrap" style="margin:0 0 12px;">
+            <table>
+              <thead><tr><th>設定項目</th><th>現在のモードでの値</th><th>理由・注意点</th></tr></thead>
+              <tbody id="env-sim-body"></tbody>
+            </table>
+          </div>
+          <p id="env-sim-note" style="margin:0; font-size:0.88rem; color:var(--text-muted);"></p>
+        </div>
+
+        <h2 id="vite-env">2. フロントエンドの <code>VITE_API_URL</code> と秘密情報禁止ルール</h2>
+        <div class="code-block">
+          <div class="code-header"><span>フロントエンド（src/api/client.js）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">// ローカルでは frontend/.env（またはデフォルト値）、本番は Cloudflare Pages の環境変数を使用
+const API_BASE = (import.meta.env.VITE_API_URL || "http://localhost:3000").replace(/\/+$/, "");
+// ↑ .replace(/\/+$/, "") を入れておくと、うっかり末尾に "/" を付けても二重スラッシュにならない！
+
+export async function apiFetch(path, options = {}) {
+  const res = await fetch(`${API_BASE}${path}`, {
+    credentials: "include",
+    headers: { "Content-Type": "application/json", ...options.headers },
+    ...options,
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body.error || `HTTP ${res.status}`);
+  }
+  return res.status === 204 ? null : res.json();
+}</code></pre>
+        </div>
+
+        <div class="callout callout-danger">
+          <div class="callout-title">絶対ルール：<code>VITE_</code> に秘密鍵・DB パスワードを入れない！</div>
+          <p>
+            Vite はビルド時にソース内の <code>import.meta.env.VITE_XXX</code> を<strong>そのまま文字列リテラルへ置換して <code>dist/*.js</code> に焼き込みます</strong>。ブラウザで誰でも中身を読めるため、入れてよいのは公開 URL だけです。
+          </p>
+        </div>
+
+        <h2 id="express-prod-ready">3. 本番対応 Express の完全ひな形（<code>index.js</code>）</h2>
+        <div class="code-block">
+          <div class="code-header"><span>JavaScript（backend/index.js — 本番レディ構成）</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">import "dotenv/config";
+import express from "express";
+import cors from "cors";
+import cookieParser from "cookie-parser";
+import helmet from "helmet";
+import { pool } from "./db.js";
+
+const app = express();
+const isProd = process.env.NODE_ENV === "production";
+const PORT = process.env.PORT || 3000;
+const FRONTEND_URL = (process.env.FRONTEND_URL || "http://localhost:5173").replace(/\/+$/, "");
+
+// ① Render 等のリバースプロキシ背後で HTTPS を正しく認識させる（Cookie secure:true に必須！）
+if (isProd) {
+  app.set("trust proxy", 1);
+}
+
+app.use(helmet());
+app.use(cors({ origin: FRONTEND_URL, credentials: true }));
+app.use(express.json());
+app.use(cookieParser());
+
+// ② 公開後の疎通確認・Render の死活監視に使うヘルスチェック API
+app.get("/api/health", async (req, res) => {
+  try {
+    await pool.query("SELECT 1");
+    res.status(200).json({ status: "ok", db: "connected", env: process.env.NODE_ENV || "development" });
+  } catch (err) {
+    console.error("Health check error:", err);
+    res.status(500).json({ status: "error", db: "disconnected" });
+  }
+});
+
+// ...ここに authRouter や loansRouter をマウント...
+
+// ③ 0.0.0.0 でリッスン（クラウドコンテナ環境で外部から確実に受け付ける）
+app.listen(PORT, "0.0.0.0", () => {
+  console.log(`Server started on port ${PORT} (${isProd ? "production" : "development"})`);
+});</code></pre>
+        </div>
+
+        <h2 id="safari-itp">4. スマホ（iPhone / Safari）の別ドメイン Cookie 問題と解決策</h2>
+        <div class="callout callout-warn">
+          <div class="callout-title">なぜ PC の Chrome では動くのに iPhone の Safari だけログアウトされることがある？</div>
+          <p>
+            <code>https://xxx.pages.dev</code> から <code>https://yyy.onrender.com</code> へ送る Cookie はドメインが違うため<strong>サードパーティ Cookie</strong>扱いになります。Safari のプライバシー保護機能（<strong>ITP</strong>）はこれをブロックする場合があります。
+          </p>
+          <ul>
+            <li><strong>解決策A（最も手軽・無料）</strong>：ログインレスポンスでも JWT を返し、フロントから <code>Authorization: Bearer &lt;token&gt;</code> ヘッダーで送る方式（第3段階 第3章の演習2の両対応がここで活きます！）。</li>
+            <li><strong>解決策B（本格・独自ドメイン）</strong>：独自ドメインを取得し、フロントを <code>app.example.com</code>、API を <code>api.example.com</code> のように同じ親ドメイン配下へ揃える（ファーストパーティ Cookie になり Safari でも 100% 通る）。</li>
+          </ul>
+        </div>
+
+        <h2 id="quiz">5. 理解度チェッククイズ</h2>
+
+        <div class="quiz-box" data-explain="Render などのクラウドは HTTPS 終端をプロキシ側で行い、Express へは内部 HTTP で転送します。trust proxy を有効にしないと Express が『HTTP接続だ』と誤認して secure:true の Cookie を発行しません。">
+          <div class="quiz-q">Q1. Render 上の Express で <code>app.set("trust proxy", 1)</code> を書く理由は？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="true">A. リバースプロキシ経由の HTTPS 通信を正しく認識し、<code>secure: true</code> の Cookie を発行できるようにするため</button>
+            <button class="quiz-opt" type="button" data-correct="false">B. CORS を無効化するため</button>
+            <button class="quiz-opt" type="button" data-correct="false">C. データベース接続を高速化するため</button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="VITE_ 環境変数はビルド後の JS ファイルにそのまま文字として埋め込まれるため、誰でもブラウザで見られます。秘密鍵はバックエンド（Render）だけに置きます。">
+          <div class="quiz-q">Q2. 次のうち、Cloudflare Pages（フロントエンド）の環境変数に設定して<strong>よい</strong>のはどれ？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="true">A. <code>VITE_API_URL=https://library-api.onrender.com</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">B. <code>VITE_DATABASE_URL=postgresql://...</code></button>
+            <button class="quiz-opt" type="button" data-correct="false">C. <code>VITE_JWT_SECRET=a9f8c2...</code></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <div class="quiz-box" data-explain="Render は実行時に動的ポート番号を process.env.PORT へ渡します。固定の 3000 だけだと疎通できずデプロイ失敗します。">
+          <div class="quiz-q">Q3. 本番デプロイに備えた <code>PORT</code> 設定として正しいのは？</div>
+          <div class="quiz-options">
+            <button class="quiz-opt" type="button" data-correct="false">A. <code>const PORT = 3000;</code></button>
+            <button class="quiz-opt" type="button" data-correct="true">B. <code>const PORT = process.env.PORT || 3000;</code></button>
+          </div>
+          <div class="quiz-feedback"></div>
+        </div>
+
+        <h2 id="hands-on">6. ハンズオン演習（2問）</h2>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習1：ローカルで <code>PORT=4000</code> と <code>GET /api/health</code> をドライランしよう</span>
+            <span class="pill pill-accent">WSL 検証</span>
+          </div>
+          <p>手元の Express サーバーに <code>GET /api/health</code> と <code>process.env.PORT || 3000</code> を入れ、WSL でポート4000起動→<code>curl</code> 確認まで試してみましょう。</p>
+          <div class="code-block" style="margin:10px 0;"><div class="code-header"><span>bash</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code>PORT=4000 node index.js
+# 別ターミナルから確認
+curl -i http://localhost:4000/api/health</code></pre></div>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s4c2-ex1" data-label-show="合格条件を見る" data-label-hide="閉じる">合格条件を見る</button></div>
+          <div id="s4c2-ex1" class="reveal-panel"><code>HTTP/1.1 200 OK</code> と <code>{"status":"ok","db":"connected",...}</code> が返れば、Render でのポート動的割当＋ヘルスチェックの準備は万全です。</div>
+        </div>
+
+        <div class="exercise-box">
+          <div class="exercise-header">
+            <span class="exercise-title">演習2：開発・本番で Cookie オプションを自動切替するヘルパーを書こう</span>
+            <span class="pill pill-accent">コード演習</span>
+          </div>
+          <p><code>process.env.NODE_ENV === "production"</code> かどうかで <code>secure</code> と <code>sameSite</code> を切り替える <code>getCookieOptions()</code> 関数を書いてみてください。</p>
+          <div class="reveal-controls"><button class="btn btn-primary" type="button" data-reveal-target="s4c2-ex2" data-label-show="解答例を見る" data-label-hide="閉じる">解答例を見る</button></div>
+          <div id="s4c2-ex2" class="reveal-panel">
+            <div class="code-block" style="margin:0;"><div class="code-header"><span>解答例</span><button class="copy-btn" type="button">コピー</button></div>
+<pre><code class="lang-js">export function getCookieOptions() {
+  const isProd = process.env.NODE_ENV === "production";
+  return {
+    httpOnly: true,
+    secure: isProd,
+    sameSite: isProd ? "none" : "lax",
+    path: "/",
+  };
+}</code></pre></div>
+          </div>
+        </div>
+
+        <section class="chapter-complete-bar">
+          <div>
+            <strong>第4段階・第2章 完了チェック</strong>
+            <p id="complete-status-text" style="margin:4px 0 0; font-size:0.88rem; color:var(--text-muted);"></p>
+          </div>
+          <button id="mark-complete-btn" class="btn btn-primary" type="button">この章を完了にする</button>
+        </section>
+
+        <nav class="chapter-nav">
+          <a href="./ch01-web-deploy-basics.html">
+            <span class="nav-dir">← 前の章</span>
+            <span class="nav-title">第1章：Web公開の仕組みと本番構成</span>
+          </a>
+          <a class="nav-next" href="./ch03-cloud-db-neon.html">
+            <span class="nav-dir">次の章へ →</span>
+            <span class="nav-title">第3章：クラウド DB（Neon PostgreSQL）構築</span>
+          </a>
+        </nav>
+      </div>
+    </main>
+  </div>
+
+  <script src="../assets/app.js"></script>
+  <script>
+    (function () {
+      const modes = {
+        dev: {
+          note: "ローカル開発モード：HTTP（localhost）上で動くため、Cookie の secure と pg の SSL は false にします。",
+          rows: [
+            ["VITE_API_URL（フロント）", "http://localhost:3000", "frontend/.env またはフォールバック値"],
+            ["FRONTEND_URL（CORS許可先）", "http://localhost:5173", "Vite 開発サーバーのオリジン"],
+            ["PORT", "3000", "ローカルの固定ポート"],
+            ["Cookie (secure / sameSite)", 'secure: false, sameSite: "lax"', "HTTP の localhost で Cookie を受け取るため"],
+            ["trust proxy", "不要（false）", "直接 Express にアクセスするため"],
+            ["pg.Pool ssl", "false", "WSL ローカル DB は非 SSL"]
+          ]
+        },
+        prod: {
+          note: "本番公開モード：すべて HTTPS ＆ 別ドメイン通信になるため、セキュリティ設定をフル有効化します。",
+          rows: [
+            ["VITE_API_URL（Cloudflare）", "https://library-api.onrender.com", "Render の公開 URL（末尾 / なし・設定後に再ビルド）"],
+            ["FRONTEND_URL（Render）", "https://library.pages.dev", "Cloudflare Pages の公開 URL（末尾 / なし！）"],
+            ["PORT（Render 自動付与）", "process.env.PORT（例：10000）", "Render が自動指定するポートを必ず使用"],
+            ["Cookie (secure / sameSite)", 'secure: true, sameSite: "none"', "HTTPS 別ドメイン間 Cookie 送信の必須条件"],
+            ["trust proxy", 'app.set("trust proxy", 1)', "Render プロキシ背後の HTTPS 判定に必須"],
+            ["pg.Pool ssl", "{ rejectUnauthorized: false }", "Neon クラウド DB は TLS 暗号化接続が必須"]
+          ]
+        }
+      };
+
+      const tabs = document.querySelectorAll("[data-env-mode]");
+      const tbody = document.getElementById("env-sim-body");
+      const note = document.getElementById("env-sim-note");
+
+      function render(k) {
+        const m = modes[k];
+        tabs.forEach((t) => t.classList.toggle("active", t.dataset.envMode === k));
+        tbody.innerHTML = m.rows.map((r) => `<tr><td><strong>${r[0]}</strong></td><td><code>${r[1]}</code></td><td>${r[2]}</td></tr>`).join("");
+        note.textContent = m.note;
+      }
+      tabs.forEach((t) => t.addEventListener("click", () => render(t.dataset.envMode)));
+      render("dev");
+    })();
+  </script>
+</body>
+</html>

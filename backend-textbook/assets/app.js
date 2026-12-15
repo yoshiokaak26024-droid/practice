@@ -13,9 +13,11 @@
       dir: "stage1",
       chapters: [
         { id: "s1-ch01", file: "ch01-http-rest-node.html", title: "第1章：Node.js・HTTP・REST API" },
-        { id: "s1-ch02", file: "ch02-express-api.html", title: "第2章：Express で CRUD API" },
-        { id: "s1-ch03", file: "ch03-cors-and-fetch.html", title: "第3章：CORS と fetch / async・await" },
-        { id: "s1-ch04", file: "ch04-review-and-debug.html", title: "第4章：DevTools デバッグ＆復習演習" }
+        { id: "s1-ch02", file: "ch02-express-basics.html", title: "第2章：Express 基礎とミドルウェア" },
+        { id: "s1-ch03", file: "ch03-express-crud.html", title: "第3章：REST CRUD API と JSON 保存" },
+        { id: "s1-ch04", file: "ch04-async-fetch.html", title: "第4章：非同期処理（async/await）と fetch" },
+        { id: "s1-ch05", file: "ch05-cors-architecture.html", title: "第5章：CORS の完全理解と連携設計" },
+        { id: "s1-ch06", file: "ch06-debug-practice-cheat.html", title: "第6章：DevTools デバッグ・総合演習8問" }
       ]
     },
     stage2: {
@@ -37,11 +39,13 @@
       short: "第3段階",
       dir: "stage3",
       chapters: [
-        { id: "s3-ch01", file: "ch01-express-db.html", title: "第1章：Express と DB 接続・.env" },
-        { id: "s3-ch02", file: "ch02-password-and-auth.html", title: "第2章：パスワードハッシュと認証" },
-        { id: "s3-ch03", file: "ch03-jwt-cookie-middleware.html", title: "第3章：JWT/Cookie・認証ミドルウェア・認可" },
-        { id: "s3-ch04", file: "ch04-web-security.html", title: "第4章：Webセキュリティ（SQLi/XSS/CSRF）" },
-        { id: "s3-ch05", file: "ch05-react-auth-and-practice.html", title: "第5章：React連携・総合演習＆早見表" }
+        { id: "s3-ch01", file: "ch01-express-db.html", title: "第1章：Express × DB接続・Pool・.env" },
+        { id: "s3-ch02", file: "ch02-password-hashing.html", title: "第2章：パスワードハッシュと登録・ログイン" },
+        { id: "s3-ch03", file: "ch03-jwt-cookie-auth.html", title: "第3章：JWT・Cookie と認証ミドルウェア" },
+        { id: "s3-ch04", file: "ch04-authorization-idor.html", title: "第4章：認可（アクセス制御）と IDOR 防御" },
+        { id: "s3-ch05", file: "ch05-web-security.html", title: "第5章：Webセキュリティ（SQLi/XSS/CSRF）" },
+        { id: "s3-ch06", file: "ch06-react-auth-integration.html", title: "第6章：React 認証連携と AuthContext" },
+        { id: "s3-ch07", file: "ch07-security-practice-cheat.html", title: "第7章：総合演習10問＆チートシート" }
       ]
     },
     stage4: {
@@ -49,10 +53,12 @@
       short: "第4段階",
       dir: "stage4",
       chapters: [
-        { id: "s4-ch01", file: "ch01-deploy-architecture.html", title: "第1章：本番構成と dev / build の違い" },
-        { id: "s4-ch02", file: "ch02-env-cors-https.html", title: "第2章：本番の環境変数・CORS・HTTPS" },
-        { id: "s4-ch03", file: "ch03-deploy-steps.html", title: "第3章：Neon → Render → Cloudflare 公開手順" },
-        { id: "s4-ch04", file: "ch04-troubleshooting-and-cheat.html", title: "第4章：公開トラブル集＆チートシート" }
+        { id: "s4-ch01", file: "ch01-web-deploy-basics.html", title: "第1章：Web公開の仕組みと本番構成" },
+        { id: "s4-ch02", file: "ch02-env-cors-cookie-prod.html", title: "第2章：本番対応（環境変数・CORS・Cookie）" },
+        { id: "s4-ch03", file: "ch03-cloud-db-neon.html", title: "第3章：クラウド DB（Neon）構築" },
+        { id: "s4-ch04", file: "ch04-backend-render.html", title: "第4章：Express バックエンド公開（Render）" },
+        { id: "s4-ch05", file: "ch05-frontend-cloudflare-cicd.html", title: "第5章：Cloudflare Pages 公開＆CI/CD" },
+        { id: "s4-ch06", file: "ch06-troubleshooting-practice-cheat.html", title: "第6章：障害診断演習8問＆チートシート" }
       ]
     },
     stage5: {
@@ -60,10 +66,12 @@
       short: "第5段階",
       dir: "stage5",
       chapters: [
-        { id: "s5-ch01", file: "ch01-ts-basics.html", title: "第1章：TypeScript の基礎と型設計" },
-        { id: "s5-ch02", file: "ch02-react-ts.html", title: "第2章：React × TypeScript" },
-        { id: "s5-ch03", file: "ch03-express-ts.html", title: "第3章：Node.js + Express × TypeScript" },
-        { id: "s5-ch04", file: "ch04-migration-and-cheat.html", title: "第4章：段階的移行ガイド＆チートシート" }
+        { id: "s5-ch01", file: "ch01-ts-foundations.html", title: "第1章：TypeScript 基礎と静的型付け" },
+        { id: "s5-ch02", file: "ch02-generics-narrowing.html", title: "第2章：ジェネリクス・型ガード・ユーティリティ型" },
+        { id: "s5-ch03", file: "ch03-react-ts.html", title: "第3章：React × TypeScript 完全ガイド" },
+        { id: "s5-ch04", file: "ch04-api-and-shared-types.html", title: "第4章：フロント API 層とフルスタック型設計" },
+        { id: "s5-ch05", file: "ch05-express-ts.html", title: "第5章：Node.js + Express × TypeScript" },
+        { id: "s5-ch06", file: "ch06-migration-practice-cheat.html", title: "第6章：段階的移行・総合演習8問＆早見表" }
       ]
     }
   };
